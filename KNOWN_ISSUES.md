@@ -1,14 +1,29 @@
-# Known issues and limitations (Milestone 1)
+# Known issues and limitations
 
-- No UI/engine/Android build exists; nothing here has been run on a device.
-- Crossing an intersection takes one step, so a conflict only exists between movements committed in the same step.
-  Real "occupancy" time inside a junction is not modelled.
-- Capacity uses start-of-step occupancy, so a full edge frees space one step after its head departs (can make
-  cyclic queues deadlock sooner than intuition suggests; that is the documented rule, not a bug).
-- Routes are planned once before step 1. No mid-run rerouting or oscillation handling is needed yet (and is not tested).
-- Only `one_way` and `priority` interventions exist. Timing/restriction/routing interventions, pedestrians,
-  crossings and per-category road restrictions are not implemented (out of Milestone 1).
-- "Undo before run" and "preview before commit" are UI concerns; the core only validates a full intervention list.
-- Solution search is exhaustive up to the budget and will not scale to large levels/budgets.
-- Star thresholds in L001 are authored but not playtested. L001 has only two valid solutions (sN, sS).
-- Replay stores the full event stream; compaction is not done.
+## Evidence gaps (most important)
+- **No human has played this.** The product thesis (rule-changing is more enjoyable than moving cars) is untested.
+  Difficulty numbers in docs/TEST_REPORT.md are blind-guess odds, not player data. Star thresholds are authored, not tuned.
+- No Android build, device profiling, audio, tutorial, accessibility audit with real assistive tech, or analytics.
+- Engine not chosen (Godot spike outstanding); the core is JavaScript and would need porting.
+
+## Simulation model
+- Crossing an intersection takes one step; conflicts exist only between movements committed in the same step.
+- Capacity uses start-of-step occupancy: a full road frees space one step after its head departs.
+- Routes are planned once before step 1 (least total duration, lexicographic tie-break); no congestion-aware rerouting.
+  Tests show no edge is ever revisited (no oscillation), but rerouting itself is not implemented.
+- **Deadlocks cannot arise from planned routes on the 2x2 grid** (symmetric costs + consistent tie-break make a 4-cycle of
+  routes impossible; 400 random stress runs and 6,000 search levels found none). The detector is verified only on a
+  constructed one-way ring, so no shipped level teaches deadlock. A roundabout level would need a new intervention.
+- Only `one_way` and `priority` exist. Timing, restriction, routing interventions, pedestrians, crossings and
+  road-category restrictions are not implemented.
+- Interventions: each type+target may be edited once; "undo/preview" live in the UI, the core validates complete lists.
+
+## Content
+- L005 reports 30 solutions because supersets of a 2-change solution also pass; only 2 are minimal.
+- L004 traffic was found by seeded search, so its scenario text is thematic rather than a designed story.
+- Solution search is exhaustive and will not scale beyond small budgets/levels.
+
+## Prototype UI
+- Phone-width portrait only was checked (390x844, headless Chromium); no tablet/landscape/low-end-device testing.
+- Replay stores the full event stream (no compaction); no in-app replay export/share.
+- A level cannot be shared/linked; progress is per-browser localStorage (versioned, no migration code yet).

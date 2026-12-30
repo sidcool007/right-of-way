@@ -50,13 +50,17 @@ export function validateStructure(level) {
   for (const v of level.vehicles) {
     if (!VEHICLE_TYPES[v.type]) errors.push(`Vehicle "${v.id}" has unknown type "${v.type}".`);
     for (const k of ['origin', 'destination']) if (nodes.get(v[k])?.kind !== 'terminal') errors.push(`Vehicle "${v.id}" ${k} "${v[k]}" must be a terminal node.`);
+    if (v.origin === v.destination) errors.push(`Vehicle "${v.id}" starts at its own destination.`);
+    if (v.spawnStep !== undefined && (!Number.isInteger(v.spawnStep) || v.spawnStep < 1)) errors.push(`Vehicle "${v.id}" spawnStep must be an integer >= 1.`);
   }
+  if (level.layout) for (const n of level.nodes) if (!level.layout[n.id]) errors.push(`Layout is missing node "${n.id}" (presentation data must cover every node).`);
   const vids = new Set(level.vehicles.map((v) => v.id));
   for (const o of [...(level.objectives.primary ?? []), ...(level.objectives.secondary ?? [])]) {
     if (!OBJECTIVE_TYPES.includes(o.type)) errors.push(`Unknown objective type "${o.type}".`);
     if (o.vehicle && !vids.has(o.vehicle)) errors.push(`Objective references unknown vehicle "${o.vehicle}".`);
   }
   if (!(level.objectives.primary ?? []).length) errors.push('Level has no primary objective.');
+  for (const t of [2, 3]) if (!(level.objectives.secondary ?? []).some((o) => o.tier === t)) errors.push(`Level defines no tier-${t} objective, so that star cannot be earned.`);
   for (const a of level.interventions?.available ?? []) {
     if (!INTERVENTION_DEFS[a.type]) errors.push(`Unknown intervention type "${a.type}".`);
   }

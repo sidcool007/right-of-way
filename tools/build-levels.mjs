@@ -1,0 +1,88 @@
+// Generates data/levels/*.json. Levels are plain data with explicit movements and conflicts;
+// this script only derives geometry-based conflicts so they are not hand-typed.
+// usage: node tools/build-levels.mjs [outDir]
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { junction, grid2x2 } from './lib.mjs';
+
+const outDir = process.argv[2] ? new URL(`file://${process.argv[2]}/`) : new URL('../data/levels/', import.meta.url);
+mkdirSync(outDir, { recursive: true });
+const write = (name, level) => writeFileSync(new URL(name, outDir), JSON.stringify(level, null, 2) + '\n');
+const v = (id, type, origin, destination, spawnStep = 1) => ({ id, type, origin, destination, ...(spawnStep !== 1 ? { spawnStep } : {}) });
+const ALL_INTERNAL = ['AB', 'CD', 'AC', 'BD'];
+const arrBy = (vehicle, step, tier) => ({ type: 'vehicle_arrives_by', vehicle, step, ...(tier ? { tier } : {}) });
+
+// ---- L001 First Junction: priority -----------------------------------------------------------
+{
+  const arms = { N: 'sN', E: 'sE', S: 'sS', W: 'sW' };
+  write('level-001.json', {
+    id: 'L001', chapter: 'C1', title: 'First Junction',
+    scenario: 'An ambulance and two buses reach a crossing at the same moment. The bus line must stay on time without delaying the ambulance.',
+    learningOutcome: 'Priority decides who goes first when movements conflict.',
+    difficulty: 1,
+    nodes: [...['N', 'E', 'S', 'W'].map((id) => ({ id, kind: 'terminal' })), { id: 'C', kind: 'intersection' }],
+    segments: ['N', 'E', 'S', 'W'].map((a) => ({ id: `s${a}`, a, b: 'C', capacity: 3, duration: 2, allowed: 'both' })),
+    intersections: [junction('C', arms)],
+    layout: { C: [0.5, 0.5], N: [0.5, 0.1], E: [0.9, 0.5], S: [0.5, 0.9], W: [0.1, 0.5] },
+    vehicles: [v('V1', 'emergency', 'E', 'W'), v('V2', 'bus', 'N', 'S'), v('V3', 'bus', 'S', 'N'), v('V4', 'car', 'W', 'E')],
+    interventions: { budget: 1, available: [{ type: 'priority', targets: ['C'] }] },
+    objectives: {
+      primary: [{ type: 'all_arrive' }, arrBy('V1', 6), arrBy('V2', 5), arrBy('V3', 5)],
+      secondary: [{ type: 'max_total_delay', value: 3, tier: 2 }, { type: 'interventions_at_most', value: 1, tier: 3 }],
+    },
+    maxSteps: 40,
+    referenceSolution: [{ type: 'priority', target: 'C', params: { approach: 'sN' } }],
+  });
+}
+
+const base = (id, chapter, title, scenario, learningOutcome, difficulty, extra) => {
+  const g = grid2x2(extra.grid ?? {});
+  return { id, chapter, title, scenario, learningOutcome, difficulty, ...g, ...extra.body };
+};
+
+// ---- L002 Detour: one_way --------------------------------------------------------------------
+write('level-002.json', base('L002', 'C1', 'Detour', 'Four vans and three cabs all want the same narrow road. Close a road so some traffic takes the long way round.',
+  'One-way closes a road in one direction; traffic that used it re-routes, freeing capacity for others.', 2, {
+    grid: { capacities: { AB: 1 } },
+    body: {
+      vehicles: [v('K1', 'car', 'CW', 'BN'), v('K2', 'car', 'CW', 'BN'), v('K3', 'car', 'CW', 'BN'), v('K4', 'car', 'CW', 'BN'),
+        v('T1', 'car', 'AW', 'BE'), v('T2', 'car', 'AW', 'BE'), v('T3', 'car', 'AW', 'BE')],
+      interventions: { budget: 1, available: [{ type: 'one_way', targets: ALL_INTERNAL }] },
+      objectives: { primary: [{ type: 'all_arrive' }, { type: 'completes_by', step: 16 }], secondary: [{ type: 'completes_by', step: 13, tier: 2 }, { type: 'max_total_delay', value: 19, tier: 3 }] },
+      maxSteps: 80, referenceSolution: [{ type: 'one_way', target: 'AC', params: { direction: 'ab' } }],
+    },
+  }));
+
+// ---- L003 Commuters and Buses: priority at two junctions ---------------------------------------
+write('level-003.json', base('L003', 'C2', 'Commuters and Buses', 'A bus convoy runs down the avenue and always wins right-of-way. Two commuters must still get through on time.',
+  'Explicit priority overrides vehicle class; a change at one junction changes timing downstream.', 3, {
+    body: {
+      vehicles: [v('X1', 'bus', 'AN', 'CS'), v('X2', 'bus', 'AN', 'CS', 2), v('X3', 'bus', 'BN', 'DS', 3), v('P1', 'car', 'AW', 'BE'), v('P2', 'car', 'CW', 'DE', 3)],
+      interventions: { budget: 2, available: [{ type: 'priority', targets: ['A', 'B', 'C', 'D'] }] },
+      objectives: { primary: [{ type: 'all_arrive' }, arrBy('P1', 6), arrBy('P2', 7)], secondary: [{ type: 'max_total_delay', value: 3, tier: 2 }, { type: 'max_wait', value: 1, tier: 3 }] },
+      maxSteps: 60, referenceSolution: [{ type: 'priority', target: 'A', params: { approach: 'tAW' } }, { type: 'priority', target: 'B', params: { approach: 'AB' } }],
+    },
+  }));
+
+// ---- L004 Rush Hour: one_way + priority --------------------------------------------------------
+write('level-004.json', base('L004', 'C3', 'Rush Hour', 'Two bottleneck roads clog at rush hour. Re-route some traffic, then settle the junction fight that creates.',
+  'Combine a reroute with a priority change: fixing one problem can create another.', 4, {
+    grid: { capacities: { AB: 1, CD: 1 } },
+    body: {
+      vehicles: [v('V1', 'car', 'BN', 'DS'), v('V2', 'bus', 'DE', 'AN', 2), v('V3', 'car', 'BE', 'DE'), v('V4', 'car', 'AN', 'BN', 2), v('V5', 'car', 'CW', 'BN'), v('V6', 'bus', 'AW', 'DS', 3)],
+      interventions: { budget: 2, available: [{ type: 'one_way', targets: ALL_INTERNAL }, { type: 'priority', targets: ['A', 'B', 'C', 'D'] }] },
+      objectives: { primary: [{ type: 'all_arrive' }, { type: 'completes_by', step: 11 }], secondary: [{ type: 'max_total_delay', value: 6, tier: 2 }, { type: 'max_total_delay', value: 5, tier: 3 }] },
+      maxSteps: 80, referenceSolution: [{ type: 'one_way', target: 'AB', params: { direction: 'ba' } }, { type: 'priority', target: 'D', params: { approach: 'CD' } }],
+    },
+  }));
+
+// ---- L005 Crisis: emergency + deadline, three slots ---------------------------------------------
+write('level-005.json', base('L005', 'C8', 'Crisis', 'An ambulance must cross town while the network is jammed. You have three changes - the best answers use two.',
+  'Multiple objectives under a limited intervention budget; mastery is solving it with fewer changes.', 5, {
+    grid: { capacities: { AB: 1 } },
+    body: {
+      vehicles: [v('EM', 'emergency', 'DE', 'AN'), v('V2', 'bus', 'AN', 'CS', 4), v('V3', 'bus', 'AW', 'CS'), v('V4', 'car', 'DE', 'AN', 4), v('V5', 'car', 'AW', 'DE', 4), v('V6', 'car', 'BE', 'CS'), v('V7', 'car', 'CS', 'CW')],
+      interventions: { budget: 3, available: [{ type: 'one_way', targets: ALL_INTERNAL }, { type: 'priority', targets: ['A', 'B', 'C', 'D'] }] },
+      objectives: { primary: [{ type: 'all_arrive' }, arrBy('EM', 7), { type: 'completes_by', step: 10 }], secondary: [{ type: 'interventions_at_most', value: 2, tier: 2 }, { type: 'max_total_delay', value: 1, tier: 3 }] },
+      maxSteps: 80, referenceSolution: [{ type: 'one_way', target: 'AB', params: { direction: 'ab' } }, { type: 'priority', target: 'A', params: { approach: 'tAW' } }],
+    },
+  }));

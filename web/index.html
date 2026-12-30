@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14181f">
+<title>RIGHT OF WAY</title>
+<style>
+:root { --bg:#14181f; --panel:#1d232d; --line:#2b3441; --text:#e8edf4; --dim:#9aa7b8; --gold:#ffc83d; --ok:#4cd08a; --bad:#ff6b6b; --blue:#5aa9ff; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+#app { max-width:560px; margin:0 auto; padding:10px 12px 28px; }
+h1 { font-size:15px; letter-spacing:.18em; margin:2px 0 8px; color:var(--gold); }
+h2 { font-size:18px; margin:0 0 2px; }
+.tag { color:var(--dim); font-size:12px; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:8px 0; }
+#levels { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; }
+#levels button { flex:0 0 auto; min-width:64px; }
+button { font:inherit; color:var(--text); background:#273041; border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-height:44px; cursor:pointer; }
+button:disabled { opacity:.4; cursor:default; }
+button.sel { border-color:var(--gold); background:#3a3320; }
+button.primary { background:var(--ok); color:#06210f; font-weight:700; border-color:var(--ok); flex:1.6; font-size:17px; }
+.row { display:flex; gap:8px; flex-wrap:wrap; }
+.row > button { flex:1; }
+ul { margin:6px 0 0; padding:0; list-style:none; }
+li { padding:3px 0; }
+li .mark { display:inline-block; width:1.4em; font-weight:700; }
+.tier { display:inline-block; width:3.4em; color:var(--gold); letter-spacing:1px; }
+.ok { color:var(--ok); } .bad { color:var(--bad); }
+#mapwrap { position:relative; }
+canvas { width:100%; display:block; background:#10141a; border:1px solid var(--line); border-radius:12px; touch-action:manipulation; }
+#caption { min-height:2.6em; color:var(--dim); font-size:13px; margin-top:6px; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+.chip { font-size:12px; padding:6px 8px; min-height:34px; }
+.stars { color:var(--gold); letter-spacing:2px; }
+#msg { color:var(--gold); min-height:1.3em; font-size:13px; }
+.big { font-size:22px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>RIGHT OF WAY</h1>
+  <div id="levels" role="tablist" aria-label="Levels"></div>
+  <div class="card" id="brief"></div>
+  <div id="mapwrap"><canvas id="map" aria-label="Road network"></canvas></div>
+  <div id="caption" aria-live="polite"></div>
+  <div class="card" id="inspector"><span class="tag">Tap a junction (square) to change who goes first, or a road to make it one-way. Tap a vehicle chip to see its route.</span></div>
+  <div id="msg" role="status"></div>
+  <div class="row" id="controls">
+    <button id="undo">Undo</button>
+    <button id="reset">Reset</button>
+    <button id="run" class="primary">▶ Run</button>
+  </div>
+  <div class="row" id="playback" style="margin-top:8px;display:none">
+    <button id="pause">Pause</button>
+    <button id="step">Step</button>
+    <button id="speed">1×</button>
+    <button id="skip">Skip</button>
+  </div>
+  <div class="chips" id="vehicles"></div>
+  <div class="card" id="result" style="display:none"></div>
+</div>
+<script>
+// ---- roadGraph.js
+// RoadGraph: logical connectivity built from level data only (never from sprites/coordinates).
+// A road segment (a,b) yields two directed edges: "<id>:ab" (a->b) and "<id>:ba" (b->a).
+
+function segmentDirs(seg) {
+  if (seg.allowed === 'a2b') return ['ab'];
+  if (seg.allowed === 'b2a') return ['ba'];
+  return ['ab', 'ba'];
+}
+
+function buildGraph(level) {
+  const nodes = new Map(level.nodes.map((n) => [n.id, n]));
+  const segments = new Map(level.segments.map((s) => [s.id, s]));
+  const edges = new Map();
+  for (const s of level.segments) {
+    edges.set(`${s.id}:ab`, { id: `${s.id}:ab`, segId: s.id, dir: 'ab', from: s.a, to: s.b, capacity: s.capacity, duration: s.duration });
+    edges.set(`${s.id}:ba`, { id: `${s.id}:ba`, segId: s.id, dir: 'ba', from: s.b, to: s.a, capacity: s.capacity, duration: s.duration });
+  }
+  const sortedEdgeIds = [...edges.keys()].sort();
+  const outgoing = new Map();
+  for (const id of sortedEdgeIds) {
+    const e = edges.get(id);
+    if (!outgoing.has(e.from)) outgoing.set(e.from, []);
+    outgoing.get(e.from).push(id);
+  }
+  const intersections = new Map();
+  for (const ix of level.intersections ?? []) {
+    const movements = new Map();
+    const byKey = new Map();
+    for (const m of ix.movements) {
+      movements.set(m.id, m);
+      byKey.set(`${m.from}>${m.to}`, m);
+    }
+    const conflicts = new Set();
+    for (const [a, b] of ix.conflicts ?? []) {
+      conflicts.add(`${a}|${b}`);
+      conflicts.add(`${b}|${a}`);
+    }
+    intersections.set(ix.id, { id: ix.id, movements, byKey, conflicts });
+  }
+  return { nodes, segments, edges, sortedEdgeIds, outgoing, intersections };
+}
+
+function movementsConflict(intersection, movementIdA, movementIdB) {
+  return intersection.conflicts.has(`${movementIdA}|${movementIdB}`);
+}
+
+/** Movement an vehicle makes at `node` going from edge `inEdge` to edge `outEdge`, or undefined if illegal. */
+function findMovement(graph, inEdge, outEdge) {
+  const ix = graph.intersections.get(inEdge.to);
+  return ix ? ix.byKey.get(`${inEdge.segId}>${outEdge.segId}`) : undefined;
+}
+
+// ---- rules.js
+// Intervention system (GDD §7). Smallest useful subset: one_way, priority.
+// Contract per intervention: id, target kind, slot cost, duration, undoable, validation messages, exact state change.
+//
+// Decision (GDD §7.3 leaves open): each intervention costs 1 slot and a target may be edited at most
+// once per type; to change it, undo and reassign (undo-before-run is a UI concern, see KNOWN_ISSUES).
+
+
+const INTERVENTION_DEFS = {
+  one_way: {
+    id: 'one_way',
+    targetKind: 'segment',
+    slots: 1,
+    duration: 'permanent',
+    undoableBeforeRun: true,
+    // params: { direction: 'ab' | 'ba' }
+    validate(level, iv, state) {
+      const seg = level.segments.find((s) => s.id === iv.target);
+      if (!seg) return `Unknown road segment "${iv.target}".`;
+      if (!['ab', 'ba'].includes(iv.params?.direction)) return 'One-way needs a direction: "ab" or "ba".';
+      if (state.allowedDirs.get(seg.id).size < 2) return `Road "${seg.id}" is already one-way.`;
+      return null;
+    },
+    apply(level, iv, state) {
+      state.allowedDirs.set(iv.target, new Set([iv.params.direction]));
+    },
+  },
+  priority: {
+    id: 'priority',
+    targetKind: 'intersection',
+    slots: 1,
+    duration: 'permanent',
+    undoableBeforeRun: true,
+    // params: { approach: <segment id> } - that approach gets explicit right-of-way at the intersection.
+    validate(level, iv) {
+      const ix = (level.intersections ?? []).find((i) => i.id === iv.target);
+      if (!ix) return `Unknown intersection "${iv.target}".`;
+      const approaches = new Set(ix.movements.map((m) => m.from));
+      if (!approaches.has(iv.params?.approach)) {
+        return `"${iv.params?.approach}" is not an approach of intersection "${iv.target}".`;
+      }
+      return null;
+    },
+    apply(level, iv, state) {
+      state.priority.set(iv.target, iv.params.approach);
+    },
+  },
+};
+
+/**
+ * Validate interventions against the level budget/eligibility and compute the effective rule state.
+ * Returns { errors: string[], allowedDirs, priority, used }.
+ */
+function applyInterventions(level, interventions = []) {
+  const errors = [];
+  const state = {
+    allowedDirs: new Map(level.segments.map((s) => [s.id, new Set(segmentDirs(s))])),
+    priority: new Map(),
+  };
+  const cfg = level.interventions ?? { budget: 0, available: [] };
+  if (interventions.length > cfg.budget) {
+    errors.push(`Too many interventions: ${interventions.length} used, budget is ${cfg.budget}.`);
+  }
+  const seen = new Set();
+  interventions.forEach((iv, i) => {
+    const label = `Intervention #${i + 1} (${iv.type} on ${iv.target})`;
+    const def = INTERVENTION_DEFS[iv.type];
+    if (!def) return errors.push(`${label}: unknown intervention type.`);
+    const avail = cfg.available.find((a) => a.type === iv.type);
+    if (!avail || !avail.targets.includes(iv.target)) return errors.push(`${label}: not available in this level.`);
+    const key = `${iv.type}:${iv.target}`;
+    if (seen.has(key)) return errors.push(`${label}: this target was already changed; undo it first.`);
+    seen.add(key);
+    const err = def.validate(level, iv, state);
+    if (err) return errors.push(`${label}: ${err}`);
+    def.apply(level, iv, state);
+  });
+  return { errors, allowedDirs: state.allowedDirs, priority: state.priority, used: interventions.length };
+}
+
+// ---- routePlanner.js
+// RoutePlanner: deterministic least-total-travel-duration route over directed edges.
+// Policy (fixed, documented; never silently switched): cost = sum of edge `duration`.
+// Ties: lexicographically smaller sequence of edge ids wins. Routes are planned once, after
+// interventions are applied and before step 1 (no mid-run rerouting in Milestone 1).
+// Only legal intersection movements may be chained; terminals are never pass-through.
+
+function cmpPath(a, b) {
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) {
+    if (a[i] < b[i]) return -1;
+    if (a[i] > b[i]) return 1;
+  }
+  return a.length - b.length;
+}
+
+function planRoute(graph, rules, origin, destination) {
+  const permitted = (id) => {
+    const e = graph.edges.get(id);
+    return rules.allowedDirs.get(e.segId).has(e.dir);
+  };
+  const best = new Map();
+  const done = new Set();
+  for (const id of graph.outgoing.get(origin) ?? []) {
+    if (permitted(id)) best.set(id, { cost: graph.edges.get(id).duration, path: [id] });
+  }
+  for (;;) {
+    let pick = null;
+    for (const [id, b] of best) {
+      if (done.has(id)) continue;
+      if (!pick || b.cost < pick.b.cost || (b.cost === pick.b.cost && cmpPath(b.path, pick.b.path) < 0)) pick = { id, b };
+    }
+    if (!pick) return null;
+    done.add(pick.id);
+    const e = graph.edges.get(pick.id);
+    if (e.to === destination) return pick.b.path;
+    const ix = graph.intersections.get(e.to);
+    if (!ix) continue;
+    for (const fid of graph.outgoing.get(e.to) ?? []) {
+      if (done.has(fid) || !permitted(fid)) continue;
+      const f = graph.edges.get(fid);
+      if (!ix.byKey.has(`${e.segId}>${f.segId}`)) continue;
+      const cost = pick.b.cost + f.duration;
+      const path = [...pick.b.path, fid];
+      const cur = best.get(fid);
+      if (!cur || cost < cur.cost || (cost === cur.cost && cmpPath(path, cur.path) < 0)) best.set(fid, { cost, path });
+    }
+  }
+}
+
+// ---- simulation.js
+// SimulationEngine: fixed-step, deterministic, no dependence on rendering/time/randomness.
+//
+// Per-step pipeline (GDD §8.3), numbered in comments below:
+//  1 increment step           2 update timers (edge travel, spawns)   3 determine eligible vehicles
+//  4 intended movements       5 permissions + capacity                6 conflict zones
+//  7 priority resolution      8 deterministic tie-break               9 reserve resources
+// 10 commit atomically       11 waiting/delay counters               12 arrivals
+// 13 deadlock / step limit / completion                              14 record events
+//
+// Priority hierarchy per intersection (GDD §8.4), highest first:
+//   explicit level priority (priority intervention) > vehicle priorityClass > longer waitDuration > vehicle id.
+// Safety (conflicts, capacity, permissions) is checked before priority and is never overridden by it.
+//
+// Documented simplifications (Milestone 1):
+//  - Capacity is judged on start-of-step occupancy (+ this step's reservations); departures free space next step.
+//  - Crossing an intersection takes one step; conflicts exist only between movements committed in the same step.
+//  - Movements sharing an outgoing edge at an intersection implicitly conflict (merge).
+//  - Edges are FIFO; only the head vehicle of an edge can request to move.
+
+
+
+
+const SIM_VERSION = '1.0.0';
+const DEFAULT_MAX_STEPS = 200;
+
+const VEHICLE_TYPES = {
+  car: { priorityClass: 0 },
+  bus: { priorityClass: 1 },
+  emergency: { priorityClass: 2 },
+  heavy: { priorityClass: 0 },
+};
+
+const TRANSITIONS = {
+  PENDING: ['WAITING', 'FAILED'],
+  WAITING: ['MOVING', 'BLOCKED', 'ARRIVED'],
+  BLOCKED: ['WAITING', 'MOVING', 'BLOCKED'],
+  MOVING: ['WAITING', 'MOVING'],
+  ARRIVED: [],
+  FAILED: [],
+};
+
+function transition(v, to) {
+  if (v.state === to) return;
+  if (!TRANSITIONS[v.state].includes(to)) throw new Error(`Illegal transition ${v.state} -> ${to} for ${v.id}`);
+  v.state = to;
+}
+
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+function simulate(level, interventions = [], opts = {}) {
+  const maxSteps = opts.maxSteps ?? level.maxSteps ?? DEFAULT_MAX_STEPS;
+  const graph = buildGraph(level);
+  const rules = applyInterventions(level, interventions);
+  if (rules.errors.length) {
+    return { simVersion: SIM_VERSION, outcome: 'invalid_interventions', errors: rules.errors, steps: 0, events: [], vehicles: [], metrics: null, hash: null };
+  }
+
+  const events = [];
+  const emit = (e) => events.push(e);
+  const vehicles = new Map();
+  const originQueues = new Map(); // nodeId -> [vehicleId] in spawn order
+  const edgeQueues = new Map(graph.sortedEdgeIds.map((id) => [id, []]));
+
+  for (const lv of level.vehicles) {
+    const type = VEHICLE_TYPES[lv.type];
+    const v = {
+      id: lv.id, type: lv.type, origin: lv.origin, destination: lv.destination,
+      priorityClass: lv.priorityClass ?? type.priorityClass, spawnStep: lv.spawnStep ?? 1,
+      route: [], routeIndex: -1, edgeId: null, remaining: 0, state: 'PENDING',
+      waitDuration: 0, maxWait: 0, totalWait: 0, arrivedStep: null, failReason: null,
+    };
+    vehicles.set(v.id, v);
+    const route = planRoute(graph, rules, v.origin, v.destination);
+    if (!route) {
+      transition(v, 'FAILED');
+      v.failReason = 'no_route';
+      emit({ step: 0, type: 'no_route', vehicle: v.id, origin: v.origin, destination: v.destination });
+    } else v.route = route;
+  }
+  const vehicleList = [...vehicles.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+  const starvationLimit = level.starvationLimit ?? null;
+  const starved = new Set();
+
+  let step = 0;
+  let outcome = null;
+  let stuck = [];
+
+  while (!outcome) {
+    step++; // 1
+
+    // 2: travel timers, then spawns
+    for (const q of edgeQueues.values()) for (const vid of q) { const v = vehicles.get(vid); v.remaining = Math.max(0, v.remaining - 1); }
+    for (const v of vehicleList) {
+      if (v.state === 'PENDING' && v.spawnStep <= step) {
+        transition(v, 'WAITING');
+        if (!originQueues.has(v.origin)) originQueues.set(v.origin, []);
+        originQueues.get(v.origin).push(v.id);
+        emit({ step, type: 'spawn', vehicle: v.id, node: v.origin });
+      }
+    }
+
+    // 3 + 4: eligible vehicles and intended movements; arrivals are decided from start-of-step state
+    const requests = [];
+    const arriving = [];
+    for (const eid of graph.sortedEdgeIds) {
+      const q = edgeQueues.get(eid);
+      if (!q.length) continue;
+      const v = vehicles.get(q[0]);
+      if (v.remaining !== 0) continue;
+      const edge = graph.edges.get(eid);
+      transition(v, 'WAITING');
+      if (edge.to === v.destination && v.routeIndex === v.route.length - 1) arriving.push(v);
+      else requests.push({ v, node: edge.to, inEdge: edge, outEdge: graph.edges.get(v.route[v.routeIndex + 1]) });
+    }
+    for (const node of [...originQueues.keys()].sort()) {
+      const q = originQueues.get(node);
+      if (q.length) {
+        const v = vehicles.get(q[0]);
+        requests.push({ v, node, inEdge: null, outEdge: graph.edges.get(v.route[0]) });
+      }
+    }
+
+    // 5-9: per node, order requests by the priority hierarchy, then accept greedily while safe.
+    const byNode = new Map();
+    for (const r of requests) {
+      if (!byNode.has(r.node)) byNode.set(r.node, []);
+      byNode.get(r.node).push(r);
+    }
+    const reserved = new Map();
+    const accepted = [];
+    const denied = [];
+    const favoured = (r) => (r.inEdge && rules.priority.get(r.node) === r.inEdge.segId ? 1 : 0);
+    for (const node of [...byNode.keys()].sort()) {
+      const ix = graph.intersections.get(node);
+      const reqs = byNode.get(node).sort((a, b) =>
+        favoured(b) - favoured(a) || b.v.priorityClass - a.v.priorityClass || b.v.waitDuration - a.v.waitDuration || (a.v.id < b.v.id ? -1 : a.v.id > b.v.id ? 1 : 0));
+      const taken = [];
+      for (const r of reqs) {
+        const out = r.outEdge;
+        const movement = r.inEdge ? findMovement(graph, r.inEdge, out) : null;
+        let reason = null;
+        if (!rules.allowedDirs.get(out.segId).has(out.dir) || (r.inEdge && !movement)) {
+          reason = { type: 'forbidden', edge: out.id };
+        } else if (edgeQueues.get(out.id).length + (reserved.get(out.id) ?? 0) >= out.capacity) {
+          reason = { type: 'capacity', edge: out.id };
+        } else if (ix && movement) {
+          const clash = taken.find((t) => t.out.id === out.id || movementsConflict(ix, t.movement.id, movement.id));
+          if (clash) reason = { type: 'conflict', with: clash.r.v.id, movement: movement.id };
+        }
+        if (reason) denied.push({ r, reason });
+        else {
+          reserved.set(out.id, (reserved.get(out.id) ?? 0) + 1);
+          taken.push({ r, out, movement });
+          accepted.push({ r, movement });
+        }
+      }
+    }
+
+    // 10: commit atomically
+    for (const { r, movement } of accepted) {
+      const v = r.v;
+      if (r.inEdge) edgeQueues.get(r.inEdge.id).shift();
+      else originQueues.get(r.node).shift();
+      edgeQueues.get(r.outEdge.id).push(v.id);
+      v.routeIndex += 1;
+      v.edgeId = r.outEdge.id;
+      v.remaining = r.outEdge.duration;
+      v.waitDuration = 0;
+      transition(v, 'MOVING');
+      emit({ step, type: 'move', vehicle: v.id, node: r.node, from: r.inEdge ? r.inEdge.id : null, to: r.outEdge.id, movement: movement ? movement.id : null });
+    }
+    for (const { r, reason } of denied) {
+      transition(r.v, 'BLOCKED');
+      emit({ step, type: 'wait', vehicle: r.v.id, node: r.node, reason });
+    }
+
+    // 12: arrivals
+    for (const v of arriving) {
+      edgeQueues.get(v.edgeId).shift();
+      emit({ step, type: 'arrive', vehicle: v.id, edge: v.edgeId });
+      transition(v, 'ARRIVED');
+      v.arrivedStep = step;
+      v.edgeId = null;
+    }
+
+    // 11: waiting/delay counters (vehicle not travelling and not progressing this step)
+    for (const v of vehicleList) {
+      if (v.state === 'PENDING' || v.state === 'ARRIVED' || v.state === 'FAILED') continue;
+      const waiting = v.edgeId === null || v.remaining === 0;
+      if (waiting) {
+        v.waitDuration += 1;
+        v.totalWait += 1;
+        v.maxWait = Math.max(v.maxWait, v.waitDuration);
+        if (starvationLimit !== null && v.waitDuration > starvationLimit && !starved.has(v.id)) {
+          starved.add(v.id);
+          emit({ step, type: 'starvation', vehicle: v.id, waited: v.waitDuration });
+        }
+      }
+    }
+
+    // 13: terminal conditions
+    const active = vehicleList.filter((v) => v.state !== 'ARRIVED' && v.state !== 'FAILED');
+    if (!active.length) outcome = 'completed';
+    else {
+      const progressed = accepted.length > 0 || arriving.length > 0;
+      const travelling = active.some((v) => v.state !== 'PENDING' && v.edgeId !== null && v.remaining > 0);
+      const futureSpawn = active.some((v) => v.state === 'PENDING');
+      if (!progressed && !travelling && !futureSpawn) {
+        outcome = 'deadlock';
+        stuck = active.map((v) => v.id);
+        emit({ step, type: 'deadlock', vehicles: stuck });
+      } else if (step >= maxSteps) {
+        outcome = 'step_limit';
+        stuck = active.map((v) => v.id);
+        emit({ step, type: 'step_limit', vehicles: stuck });
+      }
+    }
+  }
+
+  const summary = vehicleList.map((v) => ({
+    id: v.id, type: v.type, state: v.state, arrivedStep: v.arrivedStep, totalWait: v.totalWait, maxWait: v.maxWait, failReason: v.failReason,
+  }));
+  const metrics = {
+    totalDelay: vehicleList.reduce((s, v) => s + v.totalWait, 0),
+    maxWait: vehicleList.reduce((m, v) => Math.max(m, v.maxWait), 0),
+    interventionsUsed: rules.used,
+  };
+  emit({ step, type: 'end', outcome });
+  const hash = fnv1a(JSON.stringify(events));
+  return { simVersion: SIM_VERSION, outcome, steps: step, stuck, events, vehicles: summary, metrics, hash, errors: [] };
+}
+
+// ---- objectives.js
+// ObjectiveEvaluator + ScoreManager (GDD §9). Validity, efficiency and mastery are separate.
+// Stars: 0 = mandatory failed (nothing compensates); 1 = all primary pass;
+// 2 = + every objective with tier 2 passes; 3 = + every objective with tier 3 passes.
+
+const OBJECTIVE_TYPES = ['all_arrive', 'completes_by', 'no_deadlock', 'vehicle_arrives_by', 'max_total_delay', 'max_wait', 'interventions_at_most'];
+
+function check(obj, result, level) {
+  const byId = new Map(result.vehicles.map((v) => [v.id, v]));
+  switch (obj.type) {
+    case 'all_arrive': {
+      const missing = result.vehicles.filter((v) => v.state !== 'ARRIVED').map((v) => v.id);
+      return { passed: missing.length === 0 && result.outcome === 'completed', detail: missing.length ? `Did not arrive: ${missing.join(', ')}` : 'All vehicles arrived.' };
+    }
+    case 'completes_by': {
+      const last = Math.max(0, ...result.vehicles.map((v) => v.arrivedStep ?? Infinity));
+      const ok = result.outcome === 'completed' && result.vehicles.every((v) => v.state === 'ARRIVED') && last <= obj.step;
+      return { passed: ok, detail: Number.isFinite(last) && result.outcome === 'completed' ? `Last vehicle arrived at step ${last} (limit ${obj.step}).` : `Not everyone arrived (limit ${obj.step}).` };
+    }
+    case 'no_deadlock':
+      return { passed: result.outcome !== 'deadlock' && result.outcome !== 'step_limit', detail: result.outcome === 'completed' ? 'Network cleared.' : `Run ended with "${result.outcome}".` };
+    case 'vehicle_arrives_by': {
+      const v = byId.get(obj.vehicle);
+      const ok = !!v && v.arrivedStep !== null && v.arrivedStep <= obj.step;
+      return { passed: ok, detail: v && v.arrivedStep !== null ? `${obj.vehicle} arrived at step ${v.arrivedStep} (limit ${obj.step}).` : `${obj.vehicle} never arrived (limit ${obj.step}).` };
+    }
+    case 'max_total_delay':
+      return { passed: result.metrics.totalDelay <= obj.value, detail: `Total delay ${result.metrics.totalDelay} (limit ${obj.value}).` };
+    case 'max_wait':
+      return { passed: result.metrics.maxWait <= obj.value, detail: `Longest single wait ${result.metrics.maxWait} (limit ${obj.value}).` };
+    case 'interventions_at_most':
+      return { passed: result.metrics.interventionsUsed <= obj.value, detail: `${result.metrics.interventionsUsed} interventions used (limit ${obj.value}).` };
+    default:
+      throw new Error(`Unknown objective type "${obj.type}" in level ${level.id}`);
+  }
+}
+
+function evaluateObjectives(level, result) {
+  if (result.outcome === 'invalid_interventions') {
+    return { valid: false, stars: 0, primary: [], secondary: [], errors: result.errors };
+  }
+  const run = (list) => (list ?? []).map((o) => ({ objective: o, ...check(o, result, level) }));
+  const primary = run(level.objectives?.primary);
+  const secondary = run(level.objectives?.secondary);
+  const valid = primary.every((p) => p.passed);
+  let stars = 0;
+  if (valid) {
+    stars = 1;
+    // An undefined tier can never be earned: no free stars from an empty list.
+    const tier = (n) => { const l = secondary.filter((s) => s.objective.tier === n); return l.length > 0 && l.every((s) => s.passed); };
+    if (tier(2)) {
+      stars = 2;
+      if (tier(3)) stars = 3;
+    }
+  }
+  return { valid, stars, primary, secondary, errors: [] };
+}
+
+const LEVELS = [{"id":"L001","chapter":"C1","title":"First Junction","scenario":"An ambulance and two buses reach a crossing at the same moment. The bus line must stay on time without delaying the ambulance.","learningOutcome":"Priority decides who goes first when movements conflict.","difficulty":1,"nodes":[{"id":"N","kind":"terminal"},{"id":"E","kind":"terminal"},{"id":"S","kind":"terminal"},{"id":"W","kind":"terminal"},{"id":"C","kind":"intersection"}],"segments":[{"id":"sN","a":"N","b":"C","capacity":3,"duration":2,"allowed":"both"},{"id":"sE","a":"E","b":"C","capacity":3,"duration":2,"allowed":"both"},{"id":"sS","a":"S","b":"C","capacity":3,"duration":2,"allowed":"both"},{"id":"sW","a":"W","b":"C","capacity":3,"duration":2,"allowed":"both"}],"intersections":[{"id":"C","movements":[{"id":"C:N>E","from":"sN","to":"sE"},{"id":"C:N>S","from":"sN","to":"sS"},{"id":"C:N>W","from":"sN","to":"sW"},{"id":"C:E>N","from":"sE","to":"sN"},{"id":"C:E>S","from":"sE","to":"sS"},{"id":"C:E>W","from":"sE","to":"sW"},{"id":"C:S>N","from":"sS","to":"sN"},{"id":"C:S>E","from":"sS","to":"sE"},{"id":"C:S>W","from":"sS","to":"sW"},{"id":"C:W>N","from":"sW","to":"sN"},{"id":"C:W>E","from":"sW","to":"sE"},{"id":"C:W>S","from":"sW","to":"sS"}],"conflicts":[["C:N>E","C:E>S"],["C:N>E","C:E>W"],["C:N>E","C:S>N"],["C:N>E","C:S>E"],["C:N>E","C:W>N"],["C:N>E","C:W>E"],["C:N>S","C:E>S"],["C:N>S","C:E>W"],["C:N>S","C:S>W"],["C:N>S","C:W>N"],["C:N>S","C:W>E"],["C:N>S","C:W>S"],["C:N>W","C:E>W"],["C:N>W","C:S>W"],["C:E>N","C:S>N"],["C:E>N","C:W>N"],["C:E>S","C:S>N"],["C:E>S","C:S>W"],["C:E>S","C:W>E"],["C:E>S","C:W>S"],["C:E>W","C:S>N"],["C:E>W","C:S>W"],["C:E>W","C:W>N"],["C:S>N","C:W>N"],["C:S>N","C:W>E"],["C:S>E","C:W>E"],["C:S>W","C:W>N"],["C:S>W","C:W>E"]]}],"layout":{"C":[0.5,0.5],"N":[0.5,0.1],"E":[0.9,0.5],"S":[0.5,0.9],"W":[0.1,0.5]},"vehicles":[{"id":"V1","type":"emergency","origin":"E","destination":"W"},{"id":"V2","type":"bus","origin":"N","destination":"S"},{"id":"V3","type":"bus","origin":"S","destination":"N"},{"id":"V4","type":"car","origin":"W","destination":"E"}],"interventions":{"budget":1,"available":[{"type":"priority","targets":["C"]}]},"objectives":{"primary":[{"type":"all_arrive"},{"type":"vehicle_arrives_by","vehicle":"V1","step":6},{"type":"vehicle_arrives_by","vehicle":"V2","step":5},{"type":"vehicle_arrives_by","vehicle":"V3","step":5}],"secondary":[{"type":"max_total_delay","value":3,"tier":2},{"type":"interventions_at_most","value":1,"tier":3}]},"maxSteps":40,"referenceSolution":[{"type":"priority","target":"C","params":{"approach":"sN"}}]},{"id":"L002","chapter":"C1","title":"Detour","scenario":"Four vans and three cabs all want the same narrow road. Close a road so some traffic takes the long way round.","learningOutcome":"One-way closes a road in one direction; traffic that used it re-routes, freeing capacity for others.","difficulty":2,"nodes":[{"id":"AN","kind":"terminal"},{"id":"AW","kind":"terminal"},{"id":"BN","kind":"terminal"},{"id":"BE","kind":"terminal"},{"id":"CW","kind":"terminal"},{"id":"CS","kind":"terminal"},{"id":"DE","kind":"terminal"},{"id":"DS","kind":"terminal"},{"id":"A","kind":"intersection"},{"id":"B","kind":"intersection"},{"id":"C","kind":"intersection"},{"id":"D","kind":"intersection"}],"segments":[{"id":"tAN","a":"AN","b":"A","capacity":3,"duration":1},{"id":"tAW","a":"AW","b":"A","capacity":3,"duration":1},{"id":"tBN","a":"BN","b":"B","capacity":3,"duration":1},{"id":"tBE","a":"BE","b":"B","capacity":3,"duration":1},{"id":"tCW","a":"CW","b":"C","capacity":3,"duration":1},{"id":"tCS","a":"CS","b":"C","capacity":3,"duration":1},{"id":"tDE","a":"DE","b":"D","capacity":3,"duration":1},{"id":"tDS","a":"DS","b":"D","capacity":3,"duration":1},{"id":"AB","a":"A","b":"B","capacity":1,"duration":2},{"id":"CD","a":"C","b":"D","capacity":2,"duration":2},{"id":"AC","a":"A","b":"C","capacity":2,"duration":2},{"id":"BD","a":"B","b":"D","capacity":2,"duration":2}],"intersections":[{"id":"A","movements":[{"id":"A:N>E","from":"tAN","to":"AB"},{"id":"A:N>S","from":"tAN","to":"AC"},{"id":"A:N>W","from":"tAN","to":"tAW"},{"id":"A:E>N","from":"AB","to":"tAN"},{"id":"A:E>S","from":"AB","to":"AC"},{"id":"A:E>W","from":"AB","to":"tAW"},{"id":"A:S>N","from":"AC","to":"tAN"},{"id":"A:S>E","from":"AC","to":"AB"},{"id":"A:S>W","from":"AC","to":"tAW"},{"id":"A:W>N","from":"tAW","to":"tAN"},{"id":"A:W>E","from":"tAW","to":"AB"},{"id":"A:W>S","from":"tAW","to":"AC"}],"conflicts":[["A:N>E","A:E>S"],["A:N>E","A:E>W"],["A:N>E","A:S>N"],["A:N>E","A:S>E"],["A:N>E","A:W>N"],["A:N>E","A:W>E"],["A:N>S","A:E>S"],["A:N>S","A:E>W"],["A:N>S","A:S>W"],["A:N>S","A:W>N"],["A:N>S","A:W>E"],["A:N>S","A:W>S"],["A:N>W","A:E>W"],["A:N>W","A:S>W"],["A:E>N","A:S>N"],["A:E>N","A:W>N"],["A:E>S","A:S>N"],["A:E>S","A:S>W"],["A:E>S","A:W>E"],["A:E>S","A:W>S"],["A:E>W","A:S>N"],["A:E>W","A:S>W"],["A:E>W","A:W>N"],["A:S>N","A:W>N"],["A:S>N","A:W>E"],["A:S>E","A:W>E"],["A:S>W","A:W>N"],["A:S>W","A:W>E"]]},{"id":"B","movements":[{"id":"B:N>E","from":"tBN","to":"tBE"},{"id":"B:N>S","from":"tBN","to":"BD"},{"id":"B:N>W","from":"tBN","to":"AB"},{"id":"B:E>N","from":"tBE","to":"tBN"},{"id":"B:E>S","from":"tBE","to":"BD"},{"id":"B:E>W","from":"tBE","to":"AB"},{"id":"B:S>N","from":"BD","to":"tBN"},{"id":"B:S>E","from":"BD","to":"tBE"},{"id":"B:S>W","from":"BD","to":"AB"},{"id":"B:W>N","from":"AB","to":"tBN"},{"id":"B:W>E","from":"AB","to":"tBE"},{"id":"B:W>S","from":"AB","to":"BD"}],"conflicts":[["B:N>E","B:E>S"],["B:N>E","B:E>W"],["B:N>E","B:S>N"],["B:N>E","B:S>E"],["B:N>E","B:W>N"],["B:N>E","B:W>E"],["B:N>S","B:E>S"],["B:N>S","B:E>W"],["B:N>S","B:S>W"],["B:N>S","B:W>N"],["B:N>S","B:W>E"],["B:N>S","B:W>S"],["B:N>W","B:E>W"],["B:N>W","B:S>W"],["B:E>N","B:S>N"],["B:E>N","B:W>N"],["B:E>S","B:S>N"],["B:E>S","B:S>W"],["B:E>S","B:W>E"],["B:E>S","B:W>S"],["B:E>W","B:S>N"],["B:E>W","B:S>W"],["B:E>W","B:W>N"],["B:S>N","B:W>N"],["B:S>N","B:W>E"],["B:S>E","B:W>E"],["B:S>W","B:W>N"],["B:S>W","B:W>E"]]},{"id":"C","movements":[{"id":"C:N>E","from":"AC","to":"CD"},{"id":"C:N>S","from":"AC","to":"tCS"},{"id":"C:N>W","from":"AC","to":"tCW"},{"id":"C:E>N","from":"CD","to":"AC"},{"id":"C:E>S","from":"CD","to":"tCS"},{"id":"C:E>W","from":"CD","to":"tCW"},{"id":"C:S>N","from":"tCS","to":"AC"},{"id":"C:S>E","from":"tCS","to":"CD"},{"id":"C:S>W","from":"tCS","to":"tCW"},{"id":"C:W>N","from":"tCW","to":"AC"},{"id":"C:W>E","from":"tCW","to":"CD"},{"id":"C:W>S","from":"tCW","to":"tCS"}],"conflicts":[["C:N>E","C:E>S"],["C:N>E","C:E>W"],["C:N>E","C:S>N"],["C:N>E","C:S>E"],["C:N>E","C:W>N"],["C:N>E","C:W>E"],["C:N>S","C:E>S"],["C:N>S","C:E>W"],["C:N>S","C:S>W"],["C:N>S","C:W>N"],["C:N>S","C:W>E"],["C:N>S","C:W>S"],["C:N>W","C:E>W"],["C:N>W","C:S>W"],["C:E>N","C:S>N"],["C:E>N","C:W>N"],["C:E>S","C:S>N"],["C:E>S","C:S>W"],["C:E>S","C:W>E"],["C:E>S","C:W>S"],["C:E>W","C:S>N"],["C:E>W","C:S>W"],["C:E>W","C:W>N"],["C:S>N","C:W>N"],["C:S>N","C:W>E"],["C:S>E","C:W>E"],["C:S>W","C:W>N"],["C:S>W","C:W>E"]]},{"id":"D","movements":[{"id":"D:N>E","from":"BD","to":"tDE"},{"id":"D:N>S","from":"BD","to":"tDS"},{"id":"D:N>W","from":"BD","to":"CD"},{"id":"D:E>N","from":"tDE","to":"BD"},{"id":"D:E>S","from":"tDE","to":"tDS"},{"id":"D:E>W","from":"tDE","to":"CD"},{"id":"D:S>N","from":"tDS","to":"BD"},{"id":"D:S>E","from":"tDS","to":"tDE"},{"id":"D:S>W","from":"tDS","to":"CD"},{"id":"D:W>N","from":"CD","to":"BD"},{"id":"D:W>E","from":"CD","to":"tDE"},{"id":"D:W>S","from":"CD","to":"tDS"}],"conflicts":[["D:N>E","D:E>S"],["D:N>E","D:E>W"],["D:N>E","D:S>N"],["D:N>E","D:S>E"],["D:N>E","D:W>N"],["D:N>E","D:W>E"],["D:N>S","D:E>S"],["D:N>S","D:E>W"],["D:N>S","D:S>W"],["D:N>S","D:W>N"],["D:N>S","D:W>E"],["D:N>S","D:W>S"],["D:N>W","D:E>W"],["D:N>W","D:S>W"],["D:E>N","D:S>N"],["D:E>N","D:W>N"],["D:E>S","D:S>N"],["D:E>S","D:S>W"],["D:E>S","D:W>E"],["D:E>S","D:W>S"],["D:E>W","D:S>N"],["D:E>W","D:S>W"],["D:E>W","D:W>N"],["D:S>N","D:W>N"],["D:S>N","D:W>E"],["D:S>E","D:W>E"],["D:S>W","D:W>N"],["D:S>W","D:W>E"]]}],"layout":{"A":[0.3,0.3],"B":[0.7,0.3],"C":[0.3,0.7],"D":[0.7,0.7],"AN":[0.3,0.07],"AW":[0.07,0.3],"BN":[0.7,0.07],"BE":[0.93,0.3],"CW":[0.07,0.7],"CS":[0.3,0.93],"DE":[0.93,0.7],"DS":[0.7,0.93]},"vehicles":[{"id":"K1","type":"car","origin":"CW","destination":"BN"},{"id":"K2","type":"car","origin":"CW","destination":"BN"},{"id":"K3","type":"car","origin":"CW","destination":"BN"},{"id":"K4","type":"car","origin":"CW","destination":"BN"},{"id":"T1","type":"car","origin":"AW","destination":"BE"},{"id":"T2","type":"car","origin":"AW","destination":"BE"},{"id":"T3","type":"car","origin":"AW","destination":"BE"}],"interventions":{"budget":1,"available":[{"type":"one_way","targets":["AB","CD","AC","BD"]}]},"objectives":{"primary":[{"type":"all_arrive"},{"type":"completes_by","step":16}],"secondary":[{"type":"completes_by","step":13,"tier":2},{"type":"max_total_delay","value":19,"tier":3}]},"maxSteps":80,"referenceSolution":[{"type":"one_way","target":"AC","params":{"direction":"ab"}}]},{"id":"L003","chapter":"C2","title":"Commuters and Buses","scenario":"A bus convoy runs down the avenue and always wins right-of-way. Two commuters must still get through on time.","learningOutcome":"Explicit priority overrides vehicle class; a change at one junction changes timing downstream.","difficulty":3,"nodes":[{"id":"AN","kind":"terminal"},{"id":"AW","kind":"terminal"},{"id":"BN","kind":"terminal"},{"id":"BE","kind":"terminal"},{"id":"CW","kind":"terminal"},{"id":"CS","kind":"terminal"},{"id":"DE","kind":"terminal"},{"id":"DS","kind":"terminal"},{"id":"A","kind":"intersection"},{"id":"B","kind":"intersection"},{"id":"C","kind":"intersection"},{"id":"D","kind":"intersection"}],"segments":[{"id":"tAN","a":"AN","b":"A","capacity":3,"duration":1},{"id":"tAW","a":"AW","b":"A","capacity":3,"duration":1},{"id":"tBN","a":"BN","b":"B","capacity":3,"duration":1},{"id":"tBE","a":"BE","b":"B","capacity":3,"duration":1},{"id":"tCW","a":"CW","b":"C","capacity":3,"duration":1},{"id":"tCS","a":"CS","b":"C","capacity":3,"duration":1},{"id":"tDE","a":"DE","b":"D","capacity":3,"duration":1},{"id":"tDS","a":"DS","b":"D","capacity":3,"duration":1},{"id":"AB","a":"A","b":"B","capacity":2,"duration":2},{"id":"CD","a":"C","b":"D","capacity":2,"duration":2},{"id":"AC","a":"A","b":"C","capacity":2,"duration":2},{"id":"BD","a":"B","b":"D","capacity":2,"duration":2}],"intersections":[{"id":"A","movements":[{"id":"A:N>E","from":"tAN","to":"AB"},{"id":"A:N>S","from":"tAN","to":"AC"},{"id":"A:N>W","from":"tAN","to":"tAW"},{"id":"A:E>N","from":"AB","to":"tAN"},{"id":"A:E>S","from":"AB","to":"AC"},{"id":"A:E>W","from":"AB","to":"tAW"},{"id":"A:S>N","from":"AC","to":"tAN"},{"id":"A:S>E","from":"AC","to":"AB"},{"id":"A:S>W","from":"AC","to":"tAW"},{"id":"A:W>N","from":"tAW","to":"tAN"},{"id":"A:W>E","from":"tAW","to":"AB"},{"id":"A:W>S","from":"tAW","to":"AC"}],"conflicts":[["A:N>E","A:E>S"],["A:N>E","A:E>W"],["A:N>E","A:S>N"],["A:N>E","A:S>E"],["A:N>E","A:W>N"],["A:N>E","A:W>E"],["A:N>S","A:E>S"],["A:N>S","A:E>W"],["A:N>S","A:S>W"],["A:N>S","A:W>N"],["A:N>S","A:W>E"],["A:N>S","A:W>S"],["A:N>W","A:E>W"],["A:N>W","A:S>W"],["A:E>N","A:S>N"],["A:E>N","A:W>N"],["A:E>S","A:S>N"],["A:E>S","A:S>W"],["A:E>S","A:W>E"],["A:E>S","A:W>S"],["A:E>W","A:S>N"],["A:E>W","A:S>W"],["A:E>W","A:W>N"],["A:S>N","A:W>N"],["A:S>N","A:W>E"],["A:S>E","A:W>E"],["A:S>W","A:W>N"],["A:S>W","A:W>E"]]},{"id":"B","movements":[{"id":"B:N>E","from":"tBN","to":"tBE"},{"id":"B:N>S","from":"tBN","to":"BD"},{"id":"B:N>W","from":"tBN","to":"AB"},{"id":"B:E>N","from":"tBE","to":"tBN"},{"id":"B:E>S","from":"tBE","to":"BD"},{"id":"B:E>W","from":"tBE","to":"AB"},{"id":"B:S>N","from":"BD","to":"tBN"},{"id":"B:S>E","from":"BD","to":"tBE"},{"id":"B:S>W","from":"BD","to":"AB"},{"id":"B:W>N","from":"AB","to":"tBN"},{"id":"B:W>E","from":"AB","to":"tBE"},{"id":"B:W>S","from":"AB","to":"BD"}],"conflicts":[["B:N>E","B:E>S"],["B:N>E","B:E>W"],["B:N>E","B:S>N"],["B:N>E","B:S>E"],["B:N>E","B:W>N"],["B:N>E","B:W>E"],["B:N>S","B:E>S"],["B:N>S","B:E>W"],["B:N>S","B:S>W"],["B:N>S","B:W>N"],["B:N>S","B:W>E"],["B:N>S","B:W>S"],["B:N>W","B:E>W"],["B:N>W","B:S>W"],["B:E>N","B:S>N"],["B:E>N","B:W>N"],["B:E>S","B:S>N"],["B:E>S","B:S>W"],["B:E>S","B:W>E"],["B:E>S","B:W>S"],["B:E>W","B:S>N"],["B:E>W","B:S>W"],["B:E>W","B:W>N"],["B:S>N","B:W>N"],["B:S>N","B:W>E"],["B:S>E","B:W>E"],["B:S>W","B:W>N"],["B:S>W","B:W>E"]]},{"id":"C","movements":[{"id":"C:N>E","from":"AC","to":"CD"},{"id":"C:N>S","from":"AC","to":"tCS"},{"id":"C:N>W","from":"AC","to":"tCW"},{"id":"C:E>N","from":"CD","to":"AC"},{"id":"C:E>S","from":"CD","to":"tCS"},{"id":"C:E>W","from":"CD","to":"tCW"},{"id":"C:S>N","from":"tCS","to":"AC"},{"id":"C:S>E","from":"tCS","to":"CD"},{"id":"C:S>W","from":"tCS","to":"tCW"},{"id":"C:W>N","from":"tCW","to":"AC"},{"id":"C:W>E","from":"tCW","to":"CD"},{"id":"C:W>S","from":"tCW","to":"tCS"}],"conflicts":[["C:N>E","C:E>S"],["C:N>E","C:E>W"],["C:N>E","C:S>N"],["C:N>E","C:S>E"],["C:N>E","C:W>N"],["C:N>E","C:W>E"],["C:N>S","C:E>S"],["C:N>S","C:E>W"],["C:N>S","C:S>W"],["C:N>S","C:W>N"],["C:N>S","C:W>E"],["C:N>S","C:W>S"],["C:N>W","C:E>W"],["C:N>W","C:S>W"],["C:E>N","C:S>N"],["C:E>N","C:W>N"],["C:E>S","C:S>N"],["C:E>S","C:S>W"],["C:E>S","C:W>E"],["C:E>S","C:W>S"],["C:E>W","C:S>N"],["C:E>W","C:S>W"],["C:E>W","C:W>N"],["C:S>N","C:W>N"],["C:S>N","C:W>E"],["C:S>E","C:W>E"],["C:S>W","C:W>N"],["C:S>W","C:W>E"]]},{"id":"D","movements":[{"id":"D:N>E","from":"BD","to":"tDE"},{"id":"D:N>S","from":"BD","to":"tDS"},{"id":"D:N>W","from":"BD","to":"CD"},{"id":"D:E>N","from":"tDE","to":"BD"},{"id":"D:E>S","from":"tDE","to":"tDS"},{"id":"D:E>W","from":"tDE","to":"CD"},{"id":"D:S>N","from":"tDS","to":"BD"},{"id":"D:S>E","from":"tDS","to":"tDE"},{"id":"D:S>W","from":"tDS","to":"CD"},{"id":"D:W>N","from":"CD","to":"BD"},{"id":"D:W>E","from":"CD","to":"tDE"},{"id":"D:W>S","from":"CD","to":"tDS"}],"conflicts":[["D:N>E","D:E>S"],["D:N>E","D:E>W"],["D:N>E","D:S>N"],["D:N>E","D:S>E"],["D:N>E","D:W>N"],["D:N>E","D:W>E"],["D:N>S","D:E>S"],["D:N>S","D:E>W"],["D:N>S","D:S>W"],["D:N>S","D:W>N"],["D:N>S","D:W>E"],["D:N>S","D:W>S"],["D:N>W","D:E>W"],["D:N>W","D:S>W"],["D:E>N","D:S>N"],["D:E>N","D:W>N"],["D:E>S","D:S>N"],["D:E>S","D:S>W"],["D:E>S","D:W>E"],["D:E>S","D:W>S"],["D:E>W","D:S>N"],["D:E>W","D:S>W"],["D:E>W","D:W>N"],["D:S>N","D:W>N"],["D:S>N","D:W>E"],["D:S>E","D:W>E"],["D:S>W","D:W>N"],["D:S>W","D:W>E"]]}],"layout":{"A":[0.3,0.3],"B":[0.7,0.3],"C":[0.3,0.7],"D":[0.7,0.7],"AN":[0.3,0.07],"AW":[0.07,0.3],"BN":[0.7,0.07],"BE":[0.93,0.3],"CW":[0.07,0.7],"CS":[0.3,0.93],"DE":[0.93,0.7],"DS":[0.7,0.93]},"vehicles":[{"id":"X1","type":"bus","origin":"AN","destination":"CS"},{"id":"X2","type":"bus","origin":"AN","destination":"CS","spawnStep":2},{"id":"X3","type":"bus","origin":"BN","destination":"DS","spawnStep":3},{"id":"P1","type":"car","origin":"AW","destination":"BE"},{"id":"P2","type":"car","origin":"CW","destination":"DE","spawnStep":3}],"interventions":{"budget":2,"available":[{"type":"priority","targets":["A","B","C","D"]}]},"objectives":{"primary":[{"type":"all_arrive"},{"type":"vehicle_arrives_by","vehicle":"P1","step":6},{"type":"vehicle_arrives_by","vehicle":"P2","step":7}],"secondary":[{"type":"max_total_delay","value":3,"tier":2},{"type":"max_wait","value":1,"tier":3}]},"maxSteps":60,"referenceSolution":[{"type":"priority","target":"A","params":{"approach":"tAW"}},{"type":"priority","target":"B","params":{"approach":"AB"}}]},{"id":"L004","chapter":"C3","title":"Rush Hour","scenario":"Two bottleneck roads clog at rush hour. Re-route some traffic, then settle the junction fight that creates.","learningOutcome":"Combine a reroute with a priority change: fixing one problem can create another.","difficulty":4,"nodes":[{"id":"AN","kind":"terminal"},{"id":"AW","kind":"terminal"},{"id":"BN","kind":"terminal"},{"id":"BE","kind":"terminal"},{"id":"CW","kind":"terminal"},{"id":"CS","kind":"terminal"},{"id":"DE","kind":"terminal"},{"id":"DS","kind":"terminal"},{"id":"A","kind":"intersection"},{"id":"B","kind":"intersection"},{"id":"C","kind":"intersection"},{"id":"D","kind":"intersection"}],"segments":[{"id":"tAN","a":"AN","b":"A","capacity":3,"duration":1},{"id":"tAW","a":"AW","b":"A","capacity":3,"duration":1},{"id":"tBN","a":"BN","b":"B","capacity":3,"duration":1},{"id":"tBE","a":"BE","b":"B","capacity":3,"duration":1},{"id":"tCW","a":"CW","b":"C","capacity":3,"duration":1},{"id":"tCS","a":"CS","b":"C","capacity":3,"duration":1},{"id":"tDE","a":"DE","b":"D","capacity":3,"duration":1},{"id":"tDS","a":"DS","b":"D","capacity":3,"duration":1},{"id":"AB","a":"A","b":"B","capacity":1,"duration":2},{"id":"CD","a":"C","b":"D","capacity":1,"duration":2},{"id":"AC","a":"A","b":"C","capacity":2,"duration":2},{"id":"BD","a":"B","b":"D","capacity":2,"duration":2}],"intersections":[{"id":"A","movements":[{"id":"A:N>E","from":"tAN","to":"AB"},{"id":"A:N>S","from":"tAN","to":"AC"},{"id":"A:N>W","from":"tAN","to":"tAW"},{"id":"A:E>N","from":"AB","to":"tAN"},{"id":"A:E>S","from":"AB","to":"AC"},{"id":"A:E>W","from":"AB","to":"tAW"},{"id":"A:S>N","from":"AC","to":"tAN"},{"id":"A:S>E","from":"AC","to":"AB"},{"id":"A:S>W","from":"AC","to":"tAW"},{"id":"A:W>N","from":"tAW","to":"tAN"},{"id":"A:W>E","from":"tAW","to":"AB"},{"id":"A:W>S","from":"tAW","to":"AC"}],"conflicts":[["A:N>E","A:E>S"],["A:N>E","A:E>W"],["A:N>E","A:S>N"],["A:N>E","A:S>E"],["A:N>E","A:W>N"],["A:N>E","A:W>E"],["A:N>S","A:E>S"],["A:N>S","A:E>W"],["A:N>S","A:S>W"],["A:N>S","A:W>N"],["A:N>S","A:W>E"],["A:N>S","A:W>S"],["A:N>W","A:E>W"],["A:N>W","A:S>W"],["A:E>N","A:S>N"],["A:E>N","A:W>N"],["A:E>S","A:S>N"],["A:E>S","A:S>W"],["A:E>S","A:W>E"],["A:E>S","A:W>S"],["A:E>W","A:S>N"],["A:E>W","A:S>W"],["A:E>W","A:W>N"],["A:S>N","A:W>N"],["A:S>N","A:W>E"],["A:S>E","A:W>E"],["A:S>W","A:W>N"],["A:S>W","A:W>E"]]},{"id":"B","movements":[{"id":"B:N>E","from":"tBN","to":"tBE"},{"id":"B:N>S","from":"tBN","to":"BD"},{"id":"B:N>W","from":"tBN","to":"AB"},{"id":"B:E>N","from":"tBE","to":"tBN"},{"id":"B:E>S","from":"tBE","to":"BD"},{"id":"B:E>W","from":"tBE","to":"AB"},{"id":"B:S>N","from":"BD","to":"tBN"},{"id":"B:S>E","from":"BD","to":"tBE"},{"id":"B:S>W","from":"BD","to":"AB"},{"id":"B:W>N","from":"AB","to":"tBN"},{"id":"B:W>E","from":"AB","to":"tBE"},{"id":"B:W>S","from":"AB","to":"BD"}],"conflicts":[["B:N>E","B:E>S"],["B:N>E","B:E>W"],["B:N>E","B:S>N"],["B:N>E","B:S>E"],["B:N>E","B:W>N"],["B:N>E","B:W>E"],["B:N>S","B:E>S"],["B:N>S","B:E>W"],["B:N>S","B:S>W"],["B:N>S","B:W>N"],["B:N>S","B:W>E"],["B:N>S","B:W>S"],["B:N>W","B:E>W"],["B:N>W","B:S>W"],["B:E>N","B:S>N"],["B:E>N","B:W>N"],["B:E>S","B:S>N"],["B:E>S","B:S>W"],["B:E>S","B:W>E"],["B:E>S","B:W>S"],["B:E>W","B:S>N"],["B:E>W","B:S>W"],["B:E>W","B:W>N"],["B:S>N","B:W>N"],["B:S>N","B:W>E"],["B:S>E","B:W>E"],["B:S>W","B:W>N"],["B:S>W","B:W>E"]]},{"id":"C","movements":[{"id":"C:N>E","from":"AC","to":"CD"},{"id":"C:N>S","from":"AC","to":"tCS"},{"id":"C:N>W","from":"AC","to":"tCW"},{"id":"C:E>N","from":"CD","to":"AC"},{"id":"C:E>S","from":"CD","to":"tCS"},{"id":"C:E>W","from":"CD","to":"tCW"},{"id":"C:S>N","from":"tCS","to":"AC"},{"id":"C:S>E","from":"tCS","to":"CD"},{"id":"C:S>W","from":"tCS","to":"tCW"},{"id":"C:W>N","from":"tCW","to":"AC"},{"id":"C:W>E","from":"tCW","to":"CD"},{"id":"C:W>S","from":"tCW","to":"tCS"}],"conflicts":[["C:N>E","C:E>S"],["C:N>E","C:E>W"],["C:N>E","C:S>N"],["C:N>E","C:S>E"],["C:N>E","C:W>N"],["C:N>E","C:W>E"],["C:N>S","C:E>S"],["C:N>S","C:E>W"],["C:N>S","C:S>W"],["C:N>S","C:W>N"],["C:N>S","C:W>E"],["C:N>S","C:W>S"],["C:N>W","C:E>W"],["C:N>W","C:S>W"],["C:E>N","C:S>N"],["C:E>N","C:W>N"],["C:E>S","C:S>N"],["C:E>S","C:S>W"],["C:E>S","C:W>E"],["C:E>S","C:W>S"],["C:E>W","C:S>N"],["C:E>W","C:S>W"],["C:E>W","C:W>N"],["C:S>N","C:W>N"],["C:S>N","C:W>E"],["C:S>E","C:W>E"],["C:S>W","C:W>N"],["C:S>W","C:W>E"]]},{"id":"D","movements":[{"id":"D:N>E","from":"BD","to":"tDE"},{"id":"D:N>S","from":"BD","to":"tDS"},{"id":"D:N>W","from":"BD","to":"CD"},{"id":"D:E>N","from":"tDE","to":"BD"},{"id":"D:E>S","from":"tDE","to":"tDS"},{"id":"D:E>W","from":"tDE","to":"CD"},{"id":"D:S>N","from":"tDS","to":"BD"},{"id":"D:S>E","from":"tDS","to":"tDE"},{"id":"D:S>W","from":"tDS","to":"CD"},{"id":"D:W>N","from":"CD","to":"BD"},{"id":"D:W>E","from":"CD","to":"tDE"},{"id":"D:W>S","from":"CD","to":"tDS"}],"conflicts":[["D:N>E","D:E>S"],["D:N>E","D:E>W"],["D:N>E","D:S>N"],["D:N>E","D:S>E"],["D:N>E","D:W>N"],["D:N>E","D:W>E"],["D:N>S","D:E>S"],["D:N>S","D:E>W"],["D:N>S","D:S>W"],["D:N>S","D:W>N"],["D:N>S","D:W>E"],["D:N>S","D:W>S"],["D:N>W","D:E>W"],["D:N>W","D:S>W"],["D:E>N","D:S>N"],["D:E>N","D:W>N"],["D:E>S","D:S>N"],["D:E>S","D:S>W"],["D:E>S","D:W>E"],["D:E>S","D:W>S"],["D:E>W","D:S>N"],["D:E>W","D:S>W"],["D:E>W","D:W>N"],["D:S>N","D:W>N"],["D:S>N","D:W>E"],["D:S>E","D:W>E"],["D:S>W","D:W>N"],["D:S>W","D:W>E"]]}],"layout":{"A":[0.3,0.3],"B":[0.7,0.3],"C":[0.3,0.7],"D":[0.7,0.7],"AN":[0.3,0.07],"AW":[0.07,0.3],"BN":[0.7,0.07],"BE":[0.93,0.3],"CW":[0.07,0.7],"CS":[0.3,0.93],"DE":[0.93,0.7],"DS":[0.7,0.93]},"vehicles":[{"id":"V1","type":"car","origin":"BN","destination":"DS"},{"id":"V2","type":"bus","origin":"DE","destination":"AN","spawnStep":2},{"id":"V3","type":"car","origin":"BE","destination":"DE"},{"id":"V4","type":"car","origin":"AN","destination":"BN","spawnStep":2},{"id":"V5","type":"car","origin":"CW","destination":"BN"},{"id":"V6","type":"bus","origin":"AW","destination":"DS","spawnStep":3}],"interventions":{"budget":2,"available":[{"type":"one_way","targets":["AB","CD","AC","BD"]},{"type":"priority","targets":["A","B","C","D"]}]},"objectives":{"primary":[{"type":"all_arrive"},{"type":"completes_by","step":11}],"secondary":[{"type":"max_total_delay","value":6,"tier":2},{"type":"max_total_delay","value":5,"tier":3}]},"maxSteps":80,"referenceSolution":[{"type":"one_way","target":"AB","params":{"direction":"ba"}},{"type":"priority","target":"D","params":{"approach":"CD"}}]},{"id":"L005","chapter":"C8","title":"Crisis","scenario":"An ambulance must cross town while the network is jammed. You have three changes - the best answers use two.","learningOutcome":"Multiple objectives under a limited intervention budget; mastery is solving it with fewer changes.","difficulty":5,"nodes":[{"id":"AN","kind":"terminal"},{"id":"AW","kind":"terminal"},{"id":"BN","kind":"terminal"},{"id":"BE","kind":"terminal"},{"id":"CW","kind":"terminal"},{"id":"CS","kind":"terminal"},{"id":"DE","kind":"terminal"},{"id":"DS","kind":"terminal"},{"id":"A","kind":"intersection"},{"id":"B","kind":"intersection"},{"id":"C","kind":"intersection"},{"id":"D","kind":"intersection"}],"segments":[{"id":"tAN","a":"AN","b":"A","capacity":3,"duration":1},{"id":"tAW","a":"AW","b":"A","capacity":3,"duration":1},{"id":"tBN","a":"BN","b":"B","capacity":3,"duration":1},{"id":"tBE","a":"BE","b":"B","capacity":3,"duration":1},{"id":"tCW","a":"CW","b":"C","capacity":3,"duration":1},{"id":"tCS","a":"CS","b":"C","capacity":3,"duration":1},{"id":"tDE","a":"DE","b":"D","capacity":3,"duration":1},{"id":"tDS","a":"DS","b":"D","capacity":3,"duration":1},{"id":"AB","a":"A","b":"B","capacity":1,"duration":2},{"id":"CD","a":"C","b":"D","capacity":2,"duration":2},{"id":"AC","a":"A","b":"C","capacity":2,"duration":2},{"id":"BD","a":"B","b":"D","capacity":2,"duration":2}],"intersections":[{"id":"A","movements":[{"id":"A:N>E","from":"tAN","to":"AB"},{"id":"A:N>S","from":"tAN","to":"AC"},{"id":"A:N>W","from":"tAN","to":"tAW"},{"id":"A:E>N","from":"AB","to":"tAN"},{"id":"A:E>S","from":"AB","to":"AC"},{"id":"A:E>W","from":"AB","to":"tAW"},{"id":"A:S>N","from":"AC","to":"tAN"},{"id":"A:S>E","from":"AC","to":"AB"},{"id":"A:S>W","from":"AC","to":"tAW"},{"id":"A:W>N","from":"tAW","to":"tAN"},{"id":"A:W>E","from":"tAW","to":"AB"},{"id":"A:W>S","from":"tAW","to":"AC"}],"conflicts":[["A:N>E","A:E>S"],["A:N>E","A:E>W"],["A:N>E","A:S>N"],["A:N>E","A:S>E"],["A:N>E","A:W>N"],["A:N>E","A:W>E"],["A:N>S","A:E>S"],["A:N>S","A:E>W"],["A:N>S","A:S>W"],["A:N>S","A:W>N"],["A:N>S","A:W>E"],["A:N>S","A:W>S"],["A:N>W","A:E>W"],["A:N>W","A:S>W"],["A:E>N","A:S>N"],["A:E>N","A:W>N"],["A:E>S","A:S>N"],["A:E>S","A:S>W"],["A:E>S","A:W>E"],["A:E>S","A:W>S"],["A:E>W","A:S>N"],["A:E>W","A:S>W"],["A:E>W","A:W>N"],["A:S>N","A:W>N"],["A:S>N","A:W>E"],["A:S>E","A:W>E"],["A:S>W","A:W>N"],["A:S>W","A:W>E"]]},{"id":"B","movements":[{"id":"B:N>E","from":"tBN","to":"tBE"},{"id":"B:N>S","from":"tBN","to":"BD"},{"id":"B:N>W","from":"tBN","to":"AB"},{"id":"B:E>N","from":"tBE","to":"tBN"},{"id":"B:E>S","from":"tBE","to":"BD"},{"id":"B:E>W","from":"tBE","to":"AB"},{"id":"B:S>N","from":"BD","to":"tBN"},{"id":"B:S>E","from":"BD","to":"tBE"},{"id":"B:S>W","from":"BD","to":"AB"},{"id":"B:W>N","from":"AB","to":"tBN"},{"id":"B:W>E","from":"AB","to":"tBE"},{"id":"B:W>S","from":"AB","to":"BD"}],"conflicts":[["B:N>E","B:E>S"],["B:N>E","B:E>W"],["B:N>E","B:S>N"],["B:N>E","B:S>E"],["B:N>E","B:W>N"],["B:N>E","B:W>E"],["B:N>S","B:E>S"],["B:N>S","B:E>W"],["B:N>S","B:S>W"],["B:N>S","B:W>N"],["B:N>S","B:W>E"],["B:N>S","B:W>S"],["B:N>W","B:E>W"],["B:N>W","B:S>W"],["B:E>N","B:S>N"],["B:E>N","B:W>N"],["B:E>S","B:S>N"],["B:E>S","B:S>W"],["B:E>S","B:W>E"],["B:E>S","B:W>S"],["B:E>W","B:S>N"],["B:E>W","B:S>W"],["B:E>W","B:W>N"],["B:S>N","B:W>N"],["B:S>N","B:W>E"],["B:S>E","B:W>E"],["B:S>W","B:W>N"],["B:S>W","B:W>E"]]},{"id":"C","movements":[{"id":"C:N>E","from":"AC","to":"CD"},{"id":"C:N>S","from":"AC","to":"tCS"},{"id":"C:N>W","from":"AC","to":"tCW"},{"id":"C:E>N","from":"CD","to":"AC"},{"id":"C:E>S","from":"CD","to":"tCS"},{"id":"C:E>W","from":"CD","to":"tCW"},{"id":"C:S>N","from":"tCS","to":"AC"},{"id":"C:S>E","from":"tCS","to":"CD"},{"id":"C:S>W","from":"tCS","to":"tCW"},{"id":"C:W>N","from":"tCW","to":"AC"},{"id":"C:W>E","from":"tCW","to":"CD"},{"id":"C:W>S","from":"tCW","to":"tCS"}],"conflicts":[["C:N>E","C:E>S"],["C:N>E","C:E>W"],["C:N>E","C:S>N"],["C:N>E","C:S>E"],["C:N>E","C:W>N"],["C:N>E","C:W>E"],["C:N>S","C:E>S"],["C:N>S","C:E>W"],["C:N>S","C:S>W"],["C:N>S","C:W>N"],["C:N>S","C:W>E"],["C:N>S","C:W>S"],["C:N>W","C:E>W"],["C:N>W","C:S>W"],["C:E>N","C:S>N"],["C:E>N","C:W>N"],["C:E>S","C:S>N"],["C:E>S","C:S>W"],["C:E>S","C:W>E"],["C:E>S","C:W>S"],["C:E>W","C:S>N"],["C:E>W","C:S>W"],["C:E>W","C:W>N"],["C:S>N","C:W>N"],["C:S>N","C:W>E"],["C:S>E","C:W>E"],["C:S>W","C:W>N"],["C:S>W","C:W>E"]]},{"id":"D","movements":[{"id":"D:N>E","from":"BD","to":"tDE"},{"id":"D:N>S","from":"BD","to":"tDS"},{"id":"D:N>W","from":"BD","to":"CD"},{"id":"D:E>N","from":"tDE","to":"BD"},{"id":"D:E>S","from":"tDE","to":"tDS"},{"id":"D:E>W","from":"tDE","to":"CD"},{"id":"D:S>N","from":"tDS","to":"BD"},{"id":"D:S>E","from":"tDS","to":"tDE"},{"id":"D:S>W","from":"tDS","to":"CD"},{"id":"D:W>N","from":"CD","to":"BD"},{"id":"D:W>E","from":"CD","to":"tDE"},{"id":"D:W>S","from":"CD","to":"tDS"}],"conflicts":[["D:N>E","D:E>S"],["D:N>E","D:E>W"],["D:N>E","D:S>N"],["D:N>E","D:S>E"],["D:N>E","D:W>N"],["D:N>E","D:W>E"],["D:N>S","D:E>S"],["D:N>S","D:E>W"],["D:N>S","D:S>W"],["D:N>S","D:W>N"],["D:N>S","D:W>E"],["D:N>S","D:W>S"],["D:N>W","D:E>W"],["D:N>W","D:S>W"],["D:E>N","D:S>N"],["D:E>N","D:W>N"],["D:E>S","D:S>N"],["D:E>S","D:S>W"],["D:E>S","D:W>E"],["D:E>S","D:W>S"],["D:E>W","D:S>N"],["D:E>W","D:S>W"],["D:E>W","D:W>N"],["D:S>N","D:W>N"],["D:S>N","D:W>E"],["D:S>E","D:W>E"],["D:S>W","D:W>N"],["D:S>W","D:W>E"]]}],"layout":{"A":[0.3,0.3],"B":[0.7,0.3],"C":[0.3,0.7],"D":[0.7,0.7],"AN":[0.3,0.07],"AW":[0.07,0.3],"BN":[0.7,0.07],"BE":[0.93,0.3],"CW":[0.07,0.7],"CS":[0.3,0.93],"DE":[0.93,0.7],"DS":[0.7,0.93]},"vehicles":[{"id":"EM","type":"emergency","origin":"DE","destination":"AN"},{"id":"V2","type":"bus","origin":"AN","destination":"CS","spawnStep":4},{"id":"V3","type":"bus","origin":"AW","destination":"CS"},{"id":"V4","type":"car","origin":"DE","destination":"AN","spawnStep":4},{"id":"V5","type":"car","origin":"AW","destination":"DE","spawnStep":4},{"id":"V6","type":"car","origin":"BE","destination":"CS"},{"id":"V7","type":"car","origin":"CS","destination":"CW"}],"interventions":{"budget":3,"available":[{"type":"one_way","targets":["AB","CD","AC","BD"]},{"type":"priority","targets":["A","B","C","D"]}]},"objectives":{"primary":[{"type":"all_arrive"},{"type":"vehicle_arrives_by","vehicle":"EM","step":7},{"type":"completes_by","step":10}],"secondary":[{"type":"interventions_at_most","value":2,"tier":2},{"type":"max_total_delay","value":1,"tier":3}]},"maxSteps":80,"referenceSolution":[{"type":"one_way","target":"AB","params":{"direction":"ab"}},{"type":"priority","target":"A","params":{"approach":"tAW"}}]}];
+// Presentation layer for the browser prototype. Consumes the engine's event stream; never decides outcomes.
+const $ = (id) => document.getElementById(id);
+const SAVE_KEY = 'rowProgress';
+const TYPE_LABEL = { car: 'car', bus: 'bus', emergency: 'ambulance', heavy: 'truck' };
+const TYPE_COLOR = { car: '#5aa9ff', bus: '#ff9f43', emergency: '#ff5d5d', heavy: '#b58cff' };
+
+const state = { levelIdx: 0, ivs: [], selected: null, result: null, anim: null, routeFocus: null, progress: loadProgress() };
+const level = () => LEVELS[state.levelIdx];
+
+function loadProgress() { try { const p = JSON.parse(localStorage.getItem(SAVE_KEY)); if (p && p.v === 1) return p; } catch (e) {} return { v: 1, best: {} }; }
+function saveProgress() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state.progress)); } catch (e) {} }
+
+// ---------- geometry ----------
+const canvas = $('map'); const ctx = canvas.getContext('2d');
+let W = 360, graph = null;
+function resize() {
+  const w = Math.min(canvas.parentElement.clientWidth || 360, 540);
+  const dpr = window.devicePixelRatio || 1;
+  W = w; canvas.width = Math.round(w * dpr); canvas.height = Math.round(w * dpr);
+  canvas.style.height = w + 'px'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
+}
+const P = (id) => { const l = level().layout[id]; return [l[0] * W, l[1] * W]; };
+// Vehicles are drawn between "stop lines" just outside junction boxes, so queued vehicles on different roads never overlap.
+function edgeGeom(e) {
+  let a = P(e.from), b = P(e.to); const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; const ux = dx / L, uy = dy / L;
+  const isIx = (id) => level().nodes.find((n) => n.id === id).kind === 'intersection';
+  if (isIx(e.from)) a = [a[0] + ux * 24, a[1] + uy * 24];
+  if (isIx(e.to)) b = [b[0] - ux * 24, b[1] - uy * 24];
+  return { a, b, ux, uy, off: [-uy * 6, ux * 6] };
+}
+function distToSeg(px, py, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1]; const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy); }
+
+// ---------- rules view ----------
+function rules() { return applyInterventions(level(), state.ivs); }
+function plannedRoute(v) { const r = rules(); return r.errors.length ? null : planRoute(graph, r, v.origin, v.destination); }
+
+// ---------- drawing ----------
+function draw() {
+  if (!graph) return;
+  const L = level(); const r = rules();
+  ctx.clearRect(0, 0, W, W);
+  ctx.lineCap = 'round';
+  for (const s of L.segments) {
+    const a = P(s.a), b = P(s.b);
+    ctx.strokeStyle = state.selected && state.selected.seg === s.id ? '#3d4a60' : '#2c3441'; ctx.lineWidth = 20;
+    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    ctx.strokeStyle = '#586275'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 6]);
+    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.setLineDash([]);
+    const dirs = r.allowedDirs ? [...r.allowedDirs.get(s.id)] : ['ab', 'ba'];
+    if (dirs.length === 1) { // one-way: arrow + badge (not colour alone)
+      const [from, to] = dirs[0] === 'ab' ? [a, b] : [b, a];
+      arrow(from, to, '#ffc83d');
+    }
+  }
+  if (state.routeFocus) { // planned route of the focused vehicle
+    const v = L.vehicles.find((x) => x.id === state.routeFocus); const route = v && plannedRoute(v);
+    ctx.strokeStyle = TYPE_COLOR[v.type]; ctx.lineWidth = 4; ctx.globalAlpha = 0.9; ctx.setLineDash([2, 6]);
+    if (route) for (const eid of route) { const g = edgeGeom(graph.edges.get(eid)); ctx.beginPath(); ctx.moveTo(g.a[0] + g.off[0], g.a[1] + g.off[1]); ctx.lineTo(g.b[0] + g.off[0], g.b[1] + g.off[1]); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  for (const n of L.nodes) {
+    const [x, y] = P(n.id);
+    if (n.kind === 'intersection') {
+      const sel = state.selected && state.selected.ix === n.id;
+      ctx.fillStyle = '#3a4456'; ctx.strokeStyle = sel ? '#ffc83d' : '#7b879b'; ctx.lineWidth = sel ? 3 : 2;
+      ctx.fillRect(x - 16, y - 16, 32, 32); ctx.strokeRect(x - 16, y - 16, 32, 32);
+      ctx.fillStyle = '#e8edf4'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id, x, y);
+      const pr = r.priority && r.priority.get(n.id);
+      if (pr) { const seg = L.segments.find((s) => s.id === pr); const other = seg.a === n.id ? seg.b : seg.a; const [ox, oy] = P(other); const d = Math.hypot(ox - x, oy - y) || 1; const sx = x + (ox - x) / d * 30, sy = y + (oy - y) / d * 30; star(sx, sy, 8); }
+    } else {
+      ctx.fillStyle = '#1a2029'; ctx.strokeStyle = '#7b879b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#9aa7b8'; ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id.length > 3 ? n.id.slice(0, 3) : n.id, x, y);
+      const starts = L.vehicles.filter((v) => v.origin === n.id).map((v) => v.id), ends = L.vehicles.filter((v) => v.destination === n.id).map((v) => v.id);
+      ctx.font = '9px system-ui'; ctx.fillStyle = '#6fb1ff';
+      const ty = y < W / 2 ? y + 20 : y - 20;
+      if (starts.length) ctx.fillText('▶ ' + starts.join(' '), clampX(x), ty);
+      if (ends.length) { ctx.fillStyle = '#4cd08a'; ctx.fillText('⚑ ' + ends.join(' '), clampX(x), ty + (y < W / 2 ? 11 : -11) * (starts.length ? 1 : 0)); }
+    }
+  }
+  if (state.anim) drawVehicles(state.anim.t);
+}
+const clampX = (x) => Math.max(34, Math.min(W - 34, x));
+function arrow(a, b, color) {
+  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d;
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(mx + ux * 11, my + uy * 11); ctx.lineTo(mx - ux * 6 - uy * 8, my - uy * 6 + ux * 8); ctx.lineTo(mx - ux * 6 + uy * 8, my - uy * 6 - ux * 8); ctx.closePath(); ctx.fill();
+}
+function star(x, y, r) { ctx.fillStyle = '#ffc83d'; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.stroke(); }
+
+// ---------- vehicle tracks from events ----------
+function buildTracks(result) {
+  const tr = {};
+  for (const v of level().vehicles) tr[v.id] = { v, spawn: null, moves: [], arrive: null };
+  for (const e of result.events) {
+    if (e.type === 'spawn') tr[e.vehicle].spawn = e.step;
+    else if (e.type === 'move') tr[e.vehicle].moves.push({ step: e.step, from: e.from, to: e.to });
+    else if (e.type === 'arrive') tr[e.vehicle].arrive = e.step;
+  }
+  return tr;
+}
+function vehiclePose(tk, t) {
+  if (tk.spawn === null || t < tk.spawn) return null;
+  if (tk.arrive !== null && t >= tk.arrive) return null;
+  let m = null; for (const mv of tk.moves) if (mv.step <= t) m = mv;
+  if (!m) { const [x, y] = P(tk.v.origin); return { x, y, waiting: true, edge: null }; }
+  const e = graph.edges.get(m.to), g = edgeGeom(e);
+  const p = Math.max(0, Math.min(1, (t - m.step) / e.duration));
+  return { x: g.a[0] + (g.b[0] - g.a[0]) * p + g.off[0], y: g.a[1] + (g.b[1] - g.a[1]) * p + g.off[1], waiting: p >= 1, edge: m.to, p, moveStep: m.step, g };
+}
+function drawVehicles(t) {
+  const tracks = state.anim.tracks, poses = [];
+  for (const id in tracks) { const p = vehiclePose(tracks[id], t); if (p) poses.push({ id, v: tracks[id].v, p }); }
+  const byEdge = {};
+  for (const q of poses) if (q.p.edge) (byEdge[q.p.edge] = byEdge[q.p.edge] || []).push(q);
+  for (const k in byEdge) { // queue stacking: head of line at the end, followers behind it
+    const list = byEdge[k].sort((a, b) => a.p.moveStep - b.p.moveStep || (a.id < b.id ? -1 : 1));
+    list.forEach((q, i) => { const pp = Math.min(q.p.p, 1 - i * 0.16); const g = q.p.g; q.p.x = g.a[0] + (g.b[0] - g.a[0]) * pp + g.off[0]; q.p.y = g.a[1] + (g.b[1] - g.a[1]) * pp + g.off[1]; });
+  }
+  const origin = {};
+  for (const q of poses) if (!q.p.edge) { const n = origin[q.v.origin] = (origin[q.v.origin] || 0); q.p.x += (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 11; origin[q.v.origin]++; }
+  for (const q of poses) drawVehicle(q.p.x, q.p.y, q.v, q.p.waiting);
+}
+function drawVehicle(x, y, v, waiting) {
+  ctx.fillStyle = TYPE_COLOR[v.type]; ctx.strokeStyle = waiting ? '#ff6b6b' : '#0b0e13'; ctx.lineWidth = waiting ? 2.5 : 1.5;
+  ctx.beginPath();
+  if (v.type === 'bus') ctx.roundRect(x - 11, y - 7, 22, 14, 3);
+  else if (v.type === 'emergency') { ctx.moveTo(x, y - 10); ctx.lineTo(x + 10, y + 8); ctx.lineTo(x - 10, y + 8); ctx.closePath(); }
+  else if (v.type === 'heavy') ctx.rect(x - 9, y - 9, 18, 18);
+  else ctx.arc(x, y, 8, 0, 7);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#0b0e13'; ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(v.id, x, y + (v.type === 'emergency' ? 3 : 0.5));
+}
+
+// ---------- UI ----------
+function renderLevels() {
+  $('levels').innerHTML = '';
+  LEVELS.forEach((l, i) => {
+    const b = document.createElement('button'); const best = state.progress.best[l.id];
+    b.className = i === state.levelIdx ? 'sel' : ''; b.innerHTML = `${l.id.replace('L00', '')}<br><span class="stars">${'★'.repeat(best ? best.stars : 0)}${'☆'.repeat(3 - (best ? best.stars : 0))}</span>`;
+    b.setAttribute('aria-label', `Level ${l.id} ${l.title}`); b.onclick = () => loadLevel(i); $('levels').appendChild(b);
+  });
+}
+function renderBrief(evalResult) {
+  const L = level(), used = state.ivs.length, budget = L.interventions.budget;
+  const mark = (i) => (evalResult ? (evalResult.primary[i].passed ? '<span class="mark ok">✓</span>' : '<span class="mark bad">✗</span>') : '<span class="mark">•</span>');
+  const text = (o) => ({ all_arrive: 'Every vehicle reaches its destination', completes_by: `Everyone has arrived by step ${o.step}`, vehicle_arrives_by: `${o.vehicle} arrives by step ${o.step}`, max_total_delay: `Total waiting ≤ ${o.value}`, max_wait: `Nobody waits more than ${o.value} in a row`, interventions_at_most: `Use at most ${o.value} change(s)`, no_deadlock: 'No deadlock' })[o.type];
+  const sec = L.objectives.secondary.map((o) => `<li><span class="tier">${o.tier === 2 ? '★★' : '★★★'}</span>${text(o)}</li>`).join('');
+  $('brief').innerHTML = `<h2>${L.id.replace('L00', '')}. ${L.title}</h2><div class="tag">${L.scenario}</div>
+    <ul>${L.objectives.primary.map((o, i) => `<li>${mark(i)}${text(o)}</li>`).join('')}</ul>
+    <div class="tag" style="margin-top:6px">Bonus stars</div><ul>${sec}</ul>
+    <div style="margin-top:8px"><b>Changes: ${used} / ${budget}</b></div>`;
+  $('vehicles').innerHTML = '';
+  for (const v of L.vehicles) { const b = document.createElement('button'); b.className = 'chip' + (state.routeFocus === v.id ? ' sel' : ''); b.textContent = `${v.id} ${TYPE_LABEL[v.type]} ${v.origin}→${v.destination}`; b.onclick = () => { state.routeFocus = state.routeFocus === v.id ? null : v.id; renderBrief(evalResult); draw(); }; $('vehicles').appendChild(b); }
+}
+function say(m) { $('msg').textContent = m || ''; }
+
+function otherEnd(seg, node) { return seg.a === node ? seg.b : seg.a; }
+function inspect() {
+  const L = level(), sel = state.selected, box = $('inspector');
+  if (!sel) { box.innerHTML = '<span class="tag">Tap a junction (square) to change who goes first, or a road to make it one-way. Tap a vehicle chip to see its route.</span>'; return; }
+  if (sel.ix) {
+    const ix = L.intersections.find((i) => i.id === sel.ix); const cur = state.ivs.find((i) => i.type === 'priority' && i.target === sel.ix);
+    const ok = L.interventions.available.some((a) => a.type === 'priority' && a.targets.includes(sel.ix));
+    if (!ok) { box.innerHTML = `<b>Junction ${sel.ix}</b><div class="tag">No priority changes are available here in this level.</div>`; return; }
+    const approaches = [...new Set(ix.movements.map((m) => m.from))].sort();
+    box.innerHTML = `<b>Junction ${sel.ix} — who goes first?</b><div class="tag">Priority beats vehicle class when movements conflict. Without it: ambulance, then bus, then longer-waiting, then ID.</div><div class="chips" id="opts"></div>`;
+    const opts = box.querySelector('#opts');
+    const none = document.createElement('button'); none.className = 'chip' + (!cur ? ' sel' : ''); none.textContent = 'Default'; none.onclick = () => setIv('priority', sel.ix, null); opts.appendChild(none);
+    for (const ap of approaches) { const seg = L.segments.find((s) => s.id === ap); const b = document.createElement('button'); b.className = 'chip' + (cur && cur.params.approach === ap ? ' sel' : ''); b.textContent = `★ from ${otherEnd(seg, sel.ix)}`; b.onclick = () => setIv('priority', sel.ix, { approach: ap }); opts.appendChild(b); }
+  } else {
+    const seg = L.segments.find((s) => s.id === sel.seg); const cur = state.ivs.find((i) => i.type === 'one_way' && i.target === seg.id);
+    const ok = L.interventions.available.some((a) => a.type === 'one_way' && a.targets.includes(seg.id));
+    if (!ok) { box.innerHTML = `<b>Road ${seg.a}–${seg.b}</b><div class="tag">This road can't be changed in this level.</div>`; return; }
+    box.innerHTML = `<b>Road ${seg.a}–${seg.b}</b><div class="tag">One-way closes the other direction. Traffic that used it re-routes (or fails if there is no other way).</div><div class="chips" id="opts"></div>`;
+    const opts = box.querySelector('#opts');
+    for (const [lab, dir] of [['Two-way', null], [`${seg.a}→${seg.b} only`, 'ab'], [`${seg.b}→${seg.a} only`, 'ba']]) { const b = document.createElement('button'); b.className = 'chip' + ((cur ? cur.params.direction : null) === dir ? ' sel' : ''); b.textContent = lab; b.onclick = () => setIv('one_way', seg.id, dir ? { direction: dir } : null); opts.appendChild(b); }
+  }
+}
+function setIv(type, target, params) {
+  stopAnim();
+  const next = state.ivs.filter((i) => !(i.type === type && i.target === target));
+  if (params) next.push({ type, target, params });
+  if (next.length > level().interventions.budget) { say(`No slots left (${level().interventions.budget}). Remove a change first.`); return; }
+  const check = applyInterventions(level(), next);
+  if (check.errors.length) { say(check.errors[0]); return; }
+  state.ivs = next; state.result = null; $('result').style.display = 'none'; say(''); renderBrief(); inspect(); draw();
+}
+
+canvas.addEventListener('click', (ev) => {
+  if (state.anim && state.anim.playing) return;
+  const rc = canvas.getBoundingClientRect(), x = (ev.clientX - rc.left) * (W / rc.width), y = (ev.clientY - rc.top) * (W / rc.height);
+  const L = level();
+  for (const n of L.nodes) if (n.kind === 'intersection') { const [nx, ny] = P(n.id); if (Math.abs(x - nx) < 24 && Math.abs(y - ny) < 24) { state.selected = { ix: n.id }; inspect(); draw(); return; } }
+  let best = null, bd = 16;
+  for (const s of L.segments) { const d = distToSeg(x, y, P(s.a), P(s.b)); if (d < bd) { bd = d; best = s; } }
+  state.selected = best ? { seg: best.id } : null; inspect(); draw();
+});
+
+// ---------- run / playback ----------
+function run() {
+  const r = rules(); if (r.errors.length) { say(r.errors[0]); return; }
+  state.result = simulate(level(), state.ivs);
+  state.anim = { t: 0.0, playing: true, speed: 1, tracks: buildTracks(state.result), last: performance.now() };
+  $('playback').style.display = 'flex'; $('result').style.display = 'none'; $('pause').textContent = 'Pause'; $('speed').textContent = '1×';
+  state.selected = null; inspect(); say('');
+  requestAnimationFrame(tick);
+}
+function stopAnim() { state.anim = null; $('playback').style.display = 'none'; $('caption').textContent = ''; draw(); }
+function tick(now) {
+  const a = state.anim; if (!a) return;
+  if (a.playing) { a.t += (now - a.last) / 700 * a.speed; }
+  a.last = now;
+  const end = state.result.steps + 0.6;
+  if (a.t >= end) { a.t = end; a.playing = false; finish(); }
+  caption(); draw();
+  if (state.anim && state.anim.playing) requestAnimationFrame(tick);
+}
+function describeWait(e) { const r = e.reason; return r.type === 'conflict' ? `${e.vehicle} waits at ${e.node}: its path crosses ${r.with}'s` : r.type === 'capacity' ? `${e.vehicle} waits at ${e.node}: road ${r.edge.split(':')[0]} is full` : `${e.vehicle} waits at ${e.node}`; }
+function caption() {
+  const a = state.anim; if (!a) return; const s = Math.floor(a.t); const evs = state.result.events.filter((e) => e.step === s && (e.type === 'wait' || e.type === 'arrive' || e.type === 'deadlock' || e.type === 'no_route'));
+  $('caption').innerHTML = `<b>Step ${s}</b> · ` + (evs.map((e) => e.type === 'wait' ? describeWait(e) : e.type === 'arrive' ? `${e.vehicle} arrives` : e.type === 'deadlock' ? 'DEADLOCK' : '').filter(Boolean).slice(0, 4).join(' · ') || 'moving');
+}
+function finish() {
+  const L = level(), res = state.result, ev = evaluateObjectives(L, res);
+  renderBrief(ev); $('pause').textContent = 'Replay';
+  const best = state.progress.best[L.id];
+  if (ev.valid && (!best || ev.stars > best.stars || (ev.stars === best.stars && state.ivs.length < best.changes))) { state.progress.best[L.id] = { stars: ev.stars, changes: state.ivs.length }; saveProgress(); renderLevels(); }
+  const groups = {};
+  for (const e of res.events) if (e.type === 'wait') { const k = `${e.vehicle}|${e.node}|${e.reason.type}|${e.reason.with || e.reason.edge}`; (groups[k] = groups[k] || { e, n: 0 }).n++; }
+  const why = Object.values(groups).sort((x, y) => y.n - x.n).slice(0, 5).map((g) => `<li>${describeWait(g.e)} <span class="tag">(${g.n} step${g.n > 1 ? 's' : ''})</span></li>`).join('');
+  const lines = ev.primary.concat(ev.secondary).map((o) => `<li><span class="mark ${o.passed ? 'ok' : 'bad'}">${o.passed ? '✓' : '✗'}</span>${o.detail}</li>`).join('');
+  const headline = ev.valid ? `<span class="big stars">${'★'.repeat(ev.stars)}${'☆'.repeat(3 - ev.stars)}</span> Solved` : '<span class="big bad">Not yet</span>';
+  const noRoute = res.vehicles.filter((v) => v.failReason === 'no_route').map((v) => `${v.id} has no legal route`).join(', ');
+  $('result').style.display = 'block';
+  $('result').innerHTML = `${headline}<div class="tag">${res.outcome === 'completed' ? `Finished in ${res.steps} steps` : `Run ended: ${res.outcome}`} · ${state.ivs.length} change(s) · total waiting ${res.metrics.totalDelay}</div>
+    <ul>${lines}</ul>${noRoute ? `<div class="bad">${noRoute}</div>` : ''}<div class="tag" style="margin-top:8px">Why traffic waited</div><ul>${why || '<li>Nobody waited.</li>'}</ul>`;
+}
+$('run').onclick = run;
+$('undo').onclick = () => { stopAnim(); state.ivs.pop(); state.result = null; $('result').style.display = 'none'; say(''); renderBrief(); inspect(); draw(); };
+$('reset').onclick = () => { stopAnim(); state.ivs = []; state.selected = null; state.result = null; $('result').style.display = 'none'; say(''); renderBrief(); inspect(); draw(); };
+$('pause').onclick = () => { const a = state.anim; if (!a) return; if (a.t >= state.result.steps + 0.6) { a.t = 0; a.playing = true; a.last = performance.now(); $('pause').textContent = 'Pause'; requestAnimationFrame(tick); return; } a.playing = !a.playing; $('pause').textContent = a.playing ? 'Pause' : 'Play'; if (a.playing) { a.last = performance.now(); requestAnimationFrame(tick); } };
+$('step').onclick = () => { const a = state.anim; if (!a) return; a.playing = false; $('pause').textContent = 'Play'; a.t = Math.min(state.result.steps + 0.6, Math.floor(a.t) + 1); caption(); draw(); if (a.t >= state.result.steps + 0.6) finish(); };
+$('speed').onclick = () => { const a = state.anim; if (!a) return; a.speed = a.speed === 1 ? 2 : a.speed === 2 ? 4 : 1; $('speed').textContent = a.speed + '×'; };
+$('skip').onclick = () => { const a = state.anim; if (!a) return; a.t = state.result.steps + 0.6; a.playing = false; caption(); draw(); finish(); };
+
+function loadLevel(i) {
+  stopAnim(); state.levelIdx = i; state.ivs = []; state.selected = null; state.result = null; state.routeFocus = null;
+  graph = buildGraph(level()); $('result').style.display = 'none'; say('');
+  renderLevels(); renderBrief(); inspect(); resize();
+}
+window.addEventListener('resize', resize);
+window.__row = { state, loadLevel, run, setIv, get level() { return level(); } };
+loadLevel(0);
+
+</script>
+</body>
+</html>

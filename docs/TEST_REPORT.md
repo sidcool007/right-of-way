@@ -1,0 +1,50 @@
+# Test report and acceptance evidence (as of 0.2.0)
+
+All results below were produced by running the commands shown; nothing is claimed beyond that.
+
+## Automated: `npm test` -> 42 tests, 42 pass
+| Area | Coverage |
+|---|---|
+| Determinism | identical hash on repeat runs; bundle (vm) vs module hash parity on all 5 levels x {baseline, reference} |
+| Safety invariants | `checkInvariants` over event streams: no conflicting/merging movements in one step, capacity never exceeded, single location, no move after arrival, no terminal vehicle on a road |
+| Stress | 300 random junction runs + 400 random 2x2-grid runs (random capacities/durations, 4-15 vehicles, 0-3 interventions): all terminate, invariants hold, rerun hash equal. Exercised ~1,900 capacity waits, ~865 conflict waits, 14 no-route vehicles, 24 rejected intervention sets |
+| Routing | min-duration, stable tie-break, one-way reroute, blocked-all -> explicit no-route, no illegal U-turns, no edge revisited (100 grid runs) |
+| Engine rules | priority hierarchy, tie-breaks, capacity reasons, no-route failure, constructed deadlock, step limit, late spawn not mistaken for deadlock, starvation event |
+| Levels | each: validates, baseline fails, reference passes, >= 2 minimal solutions, 3-star path (L003: 1 solution reaches 3*) |
+| Scoring | mandatory failure = 0*, tiers, empty tier cannot be earned |
+| Replay | JSON round-trip, tamper/version/level-change detection |
+| Mutation sensitivity | disabling the conflict check -> 7 tests fail; disabling capacity -> 3 fail (checked manually, Milestone 1) |
+
+Also: `npm run validate:levels` passes for all five levels.
+
+## Manual / browser (headless Chromium, 390x844, touch)
+Scripted run: load -> tap junction -> choose priority -> Run -> animate -> Skip -> results -> progress saved in localStorage ->
+switch to L4 -> failing run shows objective detail and "why traffic waited". No console errors. Two defects found by
+inspecting screenshots and fixed: overlapping bonus-star labels; waiting vehicles overlapping at junction centre (now stop lines).
+
+## Difficulty proxy (`node tools/difficulty.mjs`) - blind guessing, NOT player data
+| Level | Budget | Legal sets | Winning | Blind odds |
+|---|---|---|---|---|
+| L001 First Junction | 1 | 5 | 2 | 40.0% |
+| L002 Detour | 1 | 9 | 2 | 22.2% |
+| L003 Commuters and Buses | 2 | 113 | 2 | 1.8% |
+| L004 Rush Hour | 2 | 273 | 2 | 0.7% |
+| L005 Crisis | 3 | 1713 | 30 (2 minimal) | 1.8% |
+Reading: steep step from L002 to L003; a human playtest should check whether L003 needs an intermediate level.
+
+## Milestone acceptance
+| Gate | Status | Evidence / gap |
+|---|---|---|
+| M1 vehicles move correctly, no overlapping conflicts, deterministic, terminates | Met (logic) | invariants + hash tests + step-limit/deadlock tests |
+| M2 one intervention affects multiple vehicles | Met | L003 test: priority at A changes >= 3 vehicles incl. ones that never touch A |
+| M2 player can understand consequence | Partly | UI shows step captions and wait reasons; **unverified with real players** |
+| M2 no deadlocks / oscillation in test cases | Met | 0 deadlocks in 700 stress runs; no edge revisits |
+| M3 five levels, verified solutions, clear objectives | Met | validator + level tests |
+| M3 some levels with alternative solutions | Met | all 5 levels have >= 2 minimal solutions |
+| M3 testers voluntarily replay | **Not tested** | needs humans |
+| M4 vertical slice (polish, audio, replay, save, Android stability) | Not started | prototype has replay-in-session + local save only |
+
+## Recommended next steps
+1. Playtest the prototype with 5+ people who have not seen it (GDD §17): note hesitation, predictions, voluntary restarts.
+2. Godot/other engine spike on a mid-range Android device; decide port vs embed.
+3. Add an intermediate level between L002 and L003; consider a timing intervention to make deadlock puzzles possible.

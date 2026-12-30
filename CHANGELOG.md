@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 - Milestones 2-3 + browser prototype
+- Levels L002-L005 on a 2x2 junction grid (one-way detour, priority ripple across junctions, combined reroute + priority,
+  3-slot crisis). Every level: baseline fails, >= 2 distinct minimal solutions, three-star path exists.
+- New objective `completes_by`. **Fix:** an empty star tier no longer awards a free star; validator requires tier-2 and tier-3 objectives.
+- Validator: spawnStep, self-destination and layout-coverage checks.
+- Junction/grid generators (`tools/lib.mjs`), explorer, level search, difficulty proxy tools.
+- Browser prototype `web/index.html`: tap-to-change, run/pause/step/speed/skip, route preview, step caption,
+  post-run "why traffic waited", stars saved locally. Bundle parity test guarantees it runs the tested engine.
+- Tests: 25 -> 42 (grid stress with random capacities/traffic/interventions, route-oscillation check, junction geometry, level suite).
+
 ## 0.1.0 - Milestone 1: core movement (simulation core)
 - Road graph from level data; directed edges with capacity and travel duration.
 - Deterministic route planner (least total duration, lexicographic tie-break, legal movements only).

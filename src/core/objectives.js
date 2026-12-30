@@ -2,7 +2,7 @@
 // Stars: 0 = mandatory failed (nothing compensates); 1 = all primary pass;
 // 2 = + every objective with tier 2 passes; 3 = + every objective with tier 3 passes.
 
-export const OBJECTIVE_TYPES = ['all_arrive', 'no_deadlock', 'vehicle_arrives_by', 'max_total_delay', 'max_wait', 'interventions_at_most'];
+export const OBJECTIVE_TYPES = ['all_arrive', 'completes_by', 'no_deadlock', 'vehicle_arrives_by', 'max_total_delay', 'max_wait', 'interventions_at_most'];
 
 function check(obj, result, level) {
   const byId = new Map(result.vehicles.map((v) => [v.id, v]));
@@ -10,6 +10,11 @@ function check(obj, result, level) {
     case 'all_arrive': {
       const missing = result.vehicles.filter((v) => v.state !== 'ARRIVED').map((v) => v.id);
       return { passed: missing.length === 0 && result.outcome === 'completed', detail: missing.length ? `Did not arrive: ${missing.join(', ')}` : 'All vehicles arrived.' };
+    }
+    case 'completes_by': {
+      const last = Math.max(0, ...result.vehicles.map((v) => v.arrivedStep ?? Infinity));
+      const ok = result.outcome === 'completed' && result.vehicles.every((v) => v.state === 'ARRIVED') && last <= obj.step;
+      return { passed: ok, detail: Number.isFinite(last) && result.outcome === 'completed' ? `Last vehicle arrived at step ${last} (limit ${obj.step}).` : `Not everyone arrived (limit ${obj.step}).` };
     }
     case 'no_deadlock':
       return { passed: result.outcome !== 'deadlock' && result.outcome !== 'step_limit', detail: result.outcome === 'completed' ? 'Network cleared.' : `Run ended with "${result.outcome}".` };
@@ -40,7 +45,8 @@ export function evaluateObjectives(level, result) {
   let stars = 0;
   if (valid) {
     stars = 1;
-    const tier = (n) => secondary.filter((s) => s.objective.tier === n).every((s) => s.passed);
+    // An undefined tier can never be earned: no free stars from an empty list.
+    const tier = (n) => { const l = secondary.filter((s) => s.objective.tier === n); return l.length > 0 && l.every((s) => s.passed); };
     if (tier(2)) {
       stars = 2;
       if (tier(3)) stars = 3;

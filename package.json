@@ -6,7 +6,8 @@
   "private": true,
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",
-    "build:levels": "node tools/build-level-001.mjs",
+    "build:levels": "node tools/build-levels.mjs",
+    "build:web": "node tools/build-web.mjs",
     "validate:levels": "node tools/validate-levels.mjs"
   }
 }

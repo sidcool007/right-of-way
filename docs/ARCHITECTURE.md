@@ -49,11 +49,21 @@ Movements sharing an outgoing edge at an intersection conflict implicitly (merge
 Unit: routing, tie-break, interventions, objectives/scoring, validator. Integration: priority resolution, capacity,
 no-route, deadlock, step limit, spawn timing, starvation, replay round-trip/tamper. Stress: 300 seeded random junction
 scenarios checking determinism and invariants (no conflicting movements, capacity, single location, no moves after arrival).
-Tests were mutation-checked (disabling the conflict check or capacity check makes tests fail).
+Tests were mutation-checked (see docs/TEST_REPORT.md).
 Next: multi-intersection levels (Milestone 2), timing intervention, route-oscillation tests, pedestrian conflicts.
 
+## Findings during Milestones 2-3 (design/audit)
+- **Scoring bug fixed:** an empty star tier counted as passed (free stars). Tiers must now be defined and non-empty to be earned; the validator enforces it.
+- **Deadlock puzzles are structurally unreachable on the grid** with planned routes (see KNOWN_ISSUES). Decision: ship a Crisis level
+  (budget 3, ambulance deadline) instead of forcing a deadlock level; revisit with a new intervention or roundabout topology.
+- **One-way reroutes are the main congestion tool** because routing cost is duration-only (no congestion awareness): closing a road
+  is the only way to move traffic, which makes the intervention meaningful and predictable (route preview supports this).
+- **Level authoring is search-assisted:** `tools/search-levels.mjs` found L004/L005 candidates meeting "baseline fails, no single-change fix,
+  2+ distinct minimal solutions"; humans must still judge theme and readability.
+- Presentation prototype is plain HTML/canvas consuming the event stream; this validates the core/presentation split but is not the engine decision.
+
 ## Milestone status
-- **Milestone 1** (one intersection, four vehicles, one priority system, one intervention): implemented and tested at the
-  logic level. Acceptance: vehicles move correctly (tests), no overlapping conflict movements (invariant checked on 300+ runs),
-  identical inputs identical outcomes (hash equality), terminates reliably (step-limit and deadlock tests). No visual evidence exists.
-- Milestones 2-4: not started.
+- **Milestone 1:** met at the logic level (see docs/TEST_REPORT.md).
+- **Milestone 2:** met (multi-junction network, two intervention types, alternate routes, measurable objectives, ripple effects).
+- **Milestone 3:** machine-verified (5 levels, solutions, alternatives); human replay-motivation gate untested.
+- **Milestone 4:** not started beyond a browser prototype with session replay and local save.
