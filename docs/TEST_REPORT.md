@@ -23,7 +23,9 @@ Scripted run: load -> tap junction -> choose priority -> Run -> animate -> Skip 
 switch to L4 -> failing run shows objective detail and "why traffic waited". No console errors. Two defects found by
 inspecting screenshots and fixed: overlapping bonus-star labels; waiting vehicles overlapping at junction centre (now stop lines).
 
-## Browser end-to-end (`tools/e2e-web.cjs`, headless Chromium 390x844)
+## Browser end-to-end (`tools/e2e-web.cjs`, headless Chromium; strict pass/fail, 55+ checks, last run: ALL PASSED)
+Covers: tutorial via real taps, locking and 3-try unlock, settings persistence, two-tap reset, corrupt save tolerance, accessible-list path, reduced motion, and layout at 320x568 / 360x740 / 768x1024 / 844x390 / 1280x720 (no horizontal scroll, full map visible in landscape, all buttons >= 44px).
+Older summary (390x844):
 All seven levels: a failing run shows the hint; applying the reference solution gives "Solved" with 3 stars; progress persists.
 Touch taps on junction/road/empty space resolve to the right inspector (verified with fresh bounding boxes; an earlier mismatch was a stale-coordinate bug in the test script, not the app).
 Over-budget change shows "No slots left"; reduced-motion starts paused (t stays 0). No console errors.

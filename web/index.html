@@ -9,20 +9,23 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>RIGHT OF WAY</title>
 <style>
-:root { --bg:#14181f; --panel:#1d232d; --line:#2b3441; --text:#e8edf4; --dim:#9aa7b8; --gold:#ffc83d; --ok:#4cd08a; --bad:#ff6b6b; --blue:#5aa9ff; }
+:root { --bg:#14181f; --panel:#1d232d; --line:#2b3441; --text:#e8edf4; --dim:#a3afbf; --gold:#ffc83d; --ok:#4cd08a; --bad:#ff6b6b; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
-#app { max-width:560px; margin:0 auto; padding:10px 12px 28px; }
-h1 { font-size:15px; letter-spacing:.18em; margin:2px 0 8px; color:var(--gold); }
+html, body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+#app { max-width:620px; margin:0 auto; padding:8px 12px calc(24px + env(safe-area-inset-bottom)); }
+header { display:flex; min-height:44px; align-items:center; justify-content:space-between; }
+h1 { font-size:15px; letter-spacing:.18em; margin:2px 0 6px; color:var(--gold); }
 h2 { font-size:18px; margin:0 0 2px; }
-.tag { color:var(--dim); font-size:12px; }
+.tag { color:var(--dim); font-size:12.5px; }
 .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:8px 0; }
-#levels { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; }
-#levels button { flex:0 0 auto; min-width:64px; }
+#levels { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none; }
+#levels button { flex:0 0 auto; min-width:60px; line-height:1.25; }
 button { font:inherit; color:var(--text); background:#273041; border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-height:44px; cursor:pointer; }
-button:disabled { opacity:.4; cursor:default; }
+button:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+button:disabled { opacity:.45; cursor:default; }
 button.sel { border-color:var(--gold); background:#3a3320; }
 button.primary { background:var(--ok); color:#06210f; font-weight:700; border-color:var(--ok); flex:1.6; font-size:17px; }
+button.icon { min-width:44px; padding:6px 10px; font-size:20px; }
 .row { display:flex; gap:8px; flex-wrap:wrap; }
 .row > button { flex:1; }
 ul { margin:6px 0 0; padding:0; list-style:none; }
@@ -30,40 +33,79 @@ li { padding:3px 0; }
 li .mark { display:inline-block; width:1.4em; font-weight:700; }
 .tier { display:inline-block; width:3.4em; color:var(--gold); letter-spacing:1px; }
 .ok { color:var(--ok); } .bad { color:var(--bad); }
-#mapwrap { position:relative; }
+#layout { display:grid; grid-template-columns:minmax(0,1fr); grid-template-areas:"levels" "brief" "map" "side"; gap:0 14px; }
+#levels { grid-area:levels; }
+#brief { grid-area:brief; } #mapcol { grid-area:map; } #side { grid-area:side; }
 canvas { width:100%; display:block; background:#10141a; border:1px solid var(--line); border-radius:12px; touch-action:manipulation; }
 #caption { min-height:2.6em; color:var(--dim); font-size:13px; margin-top:6px; }
+#coach { display:none; background:#3a3320; border:1px solid var(--gold); border-radius:12px; padding:8px 12px; margin:8px 0; }
+#coach b { color:var(--gold); }
 .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
-.chip { font-size:12px; padding:6px 8px; min-height:34px; }
+.chip { font-size:13px; padding:8px 10px; min-height:44px; }
 .stars { color:var(--gold); letter-spacing:2px; }
 #msg { color:var(--gold); min-height:1.3em; font-size:13px; }
 .hint { color:var(--gold); margin-top:8px; font-size:14px; }
 .big { font-size:22px; }
+.glow { box-shadow:0 0 0 3px var(--gold); animation:glow 1s ease-in-out infinite alternate; }
+@keyframes glow { to { box-shadow:0 0 0 7px rgba(255,200,61,.25); } }
+@media (prefers-reduced-motion: reduce) { .glow { animation:none; } }
+.pop { animation:pop .5s ease-out; }
+@keyframes pop { 0% { transform:scale(.6); opacity:0 } 70% { transform:scale(1.12) } 100% { transform:scale(1); opacity:1 } }
+details summary { cursor:pointer; min-height:44px; display:flex; align-items:center; color:var(--dim); }
+#settings { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; padding:16px; z-index:10; }
+#settings .box { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; width:min(420px,100%); max-height:90vh; overflow:auto; }
+#settings .line { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px 0; }
+@media (prefers-reduced-motion: reduce) { .pop { animation:none; } }
+/* wide or short (landscape) screens: map on the left, controls on the right */
+@media (min-width:820px), (orientation:landscape) and (max-height:560px) {
+  #app { max-width:1100px; }
+  #layout { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); grid-template-areas:"map levels" "map brief" "map side"; align-items:start; }
+  #mapcol { position:sticky; top:8px; }
+}
 </style>
 </head>
 <body>
 <div id="app">
-  <h1>RIGHT OF WAY</h1>
+  <header><h1>RIGHT OF WAY</h1><button id="settingsBtn" class="icon" aria-label="Settings" title="Settings">⚙</button></header>
   <div class="card" id="howto" style="display:none"></div>
-  <div id="levels" role="tablist" aria-label="Levels"></div>
-  <div class="card" id="brief"></div>
-  <div id="mapwrap"><canvas id="map" aria-label="Road network"></canvas></div>
-  <div id="caption" aria-live="polite"></div>
-  <div class="card" id="inspector"><span class="tag">Tap a junction (square) to change who goes first, or a road to make it one-way. Tap a vehicle chip to see its route.</span></div>
-  <div id="msg" role="status"></div>
-  <div class="row" id="controls">
-    <button id="undo">Undo</button>
-    <button id="reset">Reset</button>
-    <button id="run" class="primary">▶ Run</button>
+  <div id="layout">
+    <div id="levels" role="group" aria-label="Levels"></div>
+    <div class="card" id="brief"></div>
+    <div id="mapcol">
+      <div id="coach" role="status"></div>
+      <canvas id="map" role="img" aria-label="Road network"></canvas>
+      <div id="caption" aria-live="polite"></div>
+    </div>
+    <div id="side">
+      <div class="card" id="inspector"><span class="tag">Tap a junction (square) to change who goes first or set its signal, or a road to make it one-way. Tap a vehicle chip to see its route.</span></div>
+      <div id="msg" role="status"></div>
+      <div class="row" id="controls">
+        <button id="undo">Undo</button>
+        <button id="reset">Reset</button>
+        <button id="run" class="primary">▶ Run</button>
+      </div>
+      <div class="row" id="playback" style="margin-top:8px;display:none">
+        <button id="pause">Pause</button>
+        <button id="step">Step</button>
+        <button id="speed">1×</button>
+        <button id="skip">Skip</button>
+      </div>
+      <div class="chips" id="vehicles"></div>
+      <details id="targets"><summary>All junctions and roads (list)</summary><div class="chips" id="targetChips"></div></details>
+      <div class="card" id="result" style="display:none" tabindex="-1"></div>
+    </div>
   </div>
-  <div class="row" id="playback" style="margin-top:8px;display:none">
-    <button id="pause">Pause</button>
-    <button id="step">Step</button>
-    <button id="speed">1×</button>
-    <button id="skip">Skip</button>
+</div>
+<div id="settings" role="dialog" aria-modal="true" aria-label="Settings">
+  <div class="box">
+    <h2>Settings</h2>
+    <div class="line"><span>Sound</span><button id="optSound" aria-pressed="true"></button></div>
+    <div class="line"><span>Vibration</span><button id="optHaptics" aria-pressed="true"></button></div>
+    <div class="line"><span>Guided first level</span><button id="optTutorial">Replay</button></div>
+    <div class="line"><span>Saved progress</span><button id="optReset">Reset…</button></div>
+    <div class="tag" id="about" style="margin-top:8px"></div>
+    <button id="closeSettings" class="primary" style="width:100%;margin-top:10px">Close</button>
   </div>
-  <div class="chips" id="vehicles"></div>
-  <div class="card" id="result" style="display:none"></div>
 </div>
 <script>
 // ---- roadGraph.js
@@ -586,108 +628,141 @@ function evaluateObjectives(level, result) {
 const LEVELS = [{"id":"L001","chapter":"C1","title":"First Junction","scenario":"An ambulance and two buses reach a crossing at the same moment. The bus line must stay on time without delaying the ambulance.","learningOutcome":"Priority decides who goes first when movements conflict.","difficulty":1,"nodes":[{"id":"N","kind":"terminal"},{"id":"E","kind":"terminal"},{"id":"S","kind":"terminal"},{"id":"W","kind":"terminal"},{"id":"C","kind":"intersection"}],"segments":[{"id":"sN","a":"N","b":"C","capacity":3,"duration":2,"allowed":"both"},{"id":"sE","a":"E","b":"C","capacity":3,"duration":2,"allowed":"both"},{"id":"sS","a":"S","b":"C","capacity":3,"duration":2,"allowed":"both"},{"id":"sW","a":"W","b":"C","capacity":3,"duration":2,"allowed":"both"}],"intersections":[{"id":"C","movements":[{"id":"C:N>E","from":"sN","to":"sE"},{"id":"C:N>S","from":"sN","to":"sS"},{"id":"C:N>W","from":"sN","to":"sW"},{"id":"C:E>N","from":"sE","to":"sN"},{"id":"C:E>S","from":"sE","to":"sS"},{"id":"C:E>W","from":"sE","to":"sW"},{"id":"C:S>N","from":"sS","to":"sN"},{"id":"C:S>E","from":"sS","to":"sE"},{"id":"C:S>W","from":"sS","to":"sW"},{"id":"C:W>N","from":"sW","to":"sN"},{"id":"C:W>E","from":"sW","to":"sE"},{"id":"C:W>S","from":"sW","to":"sS"}],"conflicts":[["C:N>E","C:E>S"],["C:N>E","C:E>W"],["C:N>E","C:S>N"],["C:N>E","C:S>E"],["C:N>E","C:W>N"],["C:N>E","C:W>E"],["C:N>S","C:E>S"],["C:N>S","C:E>W"],["C:N>S","C:S>W"],["C:N>S","C:W>N"],["C:N>S","C:W>E"],["C:N>S","C:W>S"],["C:N>W","C:E>W"],["C:N>W","C:S>W"],["C:E>N","C:S>N"],["C:E>N","C:W>N"],["C:E>S","C:S>N"],["C:E>S","C:S>W"],["C:E>S","C:W>E"],["C:E>S","C:W>S"],["C:E>W","C:S>N"],["C:E>W","C:S>W"],["C:E>W","C:W>N"],["C:S>N","C:W>N"],["C:S>N","C:W>E"],["C:S>E","C:W>E"],["C:S>W","C:W>N"],["C:S>W","C:W>E"]],"signalGroups":[["sN","sS"],["sE","sW"]]}],"layout":{"C":[0.5,0.5],"N":[0.5,0.1],"E":[0.9,0.5],"S":[0.5,0.9],"W":[0.1,0.5]},"vehicles":[{"id":"V1","type":"emergency","origin":"E","destination":"W"},{"id":"V2","type":"bus","origin":"N","destination":"S"},{"id":"V3","type":"bus","origin":"S","destination":"N"},{"id":"V4","type":"car","origin":"W","destination":"E"}],"interventions":{"budget":1,"available":[{"type":"priority","targets":["C"]}]},"objectives":{"primary":[{"type":"all_arrive"},{"type":"vehicle_arrives_by","vehicle":"V1","step":6},{"type":"vehicle_arrives_by","vehicle":"V2","step":5},{"type":"vehicle_arrives_by","vehicle":"V3","step":5}],"secondary":[{"type":"max_total_delay","value":3,"tier":2},{"type":"interventions_at_most","value":1,"tier":3}]},"maxSteps":40,"referenceSolution":[{"type":"priority","target":"C","params":{"approach":"sN"}}],"hint":"When two vehicles want to cross each other's path, only one goes. Vehicle type decides by default - priority overrides it."},{"id":"L002","chapter":"C1","title":"Detour","scenario":"Four vans and three cabs all want the same narrow road. Close a road so some traffic takes the long way round.","learningOutcome":"One-way closes a road in one direction; traffic that used it re-routes, freeing capacity for others.","difficulty":2,"nodes":[{"id":"AN","kind":"terminal"},{"id":"AW","kind":"terminal"},{"id":"BN","kind":"terminal"},{"id":"BE","kind":"terminal"},{"id":"CW","kind":"terminal"},{"id":"CS","kind":"terminal"},{"id":"DE","kind":"terminal"},{"id":"DS","kind":"terminal"},{"id":"A","kind":"intersection"},{"id":"B","kind":"intersection"},{"id":"C","kind":"intersection"},{"id":"D","kind":"intersection"}],"segments":[{"id":"tAN","a":"AN","b":"A","capacity":3,"duration":1},{"id":"tAW","a":"AW","b":"A","capacity":3,"duration":1},{"id":"tBN","a":"BN","b":"B","capacity":3,"duration":1},{"id":"tBE","a":"BE","b":"B","capacity":3,"duration":1},{"id":"tCW","a":"CW","b":"C","capacity":3,"duration":1},{"id":"tCS","a":"CS","b":"C","capacity":3,"duration":1},{"id":"tDE","a":"DE","b":"D","capacity":3,"duration":1},{"id":"tDS","a":"DS","b":"D","capacity":3,"duration":1},{"id":"AB","a":"A","b":"B","capacity":1,"duration":2},{"id":"CD","a":"C","b":"D","capacity":2,"duration":2},{"id":"AC","a":"A","b":"C","capacity":2,"duration":2},{"id":"BD","a":"B","b":"D","capacity":2,"duration":2}],"intersections":[{"id":"A","movements":[{"id":"A:N>E","from":"tAN","to":"AB"},{"id":"A:N>S","from":"tAN","to":"AC"},{"id":"A:N>W","from":"tAN","to":"tAW"},{"id":"A:E>N","from":"AB","to":"tAN"},{"id":"A:E>S","from":"AB","to":"AC"},{"id":"A:E>W","from":"AB","to":"tAW"},{"id":"A:S>N","from":"AC","to":"tAN"},{"id":"A:S>E","from":"AC","to":"AB"},{"id":"A:S>W","from":"AC","to":"tAW"},{"id":"A:W>N","from":"tAW","to":"tAN"},{"id":"A:W>E","from":"tAW","to":"AB"},{"id":"A:W>S","from":"tAW","to":"AC"}],"conflicts":[["A:N>E","A:E>S"],["A:N>E","A:E>W"],["A:N>E","A:S>N"],["A:N>E","A:S>E"],["A:N>E","A:W>N"],["A:N>E","A:W>E"],["A:N>S","A:E>S"],["A:N>S","A:E>W"],["A:N>S","A:S>W"],["A:N>S","A:W>N"],["A:N>S","A:W>E"],["A:N>S","A:W>S"],["A:N>W","A:E>W"],["A:N>W","A:S>W"],["A:E>N","A:S>N"],["A:E>N","A:W>N"],["A:E>S","A:S>N"],["A:E>S","A:S>W"],["A:E>S","A:W>E"],["A:E>S","A:W>S"],["A:E>W","A:S>N"],["A:E>W","A:S>W"],["A:E>W","A:W>N"],["A:S>N","A:W>N"],["A:S>N","A:W>E"],["A:S>E","A:W>E"],["A:S>W","A:W>N"],["A:S>W","A:W>E"]],"signalGroups":[["tAN","AC"],["AB","tAW"]]},{"id":"B","movements":[{"id":"B:N>E","from":"tBN","to":"tBE"},{"id":"B:N>S","from":"tBN","to":"BD"},{"id":"B:N>W","from":"tBN","to":"AB"},{"id":"B:E>N","from":"tBE","to":"tBN"},{"id":"B:E>S","from":"tBE","to":"BD"},{"id":"B:E>W","from":"tBE","to":"AB"},{"id":"B:S>N","from":"BD","to":"tBN"},{"id":"B:S>E","from":"BD","to":"tBE"},{"id":"B:S>W","from":"BD","to":"AB"},{"id":"B:W>N","from":"AB","to":"tBN"},{"id":"B:W>E","from":"AB","to":"tBE"},{"id":"B:W>S","from":"AB","to":"BD"}],"conflicts":[["B:N>E","B:E>S"],["B:N>E","B:E>W"],["B:N>E","B:S>N"],["B:N>E","B:S>E"],["B:N>E","B:W>N"],["B:N>E","B:W>E"],["B:N>S","B:E>S"],["B:N>S","B:E>W"],["B:N>S","B:S>W"],["B:N>S","B:W>N"],["B:N>S","B:W>E"],["B:N>S","B:W>S"],["B:N>W","B:E>W"],["B:N>W","B:S>W"],["B:E>N","B:S>N"],["B:E>N","B:W>N"],["B:E>S","B:S>N"],["B:E>S","B:S>W"],["B:E>S","B:W>E"],["B:E>S","B:W>S"],["B:E>W","B:S>N"],["B:E>W","B:S>W"],["B:E>W","B:W>N"],["B:S>N","B:W>N"],["B:S>N","B:W>E"],["B:S>E","B:W>E"],["B:S>W","B:W>N"],["B:S>W","B:W>E"]],"signalGroups":[["tBN","BD"],["tBE","AB"]]},{"id":"C","movements":[{"id":"C:N>E","from":"AC","to":"CD"},{"id":"C:N>S","from":"AC","to":"tCS"},{"id":"C:N>W","from":"AC","to":"tCW"},{"id":"C:E>N","from":"CD","to":"AC"},{"id":"C:E>S","from":"CD","to":"tCS"},{"id":"C:E>W","from":"CD","to":"tCW"},{"id":"C:S>N","from":"tCS","to":"AC"},{"id":"C:S>E","from":"tCS","to":"CD"},{"id":"C:S>W","from":"tCS","to":"tCW"},{"id":"C:W>N","from":"tCW","to":"AC"},{"id":"C:W>E","from":"tCW","to":"CD"},{"id":"C:W>S","from":"tCW","to":"tCS"}],"conflicts":[["C:N>E","C:E>S"],["C:N>E","C:E>W"],["C:N>E","C:S>N"],["C:N>E","C:S>E"],["C:N>E","C:W>N"],["C:N>E","C:W>E"],["C:N>S","C:E>S"],["C:N>S","C:E>W"],["C:N>S","C:S>W"],["C:N>S","C:W>N"],["C:N>S","C:W>E"],["C:N>S","C:W>S"],["C:N>W","C:E>W"],["C:N>W","C:S>W"],["C:E>N","C:S>N"],["C:E>N","C:W>N"],["C:E>S","C:S>N"],["C:E>S","C:S>W"],["C:E>S","C:W>E"],["C:E>S","C:W>S"],["C:E>W","C:S>N"],["C:E>W","C:S>W"],["C:E>W","C:W>N"],["C:S>N","C:W>N"],["C:S>N","C:W>E"],["C:S>E","C:W>E"],["C:S>W","C:W>N"],["C:S>W","C:W>E"]],"signalGroups":[["AC","tCS"],["CD","tCW"]]},{"id":"D","movements":[{"id":"D:N>E","from":"BD","to":"tDE"},{"id":"D:N>S","from":"BD","to":"tDS"},{"id":"D:N>W","from":"BD","to":"CD"},{"id":"D:E>N","from":"tDE","to":"BD"},{"id":"D:E>S","from":"tDE","to":"tDS"},{"id":"D:E>W","from":"tDE","to":"CD"},{"id":"D:S>N","from":"tDS","to":"BD"},{"id":"D:S>E","from":"tDS","to":"tDE"},{"id":"D:S>W","from":"tDS","to":"CD"},{"id":"D:W>N","from":"CD","to":"BD"},{"id":"D:W>E","from":"CD","to":"tDE"},{"id":"D:W>S","from":"CD","to":"tDS"}],"conflicts":[["D:N>E","D:E>S"],["D:N>E","D:E>W"],["D:N>E","D:S>N"],["D:N>E","D:S>E"],["D:N>E","D:W>N"],["D:N>E","D:W>E"],["D:N>S","D:E>S"],["D:N>S","D:E>W"],["D:N>S","D:S>W"],["D:N>S","D:W>N"],["D:N>S","D:W>E"],["D:N>S","D:W>S"],["D:N>W","D:E>W"],["D:N>W","D:S>W"],["D:E>N","D:S>N"],["D:E>N","D:W>N"],["D:E>S","D:S>N"],["D:E>S","D:S>W"],["D:E>S","D:W>E"],["D:E>S","D:W>S"],["D:E>W","D:S>N"],["D:E>W","D:S>W"],["D:E>W","D:W>N"],["D:S>N","D:W>N"],["D:S>N","D:W>E"],["D:S>E","D:W>E"],["D:S>W","D:W>N"],["D:S>W","D:W>E"]],"signalGroups":[["BD","tDS"],["tDE","CD"]]}],"layout":{"A":[0.3,0.3],"B":[0.7,0.3],"C":[0.3,0.7],"D":[0.7,0.7],"AN":[0.3,0.07],"AW":[0.07,0.3],"BN":[0.7,0.07],"BE":[0.93,0.3],"CW":[0.07,0.7],"CS":[0.3,0.93],"DE":[0.93,0.7],"DS":[0.7,0.93]},"vehicles":[{"id":"K1","type":"car","origin":"CW","destination":"BN"},{"id":"K2","type":"car","origin":"CW","destination":"BN"},{"id":"K3","type":"car","origin":"CW","destination":"BN"},{"id":"K4","type":"car","origin":"CW","destination":"BN"},{"id":"T1","type":"car","origin":"AW","destination":"BE"},{"id":"T2","type":"car","origin":"AW","destination":"BE"},{"id":"T3","type":"car","origin":"AW","destination":"BE"}],"interventions":{"budget":1,"available":[{"type":"one_way","targets":["AB","CD","AC","BD"]}]},"objectives":{"primary":[{"type":"all_arrive"},{"type":"completes_by","step":16}],"secondary":[{"type":"completes_by","step":13,"tier":2},{"type":"max_total_delay","value":19,"tier":3}]},"maxSteps":80,"referenceSolution":[{"type":"one_way","target":"AC","params":{"direction":"ab"}}],"hint":"Vehicles always take the quickest road. If you close a road in one direction, everyone who used it must find another way."},{"id":"L003","chapter":"C2","title":"Crossroads","scenario":"Your commuter car meets two buses at the same junction. One change gives it the way through.","learningOutcome":"Priority at a single junction on a larger map: find which junction matters.","difficulty":2,"nodes":[{"id":"AN","kind":"terminal"},{"id":"AW","kind":"terminal"},{"id":"BN","kind":"terminal"},{"id":"BE","kind":"terminal"},{"id":"CW","kind":"terminal"},{"id":"CS","kind":"terminal"},{"id":"DE","kind":"terminal"},{"id":"DS","kind":"terminal"},{"id":"A","kind":"intersection"},{"id":"B","kind":"intersection"},{"id":"C","kind":"intersection"},{"id":"D","kind":"intersection"}],"segments":[{"id":"tAN","a":"AN","b":"A","capacity":3,"duration":1},{"id":"tAW","a":"AW","b":"A","capacity":3,"duration":1},{"id":"tBN","a":"BN","b":"B","capacity":3,"duration":1},{"id":"tBE","a":"BE","b":"B","capacity":3,"duration":1},{"id":"tCW","a":"CW","b":"C","capacity":3,"duration":1},{"id":"tCS","a":"CS","b":"C","capacity":3,"duration":1},{"id":"tDE","a":"DE","b":"D","capacity":3,"duration":1},{"id":"tDS","a":"DS","b":"D","capacity":3,"duration":1},{"id":"AB","a":"A","b":"B","capacity":2,"duration":2},{"id":"CD","a":"C","b":"D","capacity":2,"duration":2},{"id":"AC","a":"A","b":"C","capacity":2,"duration":2},{"id":"BD","a":"B","b":"D","capacity":2,"duration":2}],"intersections":[{"id":"A","movements":[{"id":"A:N>E","from":"tAN","to":"AB"},{"id":"A:N>S","from":"tAN","to":"AC"},{"id":"A:N>W","from":"tAN","to":"tAW"},{"id":"A:E>N","from":"AB","to":"tAN"},{"id":"A:E>S","from":"AB","to":"AC"},{"id":"A:E>W","from":"AB","to":"tAW"},{"id":"A:S>N","from":"AC","to":"tAN"},{"id":"A:S>E","from":"AC","to":"AB"},{"id":"A:S>W","from":"AC","to":"tAW"},{"id":"A:W>N","from":"tAW","to":"tAN"},{"id":"A:W>E","from":"tAW","to":"AB"},{"id":"A:W>S","from":"tAW","to":"AC"}],"conflicts":[["A:N>E","A:E>S"],["A:N>E","A:E>W"],["A:N>E","A:S>N"],["A:N>E","A:S>E"],["A:N>E","A:W>N"],["A:N>E","A:W>E"],["A:N>S","A:E>S"],["A:N>S","A:E>W"],["A:N>S","A:S>W"],["A:N>S","A:W>N"],["A:N>S","A:W>E"],["A:N>S","A:W>S"],["A:N>W","A:E>W"],["A:N>W","A:S>W"],["A:E>N","A:S>N"],["A:E>N","A:W>N"],["A:E>S","A:S>N"],["A:E>S","A:S>W"],["A:E>S","A:W>E"],["A:E>S","A:W>S"],["A:E>W","A:S>N"],["A:E>W","A:S>W"],["A:E>W","A:W>N"],["A:S>N","A:W>N"],["A:S>N","A:W>E"],["A:S>E","A:W>E"],["A:S>W","A:W>N"],["A:S>W","A:W>E"]],"signalGroups":[["tAN","AC"],["AB","tAW"]]},{"id":"B","movements":[{"id":"B:N>E","from":"tBN","to":"tBE"},{"id":"B:N>S","from":"tBN","to":"BD"},{"id":"B:N>W","from":"tBN","to":"AB"},{"id":"B:E>N","from":"tBE","to":"tBN"},{"id":"B:E>S","from":"tBE","to":"BD"},{"id":"B:E>W","from":"tBE","to":"AB"},{"id":"B:S>N","from":"BD","to":"tBN"},{"id":"B:S>E","from":"BD","to":"tBE"},{"id":"B:S>W","from":"BD","to":"AB"},{"id":"B:W>N","from":"AB","to":"tBN"},{"id":"B:W>E","from":"AB","to":"tBE"},{"id":"B:W>S","from":"AB","to":"BD"}],"conflicts":[["B:N>E","B:E>S"],["B:N>E","B:E>W"],["B:N>E","B:S>N"],["B:N>E","B:S>E"],["B:N>E","B:W>N"],["B:N>E","B:W>E"],["B:N>S","B:E>S"],["B:N>S","B:E>W"],["B:N>S","B:S>W"],["B:N>S","B:W>N"],["B:N>S","B:W>E"],["B:N>S","B:W>S"],["B:N>W","B:E>W"],["B:N>W","B:S>W"],["B:E>N","B:S>N"],["B:E>N","B:W>N"],["B:E>S","B:S>N"],["B:E>S","B:S>W"],["B:E>S","B:W>E"],["B:E>S","B:W>S"],["B:E>W","B:S>N"],["B:E>W","B:S>W"],["B:E>W","B:W>N"],["B:S>N","B:W>N"],["B:S>N","B:W>E"],["B:S>E","B:W>E"],["B:S>W","B:W>N"],["B:S>W","B:W>E"]],"signalGroups":[["tBN","BD"],["tBE","AB"]]},{"id":"C","movements":[{"id":"C:N>E","from":"AC","to":"CD"},{"id":"C:N>S","from":"AC","to":"tCS"},{"id":"C:N>W","from":"AC","to":"tCW"},{"id":"C:E>N","from":"CD","to":"AC"},{"id":"C:E>S","from":"CD","to":"tCS"},{"id":"C:E>W","from":"CD","to":"tCW"},{"id":"C:S>N","from":"tCS","to":"AC"},{"id":"C:S>E","from":"tCS","to":"CD"},{"id":"C:S>W","from":"tCS","to":"tCW"},{"id":"C:W>N","from":"tCW","to":"AC"},{"id":"C:W>E","from":"tCW","to":"CD"},{"id":"C:W>S","from":"tCW","to":"tCS"}],"conflicts":[["C:N>E","C:E>S"],["C:N>E","C:E>W"],["C:N>E","C:S>N"],["C:N>E","C:S>E"],["C:N>E","C:W>N"],["C:N>E","C:W>E"],["C:N>S","C:E>S"],["C:N>S","C:E>W"],["C:N>S","C:S>W"],["C:N>S","C:W>N"],["C:N>S","C:W>E"],["C:N>S","C:W>S"],["C:N>W","C:E>W"],["C:N>W","C:S>W"],["C:E>N","C:S>N"],["C:E>N","C:W>N"],["C:E>S","C:S>N"],["C:E>S","C:S>W"],["C:E>S","C:W>E"],["C:E>S","C:W>S"],["C:E>W","C:S>N"],["C:E>W","C:S>W"],["C:E>W","C:W>N"],["C:S>N","C:W>N"],["C:S>N","C:W>E"],["C:S>E","C:W>E"],["C:S>W","C:W>N"],["C:S>W","C:W>E"]],"signalGroups":[["AC","tCS"],["CD","tCW"]]},{"id":"D","movements":[{"id":"D:N>E","from":"BD","to":"tDE"},{"id":"D:N>S","from":"BD","to":"tDS"},{"id":"D:N>W","from":"BD","to":"CD"},{"id":"D:E>N","from":"tDE","to":"BD"},{"id":"D:E>S","from":"tDE","to":"tDS"},{"id":"D:E>W","from":"tDE","to":"CD"},{"id":"D:S>N","from":"tDS","to":"BD"},{"id":"D:S>E","from":"tDS","to":"tDE"},{"id":"D:S>W","from":"tDS","to":"CD"},{"id":"D:W>N","from":"CD","to":"BD"},{"id":"D:W>E","from":"CD","to":"tDE"},{"id":"D:W>S","from":"CD","to":"tDS"}],"conflicts":[["D:N>E","D:E>S"],["D:N>E","D:E>W"],["D:N>E","D:S>N"],["D:N>E","D:S>E"],["D:N>E","D:W>N"],["D:N>E","D:W>E"],["D:N>S","D:E>S"],["D:N>S","D:E>W"],["D:N>S","D:S>W"],["D:N>S","D:W>N"],["D:N>S","D:W>E"],["D:N>S","D:W>S"],["D:N>W","D:E>W"],["D:N>W","D:S>W"],["D:E>N","D:S>N"],["D:E>N","D:W>N"],["D:E>S","D:S>N"],["D:E>S","D:S>W"],["D:E>S","D:W>E"],["D:E>S","D:W>S"],["D:E>W","D:S>N"],["D:E>W","D:S>W"],["D:E>W","D:W>N"],["D:S>N","D:W>N"],["D:S>N","D:W>E"],["D:S>E","D:W>E"],["D:S>W","D:W>N"],["D:S>W","D:W>E"]],"signalGroups":[["BD","tDS"],["tDE","CD"]]}],"layout":{"A":[0.3,0.3],"B":[0.7,0.3],"C":[0.3,0.7],"D":[0.7,0.7],"AN":[0.3,0.07],"AW":[0.07,0.3],"BN":[0.7,0.07],"BE":[0.93,0.3],"CW":[0.07,0.7],"CS":[0.3,0.93],"DE":[0.93,0.7],"DS":[0.7,0.93]},"vehicles":[{"id":"V1","type":"car","origin":"AN","destination":"DS"},{"id":"V2","type":"bus","origin":"BE","destination":"DS","spawnStep":3},{"id":"V3","type":"bus","origin":"DS","destination":"AW"},{"id":"V4","type":"car","origin":"BE","destination":"DE","spawnStep":4}],"interventions":{"budget":1,"available":[{"type":"priority","targets":["A","B","C","D"]}]},"objectives":{"primary":[{"type":"all_arrive"},{"type":"vehicle_arrives_by","vehicle":"V1","step":7}],"secondary":[{"type":"max_total_delay","value":4,"tier":2},{"type":"max_total_delay","value":3,"tier":3}]},"maxSteps":40,"referenceSolution":[{"type":"priority","target":"B","params":{"approach":"AB"}}],"hint":"Look at the \"why traffic waited\" list: the junction where your vehicle waited is the one to change."},{"id":"L004","chapter":"C2","title":"Fair Share","scenario":"Buses and commuters stream through the same crossing. Buses win by default, so commuters pile up - and giving commuters priority just starves the buses. Nobody should wait more than 7 steps in a row.","learningOutcome":"A signal makes flows take turns; no one waits too long.","difficulty":3,"nodes":[{"id":"AN","kind":"terminal"},{"id":"AW","kind":"terminal"},{"id":"BN","kind":"terminal"},{"id":"BE","kind":"terminal"},{"id":"CW","kind":"terminal"},{"id":"CS","kind":"terminal"},{"id":"DE","kind":"terminal"},{"id":"DS","kind":"terminal"},{"id":"A","kind":"intersection"},{"id":"B","kind":"intersection"},{"id":"C","kind":"intersection"},{"id":"D","kind":"intersection"}],"segments":[{"id":"tAN","a":"AN","b":"A","capacity":3,"duration":1},{"id":"tAW","a":"AW","b":"A","capacity":3,"duration":1},{"id":"tBN","a":"BN","b":"B","capacity":3,"duration":1},{"id":"tBE","a":"BE","b":"B","capacity":3,"duration":1},{"id":"tCW","a":"CW","b":"C","capacity":3,"duration":1},{"id":"tCS","a":"CS","b":"C","capacity":3,"duration":1},{"id":"tDE","a":"DE","b":"D","capacity":3,"duration":1},{"id":"tDS","a":"DS","b":"D","capacity":3,"duration":1},{"id":"AB","a":"A","b":"B","capacity":2,"duration":2},{"id":"CD","a":"C","b":"D","capacity":2,"duration":2},{"id":"AC","a":"A","b":"C","capacity":2,"duration":2},{"id":"BD","a":"B","b":"D","capacity":2,"duration":2}],"intersections":[{"id":"A","movements":[{"id":"A:N>E","from":"tAN","to":"AB"},{"id":"A:N>S","from":"tAN","to":"AC"},{"id":"A:N>W","from":"tAN","to":"tAW"},{"id":"A:E>N","from":"AB","to":"tAN"},{"id":"A:E>S","from":"AB","to":"AC"},{"id":"A:E>W","from":"AB","to":"tAW"},{"id":"A:S>N","from":"AC","to":"tAN"},{"id":"A:S>E","from":"AC","to":"AB"},{"id":"A:S>W","from":"AC","to":"tAW"},{"id":"A:W>N","from":"tAW","to":"tAN"},{"id":"A:W>E","from":"tAW","to":"AB"},{"id":"A:W>S","from":"tAW","to":"AC"}],"conflicts":[["A:N>E","A:E>S"],["A:N>E","A:E>W"],["A:N>E","A:S>N"],["A:N>E","A:S>E"],["A:N>E","A:W>N"],["A:N>E","A:W>E"],["A:N>S","A:E>S"],["A:N>S","A:E>W"],["A:N>S","A:S>W"],["A:N>S","A:W>N"],["A:N>S","A:W>E"],["A:N>S","A:W>S"],["A:N>W","A:E>W"],["A:N>W","A:S>W"],["A:E>N","A:S>N"],["A:E>N","A:W>N"],["A:E>S","A:S>N"],["A:E>S","A:S>W"],["A:E>S","A:W>E"],["A:E>S","A:W>S"],["A:E>W","A:S>N"],["A:E>W","A:S>W"],["A:E>W","A:W>N"],["A:S>N","A:W>N"],["A:S>N","A:W>E"],["A:S>E","A:W>E"],["A:S>W","A:W>N"],["A:S>W","A:W>E"]],"signalGroups":[["tAN","AC"],["AB","tAW"]]},{"id":"B","movements":[{"id":"B:N>E","from":"tBN","to":"tBE"},{"id":"B:N>S","from":"tBN","to":"BD"},{"id":"B:N>W","from":"tBN","to":"AB"},{"id":"B:E>N","from":"tBE","to":"tBN"},{"id":"B:E>S","from":"tBE","to":"BD"},{"id":"B:E>W","from":"tBE","to":"AB"},{"id":"B:S>N","from":"BD","to":"tBN"},{"id":"B:S>E","from":"BD","to":"tBE"},{"id":"B:S>W","from":"BD","to":"AB"},{"id":"B:W>N","from":"AB","to":"tBN"},{"id":"B:W>E","from":"AB","to":"tBE"},{"id":"B:W>S","from":"AB","to":"BD"}],"conflicts":[["B:N>E","B:E>S"],["B:N>E","B:E>W"],["B:N>E","B:S>N"],["B:N>E","B:S>E"],["B:N>E","B:W>N"],["B:N>E","B:W>E"],["B:N>S","B:E>S"],["B:N>S","B:E>W"],["B:N>S","B:S>W"],["B:N>S","B:W>N"],["B:N>S","B:W>E"],["B:N>S","B:W>S"],["B:N>W","B:E>W"],["B:N>W","B:S>W"],["B:E>N","B:S>N"],["B:E>N","B:W>N"],["B:E>S","B:S>N"],["B:E>S","B:S>W"],["B:E>S","B:W>E"],["B:E>S","B:W>S"],["B:E>W","B:S>N"],["B:E>W","B:S>W"],["B:E>W","B:W>N"],["B:S>N","B:W>N"],["B:S>N","B:W>E"],["B:S>E","B:W>E"],["B:S>W","B:W>N"],["B:S>W","B:W>E"]],"signalGroups":[["tBN","BD"],["tBE","AB"]]},{"id":"C","movements":[{"id":"C:N>E","from":"AC","to":"CD"},{"id":"C:N>S","from":"AC","to":"tCS"},{"id":"C:N>W","from":"AC","to":"tCW"},{"id":"C:E>N","from":"CD","to":"AC"},{"id":"C:E>S","from":"CD","to":"tCS"},{"id":"C:E>W","from":"CD","to":"tCW"},{"id":"C:S>N","from":"tCS","to":"AC"},{"id":"C:S>E","from":"tCS","to":"CD"},{"id":"C:S>W","from":"tCS","to":"tCW"},{"id":"C:W>N","from":"tCW","to":"AC"},{"id":"C:W>E","from":"tCW","to":"CD"},{"id":"C:W>S","from":"tCW","to":"tCS"}],"conflicts":[["C:N>E","C:E>S"],["C:N>E","C:E>W"],["C:N>E","C:S>N"],["C:N>E","C:S>E"],["C:N>E","C:W>N"],["C:N>E","C:W>E"],["C:N>S","C:E>S"],["C:N>S","C:E>W"],["C:N>S","C:S>W"],["C:N>S","C:W>N"],["C:N>S","C:W>E"],["C:N>S","C:W>S"],["C:N>W","C:E>W"],["C:N>W","C:S>W"],["C:E>N","C:S>N"],["C:E>N","C:W>N"],["C:E>S","C:S>N"],["C:E>S","C:S>W"],["C:E>S","C:W>E"],["C:E>S","C:W>S"],["C:E>W","C:S>N"],["C:E>W","C:S>W"],["C:E>W","C:W>N"],["C:S>N","C:W>N"],["C:S>N","C:W>E"],["C:S>E","C:W>E"],["C:S>W","C:W>N"],["C:S>W","C:W>E"]],"signalGroups":[["AC","tCS"],["CD","tCW"]]},{"id":"D","movements":[{"id":"D:N>E","from":"BD","to":"tDE"},{"id":"D:N>S","from":"BD","to":"tDS"},{"id":"D:N>W","from":"BD","to":"CD"},{"id":"D:E>N","from":"tDE","to":"BD"},{"id":"D:E>S","from":"tDE","to":"tDS"},{"id":"D:E>W","from":"tDE","to":"CD"},{"id":"D:S>N","from":"tDS","to":"BD"},{"id":"D:S>E","from":"tDS","to":"tDE"},{"id":"D:S>W","from":"tDS","to":"CD"},{"id":"D:W>N","from":"CD","to":"BD"},{"id":"D:W>E","from":"CD","to":"tDE"},{"id":"D:W>S","from":"CD","to":"tDS"}],"conflicts":[["D:N>E","D:E>S"],["D:N>E","D:E>W"],["D:N>E","D:S>N"],["D:N>E","D:S>E"],["D:N>E","D:W>N"],["D:N>E","D:W>E"],["D:N>S","D:E>S"],["D:N>S","D:E>W"],["D:N>S","D:S>W"],["D:N>S","D:W>N"],["D:N>S","D:W>E"],["D:N>S","D:W>S"],["D:N>W","D:E>W"],["D:N>W","D:S>W"],["D:E>N","D:S>N"],["D:E>N","D:W>N"],["D:E>S","D:S>N"],["D:E>S","D:S>W"],["D:E>S","D:W>E"],["D:E>S","D:W>S"],["D:E>W","D:S>N"],["D:E>W","D:S>W"],["D:E>W","D:W>N"],["D:S>N","D:W>N"],["D:S>N","D:W>E"],["D:S>E","D:W>E"],["D:S>W","D:W>N"],["D:S>W","D:W>E"]],"signalGroups":[["BD","tDS"],["tDE","CD"]]}],"layout":{"A":[0.3,0.3],"B":[0.7,0.3],"C":[0.3,0.7],"D":[0.7,0.7],"AN":[0.3,0.07],"AW":[0.07,0.3],"BN":[0.7,0.07],"BE":[0.93,0.3],"CW":[0.07,0.7],"CS":[0.3,0.93],"DE":[0.93,0.7],"DS":[0.7,0.93]},"vehicles":[{"id":"B1","type":"bus","origin":"AN","destination":"CS"},{"id":"B2","type":"bus","origin":"AN","destination":"CS"},{"id":"B3","type":"bus","origin":"AN","destination":"CS"},{"id":"B4","type":"bus","origin":"AN","destination":"CS"},{"id":"B5","type":"bus","origin":"AN","destination":"CS"},{"id":"B6","type":"bus","origin":"AN","destination":"CS"},{"id":"C1","type":"car","origin":"AW","destination":"BE"},{"id":"C2","type":"car","origin":"AW","destination":"BE"},{"id":"C3","type":"car","origin":"AW","destination":"BE"},{"id":"C4","type":"car","origin":"AW","destination":"BE"},{"id":"C5","type":"car","origin":"AW","destination":"BE"},{"id":"C6","type":"car","origin":"AW","destination":"BE"}],"interventions":{"budget":1,"available":[{"type":"signal","targets":["A"]},{"type":"priority","targets":["A"]}]},"objectives":{"primary":[{"type":"all_arrive"},{"type":"max_wait","value":7}],"secondary":[{"type":"completes_by","step":16,"tier":2},{"type":"vehicle_arrives_by","vehicle":"B6","step":15,"tier":3}]},"maxSteps":60,"referenceSolution":[{"type":"signal","target":"A","params":{"period":1,"first":1}}],"hint":"Priority only decides who waits - it never makes the waiting fair. Think about taking turns."},{"id":"L005","chapter":"C2","title":"Commuters and Buses","scenario":"A bus convoy runs down the avenue and always wins right-of-way. Two commuters must still get through on time.","learningOutcome":"Explicit priority overrides vehicle class; a change at one junction changes timing downstream.","difficulty":3,"nodes":[{"id":"AN","kind":"terminal"},{"id":"AW","kind":"terminal"},{"id":"BN","kind":"terminal"},{"id":"BE","kind":"terminal"},{"id":"CW","kind":"terminal"},{"id":"CS","kind":"terminal"},{"id":"DE","kind":"terminal"},{"id":"DS","kind":"terminal"},{"id":"A","kind":"intersection"},{"id":"B","kind":"intersection"},{"id":"C","kind":"intersection"},{"id":"D","kind":"intersection"}],"segments":[{"id":"tAN","a":"AN","b":"A","capacity":3,"duration":1},{"id":"tAW","a":"AW","b":"A","capacity":3,"duration":1},{"id":"tBN","a":"BN","b":"B","capacity":3,"duration":1},{"id":"tBE","a":"BE","b":"B","capacity":3,"duration":1},{"id":"tCW","a":"CW","b":"C","capacity":3,"duration":1},{"id":"tCS","a":"CS","b":"C","capacity":3,"duration":1},{"id":"tDE","a":"DE","b":"D","capacity":3,"duration":1},{"id":"tDS","a":"DS","b":"D","capacity":3,"duration":1},{"id":"AB","a":"A","b":"B","capacity":2,"duration":2},{"id":"CD","a":"C","b":"D","capacity":2,"duration":2},{"id":"AC","a":"A","b":"C","capacity":2,"duration":2},{"id":"BD","a":"B","b":"D","capacity":2,"duration":2}],"intersections":[{"id":"A","movements":[{"id":"A:N>E","from":"tAN","to":"AB"},{"id":"A:N>S","from":"tAN","to":"AC"},{"id":"A:N>W","from":"tAN","to":"tAW"},{"id":"A:E>N","from":"AB","to":"tAN"},{"id":"A:E>S","from":"AB","to":"AC"},{"id":"A:E>W","from":"AB","to":"tAW"},{"id":"A:S>N","from":"AC","to":"tAN"},{"id":"A:S>E","from":"AC","to":"AB"},{"id":"A:S>W","from":"AC","to":"tAW"},{"id":"A:W>N","from":"tAW","to":"tAN"},{"id":"A:W>E","from":"tAW","to":"AB"},{"id":"A:W>S","from":"tAW","to":"AC"}],"conflicts":[["A:N>E","A:E>S"],["A:N>E","A:E>W"],["A:N>E","A:S>N"],["A:N>E","A:S>E"],["A:N>E","A:W>N"],["A:N>E","A:W>E"],["A:N>S","A:E>S"],["A:N>S","A:E>W"],["A:N>S","A:S>W"],["A:N>S","A:W>N"],["A:N>S","A:W>E"],["A:N>S","A:W>S"],["A:N>W","A:E>W"],["A:N>W","A:S>W"],["A:E>N","A:S>N"],["A:E>N","A:W>N"],["A:E>S","A:S>N"],["A:E>S","A:S>W"],["A:E>S","A:W>E"],["A:E>S","A:W>S"],["A:E>W","A:S>N"],["A:E>W","A:S>W"],["A:E>W","A:W>N"],["A:S>N","A:W>N"],["A:S>N","A:W>E"],["A:S>E","A:W>E"],["A:S>W","A:W>N"],["A:S>W","A:W>E"]],"signalGroups":[["tAN","AC"],["AB","tAW"]]},{"id":"B","movements":[{"id":"B:N>E","from":"tBN","to":"tBE"},{"id":"B:N>S","from":"tBN","to":"BD"},{"id":"B:N>W","from":"tBN","to":"AB"},{"id":"B:E>N","from":"tBE","to":"tBN"},{"id":"B:E>S","from":"tBE","to":"BD"},{"id":"B:E>W","from":"tBE","to":"AB"},{"id":"B:S>N","from":"BD","to":"tBN"},{"id":"B:S>E","from":"BD","to":"tBE"},{"id":"B:S>W","from":"BD","to":"AB"},{"id":"B:W>N","from":"AB","to":"tBN"},{"id":"B:W>E","from":"AB","to":"tBE"},{"id":"B:W>S","from":"AB","to":"BD"}],"conflicts":[["B:N>E","B:E>S"],["B:N>E","B:E>W"],["B:N>E","B:S>N"],["B:N>E","B:S>E"],["B:N>E","B:W>N"],["B:N>E","B:W>E"],["B:N>S","B:E>S"],["B:N>S","B:E>W"],["B:N>S","B:S>W"],["B:N>S","B:W>N"],["B:N>S","B:W>E"],["B:N>S","B:W>S"],["B:N>W","B:E>W"],["B:N>W","B:S>W"],["B:E>N","B:S>N"],["B:E>N","B:W>N"],["B:E>S","B:S>N"],["B:E>S","B:S>W"],["B:E>S","B:W>E"],["B:E>S","B:W>S"],["B:E>W","B:S>N"],["B:E>W","B:S>W"],["B:E>W","B:W>N"],["B:S>N","B:W>N"],["B:S>N","B:W>E"],["B:S>E","B:W>E"],["B:S>W","B:W>N"],["B:S>W","B:W>E"]],"signalGroups":[["tBN","BD"],["tBE","AB"]]},{"id":"C","movements":[{"id":"C:N>E","from":"AC","to":"CD"},{"id":"C:N>S","from":"AC","to":"tCS"},{"id":"C:N>W","from":"AC","to":"tCW"},{"id":"C:E>N","from":"CD","to":"AC"},{"id":"C:E>S","from":"CD","to":"tCS"},{"id":"C:E>W","from":"CD","to":"tCW"},{"id":"C:S>N","from":"tCS","to":"AC"},{"id":"C:S>E","from":"tCS","to":"CD"},{"id":"C:S>W","from":"tCS","to":"tCW"},{"id":"C:W>N","from":"tCW","to":"AC"},{"id":"C:W>E","from":"tCW","to":"CD"},{"id":"C:W>S","from":"tCW","to":"tCS"}],"conflicts":[["C:N>E","C:E>S"],["C:N>E","C:E>W"],["C:N>E","C:S>N"],["C:N>E","C:S>E"],["C:N>E","C:W>N"],["C:N>E","C:W>E"],["C:N>S","C:E>S"],["C:N>S","C:E>W"],["C:N>S","C:S>W"],["C:N>S","C:W>N"],["C:N>S","C:W>E"],["C:N>S","C:W>S"],["C:N>W","C:E>W"],["C:N>W","C:S>W"],["C:E>N","C:S>N"],["C:E>N","C:W>N"],["C:E>S","C:S>N"],["C:E>S","C:S>W"],["C:E>S","C:W>E"],["C:E>S","C:W>S"],["C:E>W","C:S>N"],["C:E>W","C:S>W"],["C:E>W","C:W>N"],["C:S>N","C:W>N"],["C:S>N","C:W>E"],["C:S>E","C:W>E"],["C:S>W","C:W>N"],["C:S>W","C:W>E"]],"signalGroups":[["AC","tCS"],["CD","tCW"]]},{"id":"D","movements":[{"id":"D:N>E","from":"BD","to":"tDE"},{"id":"D:N>S","from":"BD","to":"tDS"},{"id":"D:N>W","from":"BD","to":"CD"},{"id":"D:E>N","from":"tDE","to":"BD"},{"id":"D:E>S","from":"tDE","to":"tDS"},{"id":"D:E>W","from":"tDE","to":"CD"},{"id":"D:S>N","from":"tDS","to":"BD"},{"id":"D:S>E","from":"tDS","to":"tDE"},{"id":"D:S>W","from":"tDS","to":"CD"},{"id":"D:W>N","from":"CD","to":"BD"},{"id":"D:W>E","from":"CD","to":"tDE"},{"id":"D:W>S","from":"CD","to":"tDS"}],"conflicts":[["D:N>E","D:E>S"],["D:N>E","D:E>W"],["D:N>E","D:S>N"],["D:N>E","D:S>E"],["D:N>E","D:W>N"],["D:N>E","D:W>E"],["D:N>S","D:E>S"],["D:N>S","D:E>W"],["D:N>S","D:S>W"],["D:N>S","D:W>N"],["D:N>S","D:W>E"],["D:N>S","D:W>S"],["D:N>W","D:E>W"],["D:N>W","D:S>W"],["D:E>N","D:S>N"],["D:E>N","D:W>N"],["D:E>S","D:S>N"],["D:E>S","D:S>W"],["D:E>S","D:W>E"],["D:E>S","D:W>S"],["D:E>W","D:S>N"],["D:E>W","D:S>W"],["D:E>W","D:W>N"],["D:S>N","D:W>N"],["D:S>N","D:W>E"],["D:S>E","D:W>E"],["D:S>W","D:W>N"],["D:S>W","D:W>E"]],"signalGroups":[["BD","tDS"],["tDE","CD"]]}],"layout":{"A":[0.3,0.3],"B":[0.7,0.3],"C":[0.3,0.7],"D":[0.7,0.7],"AN":[0.3,0.07],"AW":[0.07,0.3],"BN":[0.7,0.07],"BE":[0.93,0.3],"CW":[0.07,0.7],"CS":[0.3,0.93],"DE":[0.93,0.7],"DS":[0.7,0.93]},"vehicles":[{"id":"X1","type":"bus","origin":"AN","destination":"CS"},{"id":"X2","type":"bus","origin":"AN","destination":"CS","spawnStep":2},{"id":"X3","type":"bus","origin":"BN","destination":"DS","spawnStep":3},{"id":"P1","type":"car","origin":"AW","destination":"BE"},{"id":"P2","type":"car","origin":"CW","destination":"DE","spawnStep":3}],"interventions":{"budget":2,"available":[{"type":"priority","targets":["A","B","C","D"]}]},"objectives":{"primary":[{"type":"all_arrive"},{"type":"vehicle_arrives_by","vehicle":"P1","step":6},{"type":"vehicle_arrives_by","vehicle":"P2","step":7}],"secondary":[{"type":"max_total_delay","value":3,"tier":2},{"type":"max_wait","value":1,"tier":3}]},"maxSteps":60,"referenceSolution":[{"type":"priority","target":"A","params":{"approach":"tAW"}},{"type":"priority","target":"B","params":{"approach":"AB"}}],"hint":"A change at one junction shifts when vehicles reach the next one. Try fixing the first delay and re-run."},{"id":"L006","chapter":"C3","title":"Rush Hour","scenario":"Two bottleneck roads clog at rush hour. Re-route some traffic, then settle the junction fight that creates.","learningOutcome":"Combine a reroute with a priority change: fixing one problem can create another.","difficulty":4,"nodes":[{"id":"AN","kind":"terminal"},{"id":"AW","kind":"terminal"},{"id":"BN","kind":"terminal"},{"id":"BE","kind":"terminal"},{"id":"CW","kind":"terminal"},{"id":"CS","kind":"terminal"},{"id":"DE","kind":"terminal"},{"id":"DS","kind":"terminal"},{"id":"A","kind":"intersection"},{"id":"B","kind":"intersection"},{"id":"C","kind":"intersection"},{"id":"D","kind":"intersection"}],"segments":[{"id":"tAN","a":"AN","b":"A","capacity":3,"duration":1},{"id":"tAW","a":"AW","b":"A","capacity":3,"duration":1},{"id":"tBN","a":"BN","b":"B","capacity":3,"duration":1},{"id":"tBE","a":"BE","b":"B","capacity":3,"duration":1},{"id":"tCW","a":"CW","b":"C","capacity":3,"duration":1},{"id":"tCS","a":"CS","b":"C","capacity":3,"duration":1},{"id":"tDE","a":"DE","b":"D","capacity":3,"duration":1},{"id":"tDS","a":"DS","b":"D","capacity":3,"duration":1},{"id":"AB","a":"A","b":"B","capacity":1,"duration":2},{"id":"CD","a":"C","b":"D","capacity":1,"duration":2},{"id":"AC","a":"A","b":"C","capacity":2,"duration":2},{"id":"BD","a":"B","b":"D","capacity":2,"duration":2}],"intersections":[{"id":"A","movements":[{"id":"A:N>E","from":"tAN","to":"AB"},{"id":"A:N>S","from":"tAN","to":"AC"},{"id":"A:N>W","from":"tAN","to":"tAW"},{"id":"A:E>N","from":"AB","to":"tAN"},{"id":"A:E>S","from":"AB","to":"AC"},{"id":"A:E>W","from":"AB","to":"tAW"},{"id":"A:S>N","from":"AC","to":"tAN"},{"id":"A:S>E","from":"AC","to":"AB"},{"id":"A:S>W","from":"AC","to":"tAW"},{"id":"A:W>N","from":"tAW","to":"tAN"},{"id":"A:W>E","from":"tAW","to":"AB"},{"id":"A:W>S","from":"tAW","to":"AC"}],"conflicts":[["A:N>E","A:E>S"],["A:N>E","A:E>W"],["A:N>E","A:S>N"],["A:N>E","A:S>E"],["A:N>E","A:W>N"],["A:N>E","A:W>E"],["A:N>S","A:E>S"],["A:N>S","A:E>W"],["A:N>S","A:S>W"],["A:N>S","A:W>N"],["A:N>S","A:W>E"],["A:N>S","A:W>S"],["A:N>W","A:E>W"],["A:N>W","A:S>W"],["A:E>N","A:S>N"],["A:E>N","A:W>N"],["A:E>S","A:S>N"],["A:E>S","A:S>W"],["A:E>S","A:W>E"],["A:E>S","A:W>S"],["A:E>W","A:S>N"],["A:E>W","A:S>W"],["A:E>W","A:W>N"],["A:S>N","A:W>N"],["A:S>N","A:W>E"],["A:S>E","A:W>E"],["A:S>W","A:W>N"],["A:S>W","A:W>E"]],"signalGroups":[["tAN","AC"],["AB","tAW"]]},{"id":"B","movements":[{"id":"B:N>E","from":"tBN","to":"tBE"},{"id":"B:N>S","from":"tBN","to":"BD"},{"id":"B:N>W","from":"tBN","to":"AB"},{"id":"B:E>N","from":"tBE","to":"tBN"},{"id":"B:E>S","from":"tBE","to":"BD"},{"id":"B:E>W","from":"tBE","to":"AB"},{"id":"B:S>N","from":"BD","to":"tBN"},{"id":"B:S>E","from":"BD","to":"tBE"},{"id":"B:S>W","from":"BD","to":"AB"},{"id":"B:W>N","from":"AB","to":"tBN"},{"id":"B:W>E","from":"AB","to":"tBE"},{"id":"B:W>S","from":"AB","to":"BD"}],"conflicts":[["B:N>E","B:E>S"],["B:N>E","B:E>W"],["B:N>E","B:S>N"],["B:N>E","B:S>E"],["B:N>E","B:W>N"],["B:N>E","B:W>E"],["B:N>S","B:E>S"],["B:N>S","B:E>W"],["B:N>S","B:S>W"],["B:N>S","B:W>N"],["B:N>S","B:W>E"],["B:N>S","B:W>S"],["B:N>W","B:E>W"],["B:N>W","B:S>W"],["B:E>N","B:S>N"],["B:E>N","B:W>N"],["B:E>S","B:S>N"],["B:E>S","B:S>W"],["B:E>S","B:W>E"],["B:E>S","B:W>S"],["B:E>W","B:S>N"],["B:E>W","B:S>W"],["B:E>W","B:W>N"],["B:S>N","B:W>N"],["B:S>N","B:W>E"],["B:S>E","B:W>E"],["B:S>W","B:W>N"],["B:S>W","B:W>E"]],"signalGroups":[["tBN","BD"],["tBE","AB"]]},{"id":"C","movements":[{"id":"C:N>E","from":"AC","to":"CD"},{"id":"C:N>S","from":"AC","to":"tCS"},{"id":"C:N>W","from":"AC","to":"tCW"},{"id":"C:E>N","from":"CD","to":"AC"},{"id":"C:E>S","from":"CD","to":"tCS"},{"id":"C:E>W","from":"CD","to":"tCW"},{"id":"C:S>N","from":"tCS","to":"AC"},{"id":"C:S>E","from":"tCS","to":"CD"},{"id":"C:S>W","from":"tCS","to":"tCW"},{"id":"C:W>N","from":"tCW","to":"AC"},{"id":"C:W>E","from":"tCW","to":"CD"},{"id":"C:W>S","from":"tCW","to":"tCS"}],"conflicts":[["C:N>E","C:E>S"],["C:N>E","C:E>W"],["C:N>E","C:S>N"],["C:N>E","C:S>E"],["C:N>E","C:W>N"],["C:N>E","C:W>E"],["C:N>S","C:E>S"],["C:N>S","C:E>W"],["C:N>S","C:S>W"],["C:N>S","C:W>N"],["C:N>S","C:W>E"],["C:N>S","C:W>S"],["C:N>W","C:E>W"],["C:N>W","C:S>W"],["C:E>N","C:S>N"],["C:E>N","C:W>N"],["C:E>S","C:S>N"],["C:E>S","C:S>W"],["C:E>S","C:W>E"],["C:E>S","C:W>S"],["C:E>W","C:S>N"],["C:E>W","C:S>W"],["C:E>W","C:W>N"],["C:S>N","C:W>N"],["C:S>N","C:W>E"],["C:S>E","C:W>E"],["C:S>W","C:W>N"],["C:S>W","C:W>E"]],"signalGroups":[["AC","tCS"],["CD","tCW"]]},{"id":"D","movements":[{"id":"D:N>E","from":"BD","to":"tDE"},{"id":"D:N>S","from":"BD","to":"tDS"},{"id":"D:N>W","from":"BD","to":"CD"},{"id":"D:E>N","from":"tDE","to":"BD"},{"id":"D:E>S","from":"tDE","to":"tDS"},{"id":"D:E>W","from":"tDE","to":"CD"},{"id":"D:S>N","from":"tDS","to":"BD"},{"id":"D:S>E","from":"tDS","to":"tDE"},{"id":"D:S>W","from":"tDS","to":"CD"},{"id":"D:W>N","from":"CD","to":"BD"},{"id":"D:W>E","from":"CD","to":"tDE"},{"id":"D:W>S","from":"CD","to":"tDS"}],"conflicts":[["D:N>E","D:E>S"],["D:N>E","D:E>W"],["D:N>E","D:S>N"],["D:N>E","D:S>E"],["D:N>E","D:W>N"],["D:N>E","D:W>E"],["D:N>S","D:E>S"],["D:N>S","D:E>W"],["D:N>S","D:S>W"],["D:N>S","D:W>N"],["D:N>S","D:W>E"],["D:N>S","D:W>S"],["D:N>W","D:E>W"],["D:N>W","D:S>W"],["D:E>N","D:S>N"],["D:E>N","D:W>N"],["D:E>S","D:S>N"],["D:E>S","D:S>W"],["D:E>S","D:W>E"],["D:E>S","D:W>S"],["D:E>W","D:S>N"],["D:E>W","D:S>W"],["D:E>W","D:W>N"],["D:S>N","D:W>N"],["D:S>N","D:W>E"],["D:S>E","D:W>E"],["D:S>W","D:W>N"],["D:S>W","D:W>E"]],"signalGroups":[["BD","tDS"],["tDE","CD"]]}],"layout":{"A":[0.3,0.3],"B":[0.7,0.3],"C":[0.3,0.7],"D":[0.7,0.7],"AN":[0.3,0.07],"AW":[0.07,0.3],"BN":[0.7,0.07],"BE":[0.93,0.3],"CW":[0.07,0.7],"CS":[0.3,0.93],"DE":[0.93,0.7],"DS":[0.7,0.93]},"vehicles":[{"id":"V1","type":"car","origin":"BN","destination":"DS"},{"id":"V2","type":"bus","origin":"DE","destination":"AN","spawnStep":2},{"id":"V3","type":"car","origin":"BE","destination":"DE"},{"id":"V4","type":"car","origin":"AN","destination":"BN","spawnStep":2},{"id":"V5","type":"car","origin":"CW","destination":"BN"},{"id":"V6","type":"bus","origin":"AW","destination":"DS","spawnStep":3}],"interventions":{"budget":2,"available":[{"type":"one_way","targets":["AB","CD","AC","BD"]},{"type":"priority","targets":["A","B","C","D"]}]},"objectives":{"primary":[{"type":"all_arrive"},{"type":"completes_by","step":11}],"secondary":[{"type":"max_total_delay","value":6,"tier":2},{"type":"max_total_delay","value":5,"tier":3}]},"maxSteps":80,"referenceSolution":[{"type":"one_way","target":"AB","params":{"direction":"ba"}},{"type":"priority","target":"D","params":{"approach":"CD"}}],"hint":"Fixing a jam can create a new fight further on. Use the vehicle chips to compare routes before and after."},{"id":"L007","chapter":"C8","title":"Crisis","scenario":"An ambulance must cross town while the network is jammed. You have three changes - the best answers use two.","learningOutcome":"Multiple objectives under a limited intervention budget; mastery is solving it with fewer changes.","difficulty":5,"nodes":[{"id":"AN","kind":"terminal"},{"id":"AW","kind":"terminal"},{"id":"BN","kind":"terminal"},{"id":"BE","kind":"terminal"},{"id":"CW","kind":"terminal"},{"id":"CS","kind":"terminal"},{"id":"DE","kind":"terminal"},{"id":"DS","kind":"terminal"},{"id":"A","kind":"intersection"},{"id":"B","kind":"intersection"},{"id":"C","kind":"intersection"},{"id":"D","kind":"intersection"}],"segments":[{"id":"tAN","a":"AN","b":"A","capacity":3,"duration":1},{"id":"tAW","a":"AW","b":"A","capacity":3,"duration":1},{"id":"tBN","a":"BN","b":"B","capacity":3,"duration":1},{"id":"tBE","a":"BE","b":"B","capacity":3,"duration":1},{"id":"tCW","a":"CW","b":"C","capacity":3,"duration":1},{"id":"tCS","a":"CS","b":"C","capacity":3,"duration":1},{"id":"tDE","a":"DE","b":"D","capacity":3,"duration":1},{"id":"tDS","a":"DS","b":"D","capacity":3,"duration":1},{"id":"AB","a":"A","b":"B","capacity":1,"duration":2},{"id":"CD","a":"C","b":"D","capacity":2,"duration":2},{"id":"AC","a":"A","b":"C","capacity":2,"duration":2},{"id":"BD","a":"B","b":"D","capacity":2,"duration":2}],"intersections":[{"id":"A","movements":[{"id":"A:N>E","from":"tAN","to":"AB"},{"id":"A:N>S","from":"tAN","to":"AC"},{"id":"A:N>W","from":"tAN","to":"tAW"},{"id":"A:E>N","from":"AB","to":"tAN"},{"id":"A:E>S","from":"AB","to":"AC"},{"id":"A:E>W","from":"AB","to":"tAW"},{"id":"A:S>N","from":"AC","to":"tAN"},{"id":"A:S>E","from":"AC","to":"AB"},{"id":"A:S>W","from":"AC","to":"tAW"},{"id":"A:W>N","from":"tAW","to":"tAN"},{"id":"A:W>E","from":"tAW","to":"AB"},{"id":"A:W>S","from":"tAW","to":"AC"}],"conflicts":[["A:N>E","A:E>S"],["A:N>E","A:E>W"],["A:N>E","A:S>N"],["A:N>E","A:S>E"],["A:N>E","A:W>N"],["A:N>E","A:W>E"],["A:N>S","A:E>S"],["A:N>S","A:E>W"],["A:N>S","A:S>W"],["A:N>S","A:W>N"],["A:N>S","A:W>E"],["A:N>S","A:W>S"],["A:N>W","A:E>W"],["A:N>W","A:S>W"],["A:E>N","A:S>N"],["A:E>N","A:W>N"],["A:E>S","A:S>N"],["A:E>S","A:S>W"],["A:E>S","A:W>E"],["A:E>S","A:W>S"],["A:E>W","A:S>N"],["A:E>W","A:S>W"],["A:E>W","A:W>N"],["A:S>N","A:W>N"],["A:S>N","A:W>E"],["A:S>E","A:W>E"],["A:S>W","A:W>N"],["A:S>W","A:W>E"]],"signalGroups":[["tAN","AC"],["AB","tAW"]]},{"id":"B","movements":[{"id":"B:N>E","from":"tBN","to":"tBE"},{"id":"B:N>S","from":"tBN","to":"BD"},{"id":"B:N>W","from":"tBN","to":"AB"},{"id":"B:E>N","from":"tBE","to":"tBN"},{"id":"B:E>S","from":"tBE","to":"BD"},{"id":"B:E>W","from":"tBE","to":"AB"},{"id":"B:S>N","from":"BD","to":"tBN"},{"id":"B:S>E","from":"BD","to":"tBE"},{"id":"B:S>W","from":"BD","to":"AB"},{"id":"B:W>N","from":"AB","to":"tBN"},{"id":"B:W>E","from":"AB","to":"tBE"},{"id":"B:W>S","from":"AB","to":"BD"}],"conflicts":[["B:N>E","B:E>S"],["B:N>E","B:E>W"],["B:N>E","B:S>N"],["B:N>E","B:S>E"],["B:N>E","B:W>N"],["B:N>E","B:W>E"],["B:N>S","B:E>S"],["B:N>S","B:E>W"],["B:N>S","B:S>W"],["B:N>S","B:W>N"],["B:N>S","B:W>E"],["B:N>S","B:W>S"],["B:N>W","B:E>W"],["B:N>W","B:S>W"],["B:E>N","B:S>N"],["B:E>N","B:W>N"],["B:E>S","B:S>N"],["B:E>S","B:S>W"],["B:E>S","B:W>E"],["B:E>S","B:W>S"],["B:E>W","B:S>N"],["B:E>W","B:S>W"],["B:E>W","B:W>N"],["B:S>N","B:W>N"],["B:S>N","B:W>E"],["B:S>E","B:W>E"],["B:S>W","B:W>N"],["B:S>W","B:W>E"]],"signalGroups":[["tBN","BD"],["tBE","AB"]]},{"id":"C","movements":[{"id":"C:N>E","from":"AC","to":"CD"},{"id":"C:N>S","from":"AC","to":"tCS"},{"id":"C:N>W","from":"AC","to":"tCW"},{"id":"C:E>N","from":"CD","to":"AC"},{"id":"C:E>S","from":"CD","to":"tCS"},{"id":"C:E>W","from":"CD","to":"tCW"},{"id":"C:S>N","from":"tCS","to":"AC"},{"id":"C:S>E","from":"tCS","to":"CD"},{"id":"C:S>W","from":"tCS","to":"tCW"},{"id":"C:W>N","from":"tCW","to":"AC"},{"id":"C:W>E","from":"tCW","to":"CD"},{"id":"C:W>S","from":"tCW","to":"tCS"}],"conflicts":[["C:N>E","C:E>S"],["C:N>E","C:E>W"],["C:N>E","C:S>N"],["C:N>E","C:S>E"],["C:N>E","C:W>N"],["C:N>E","C:W>E"],["C:N>S","C:E>S"],["C:N>S","C:E>W"],["C:N>S","C:S>W"],["C:N>S","C:W>N"],["C:N>S","C:W>E"],["C:N>S","C:W>S"],["C:N>W","C:E>W"],["C:N>W","C:S>W"],["C:E>N","C:S>N"],["C:E>N","C:W>N"],["C:E>S","C:S>N"],["C:E>S","C:S>W"],["C:E>S","C:W>E"],["C:E>S","C:W>S"],["C:E>W","C:S>N"],["C:E>W","C:S>W"],["C:E>W","C:W>N"],["C:S>N","C:W>N"],["C:S>N","C:W>E"],["C:S>E","C:W>E"],["C:S>W","C:W>N"],["C:S>W","C:W>E"]],"signalGroups":[["AC","tCS"],["CD","tCW"]]},{"id":"D","movements":[{"id":"D:N>E","from":"BD","to":"tDE"},{"id":"D:N>S","from":"BD","to":"tDS"},{"id":"D:N>W","from":"BD","to":"CD"},{"id":"D:E>N","from":"tDE","to":"BD"},{"id":"D:E>S","from":"tDE","to":"tDS"},{"id":"D:E>W","from":"tDE","to":"CD"},{"id":"D:S>N","from":"tDS","to":"BD"},{"id":"D:S>E","from":"tDS","to":"tDE"},{"id":"D:S>W","from":"tDS","to":"CD"},{"id":"D:W>N","from":"CD","to":"BD"},{"id":"D:W>E","from":"CD","to":"tDE"},{"id":"D:W>S","from":"CD","to":"tDS"}],"conflicts":[["D:N>E","D:E>S"],["D:N>E","D:E>W"],["D:N>E","D:S>N"],["D:N>E","D:S>E"],["D:N>E","D:W>N"],["D:N>E","D:W>E"],["D:N>S","D:E>S"],["D:N>S","D:E>W"],["D:N>S","D:S>W"],["D:N>S","D:W>N"],["D:N>S","D:W>E"],["D:N>S","D:W>S"],["D:N>W","D:E>W"],["D:N>W","D:S>W"],["D:E>N","D:S>N"],["D:E>N","D:W>N"],["D:E>S","D:S>N"],["D:E>S","D:S>W"],["D:E>S","D:W>E"],["D:E>S","D:W>S"],["D:E>W","D:S>N"],["D:E>W","D:S>W"],["D:E>W","D:W>N"],["D:S>N","D:W>N"],["D:S>N","D:W>E"],["D:S>E","D:W>E"],["D:S>W","D:W>N"],["D:S>W","D:W>E"]],"signalGroups":[["BD","tDS"],["tDE","CD"]]}],"layout":{"A":[0.3,0.3],"B":[0.7,0.3],"C":[0.3,0.7],"D":[0.7,0.7],"AN":[0.3,0.07],"AW":[0.07,0.3],"BN":[0.7,0.07],"BE":[0.93,0.3],"CW":[0.07,0.7],"CS":[0.3,0.93],"DE":[0.93,0.7],"DS":[0.7,0.93]},"vehicles":[{"id":"EM","type":"emergency","origin":"DE","destination":"AN"},{"id":"V2","type":"bus","origin":"AN","destination":"CS","spawnStep":4},{"id":"V3","type":"bus","origin":"AW","destination":"CS"},{"id":"V4","type":"car","origin":"DE","destination":"AN","spawnStep":4},{"id":"V5","type":"car","origin":"AW","destination":"DE","spawnStep":4},{"id":"V6","type":"car","origin":"BE","destination":"CS"},{"id":"V7","type":"car","origin":"CS","destination":"CW"}],"interventions":{"budget":3,"available":[{"type":"one_way","targets":["AB","CD","AC","BD"]},{"type":"priority","targets":["A","B","C","D"]}]},"objectives":{"primary":[{"type":"all_arrive"},{"type":"vehicle_arrives_by","vehicle":"EM","step":7},{"type":"completes_by","step":10}],"secondary":[{"type":"interventions_at_most","value":2,"tier":2},{"type":"max_total_delay","value":1,"tier":3}]},"maxSteps":80,"referenceSolution":[{"type":"one_way","target":"AB","params":{"direction":"ab"}},{"type":"priority","target":"A","params":{"approach":"tAW"}}],"hint":"Several answers work. Fewer changes earn more stars - try to solve it with two."}];
 // Presentation layer for the browser prototype. Consumes the engine's event stream; never decides outcomes.
 const $ = (id) => document.getElementById(id);
-const SAVE_KEY = 'rowProgress';
+const SAVE_KEY = 'rowProgress', SET_KEY = 'rowSettings', TUT_KEY = 'rowTutorial';
 const TYPE_LABEL = { car: 'car', bus: 'bus', emergency: 'ambulance', heavy: 'truck' };
 const TYPE_COLOR = { car: '#5aa9ff', bus: '#ff9f43', emergency: '#ff5d5d', heavy: '#b58cff' };
-
+const CROSS = 0.45; // visual junction-crossing time in steps (presentation only)
 const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const state = { levelIdx: 0, ivs: [], selected: null, result: null, anim: null, routeFocus: null, progress: loadProgress() };
-const level = () => LEVELS[state.levelIdx];
 
-function loadProgress() { try { const p = JSON.parse(localStorage.getItem(SAVE_KEY)); if (p && p.v === 1) return p; } catch (e) {} return { v: 1, best: {} }; }
-function saveProgress() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state.progress)); } catch (e) {} }
+// ---------- storage (versioned, tolerant of corruption) ----------
+function readJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function loadProgress() {
+  const p = readJSON(SAVE_KEY), out = { v: 2, best: {}, attempts: {} };
+  if (p && (p.v === 1 || p.v === 2) && p.best && typeof p.best === 'object') {
+    for (const k in p.best) { const b = p.best[k]; if (b && Number.isInteger(b.stars) && b.stars >= 0 && b.stars <= 3) out.best[k] = { stars: b.stars, changes: Number.isInteger(b.changes) ? b.changes : 99 }; }
+    if (p.v === 2 && p.attempts && typeof p.attempts === 'object') for (const k in p.attempts) if (Number.isInteger(p.attempts[k])) out.attempts[k] = p.attempts[k];
+  }
+  return out;
+}
+const settings = Object.assign({ sound: true, haptics: true }, readJSON(SET_KEY) || {});
+const saveSettings = () => writeJSON(SET_KEY, settings);
+
+// ---------- audio + haptics (synthesised, no assets) ----------
+const Sfx = {
+  ctx: null,
+  unlock() { if (!settings.sound) return; try { if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; this.ctx = new AC(); } if (this.ctx.state === 'suspended') this.ctx.resume(); } catch (e) {} },
+  tone(f, d = 0.12, type = 'sine', v = 0.07, delay = 0) {
+    if (!settings.sound || !this.ctx) return; const t = this.ctx.currentTime + delay, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + d + 0.03);
+  },
+  click() { this.tone(520, 0.05, 'triangle', 0.05); },
+  place() { this.tone(440, 0.07, 'triangle', 0.07); this.tone(660, 0.09, 'triangle', 0.07, 0.07); },
+  tick() { this.tone(190, 0.04, 'square', 0.018); },
+  arrive(i) { this.tone(600 + Math.min(i, 8) * 55, 0.12, 'sine', 0.06); },
+  red() { this.tone(150, 0.14, 'sawtooth', 0.025); },
+  win(stars) { [523, 659, 784, 1047].slice(0, 2 + stars).forEach((f, i) => this.tone(f, 0.2, 'triangle', 0.08, i * 0.11)); },
+  fail() { this.tone(220, 0.2, 'sawtooth', 0.05); this.tone(165, 0.3, 'sawtooth', 0.05, 0.18); },
+};
+const buzz = (p) => { if (settings.haptics && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} };
+document.addEventListener('pointerdown', () => Sfx.unlock(), { passive: true });
+
+const state = { levelIdx: 0, ivs: [], selected: null, result: null, anim: null, routeFocus: null, progress: loadProgress(), pulse: null };
+const level = () => LEVELS[state.levelIdx];
+const isSolved = (id) => !!(state.progress.best[id] && state.progress.best[id].stars >= 1);
+const unlocked = (i) => i === 0 || isSolved(LEVELS[i - 1].id) || (state.progress.attempts[LEVELS[i - 1].id] || 0) >= 3;
+function saveProgress() { writeJSON(SAVE_KEY, state.progress); }
 
 // ---------- geometry ----------
 const canvas = $('map'); const ctx = canvas.getContext('2d');
 let W = 360, graph = null;
 function resize() {
-  const w = Math.min(canvas.parentElement.clientWidth || 360, 540);
+  const col = $('mapcol'); let w = col.clientWidth || 360;
+  const wide = innerWidth >= 820 || (innerWidth > innerHeight && innerHeight <= 560);
+  if (wide) w = Math.min(w, innerHeight - Math.max(0, col.getBoundingClientRect().top + scrollY) - 12);
+  w = Math.max(260, Math.min(w, 720));
   const dpr = window.devicePixelRatio || 1;
   W = w; canvas.width = Math.round(w * dpr); canvas.height = Math.round(w * dpr);
-  canvas.style.height = w + 'px'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
+  canvas.style.width = w + 'px'; canvas.style.height = w + 'px'; canvas.style.margin = '0 auto'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
 }
+const FS = (n) => Math.round(Math.max(n, (W / 360) * n) * 10) / 10;
 const P = (id) => { const l = level().layout[id]; return [l[0] * W, l[1] * W]; };
+const isIx = (id) => level().nodes.find((n) => n.id === id).kind === 'intersection';
 // Vehicles are drawn between "stop lines" just outside junction boxes, so queued vehicles on different roads never overlap.
 function edgeGeom(e) {
   let a = P(e.from), b = P(e.to); const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; const ux = dx / L, uy = dy / L;
-  const isIx = (id) => level().nodes.find((n) => n.id === id).kind === 'intersection';
-  if (isIx(e.from)) a = [a[0] + ux * 24, a[1] + uy * 24];
-  if (isIx(e.to)) b = [b[0] - ux * 24, b[1] - uy * 24];
-  return { a, b, ux, uy, off: [-uy * 6, ux * 6] };
+  const gap = W * 0.066;
+  if (isIx(e.from)) a = [a[0] + ux * gap, a[1] + uy * gap];
+  if (isIx(e.to)) b = [b[0] - ux * gap, b[1] - uy * gap];
+  return { a, b, ux, uy, off: [-uy * W * 0.017, ux * W * 0.017] };
 }
 function distToSeg(px, py, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1]; const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy); }
 
 // ---------- rules view ----------
-function rules() { return applyInterventions(level(), state.ivs); }
+const rules = () => applyInterventions(level(), state.ivs);
 function plannedRoute(v) { const r = rules(); return r.errors.length ? null : planRoute(graph, r, v.origin, v.destination); }
 
 // ---------- drawing ----------
 function draw() {
   if (!graph) return;
-  const L = level(); const r = rules();
-  ctx.clearRect(0, 0, W, W);
-  ctx.lineCap = 'round';
+  const L = level(), r = rules(), k = W / 360;
+  ctx.clearRect(0, 0, W, W); ctx.lineCap = 'round';
   for (const s of L.segments) {
     const a = P(s.a), b = P(s.b);
-    ctx.strokeStyle = state.selected && state.selected.seg === s.id ? '#3d4a60' : '#2c3441'; ctx.lineWidth = 20;
+    ctx.strokeStyle = state.selected && state.selected.seg === s.id ? '#3d4a60' : '#2c3441'; ctx.lineWidth = 20 * k;
     ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
     ctx.strokeStyle = '#586275'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 6]);
     ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.setLineDash([]);
-    const dirs = r.allowedDirs ? [...r.allowedDirs.get(s.id)] : ['ab', 'ba'];
-    if (dirs.length === 1) { // one-way: arrow + badge (not colour alone)
-      const [from, to] = dirs[0] === 'ab' ? [a, b] : [b, a];
-      arrow(from, to, '#ffc83d');
-    }
+    const dirs = [...r.allowedDirs.get(s.id)];
+    if (dirs.length === 1) { const [from, to] = dirs[0] === 'ab' ? [a, b] : [b, a]; arrow(from, to, '#ffc83d'); }
   }
-  if (state.routeFocus) { // planned route of the focused vehicle
-    const v = L.vehicles.find((x) => x.id === state.routeFocus); const route = v && plannedRoute(v);
-    ctx.strokeStyle = TYPE_COLOR[v.type]; ctx.lineWidth = 4; ctx.globalAlpha = 0.9; ctx.setLineDash([2, 6]);
+  if (state.routeFocus) {
+    const v = L.vehicles.find((x) => x.id === state.routeFocus), route = v && plannedRoute(v);
+    ctx.strokeStyle = TYPE_COLOR[v.type]; ctx.lineWidth = 4; ctx.setLineDash([2, 6]);
     if (route) for (const eid of route) { const g = edgeGeom(graph.edges.get(eid)); ctx.beginPath(); ctx.moveTo(g.a[0] + g.off[0], g.a[1] + g.off[1]); ctx.lineTo(g.b[0] + g.off[0], g.b[1] + g.off[1]); ctx.stroke(); }
-    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    ctx.setLineDash([]);
   }
   for (const n of L.nodes) {
     const [x, y] = P(n.id);
     if (n.kind === 'intersection') {
-      const sel = state.selected && state.selected.ix === n.id;
+      const sel = state.selected && state.selected.ix === n.id, h = 16 * k;
       ctx.fillStyle = '#3a4456'; ctx.strokeStyle = sel ? '#ffc83d' : '#7b879b'; ctx.lineWidth = sel ? 3 : 2;
-      ctx.fillRect(x - 16, y - 16, 32, 32); ctx.strokeRect(x - 16, y - 16, 32, 32);
-      ctx.fillStyle = '#e8edf4'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id, x, y);
-      const sg = r.signals && r.signals.get(n.id);
-      if (sg) { ctx.fillStyle = '#4cd08a'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'left'; ctx.fillText('⏱' + sg.period, x + 12, y - 20); }
-      const pr = r.priority && r.priority.get(n.id);
-      if (pr) { const seg = L.segments.find((s) => s.id === pr); const other = seg.a === n.id ? seg.b : seg.a; const [ox, oy] = P(other); const d = Math.hypot(ox - x, oy - y) || 1; const sx = x + (ox - x) / d * 30, sy = y + (oy - y) / d * 30; star(sx, sy, 8); }
+      ctx.fillRect(x - h, y - h, 2 * h, 2 * h); ctx.strokeRect(x - h, y - h, 2 * h, 2 * h);
+      ctx.fillStyle = '#e8edf4'; ctx.font = `bold ${FS(12)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id, x, y);
+      const sg = r.signals.get(n.id);
+      if (sg) { ctx.fillStyle = '#4cd08a'; ctx.font = `bold ${FS(10)}px system-ui`; ctx.textAlign = 'left'; ctx.fillText('⏱' + sg.period, x + h * 0.8, y - h * 1.3); }
+      const pr = r.priority.get(n.id);
+      if (pr) { const seg = L.segments.find((s) => s.id === pr), other = seg.a === n.id ? seg.b : seg.a, [ox, oy] = P(other), d = Math.hypot(ox - x, oy - y) || 1; star(x + (ox - x) / d * 30 * k, y + (oy - y) / d * 30 * k, 8 * k); }
     } else {
-      ctx.fillStyle = '#1a2029'; ctx.strokeStyle = '#7b879b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#9aa7b8'; ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id.length > 3 ? n.id.slice(0, 3) : n.id, x, y);
+      ctx.fillStyle = '#1a2029'; ctx.strokeStyle = '#7b879b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 11 * k, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#b3bdcb'; ctx.font = `${FS(10)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id.length > 3 ? n.id.slice(0, 3) : n.id, x, y);
       const starts = L.vehicles.filter((v) => v.origin === n.id).map((v) => v.id), ends = L.vehicles.filter((v) => v.destination === n.id).map((v) => v.id);
-      ctx.font = '9px system-ui'; ctx.fillStyle = '#6fb1ff';
-      const ty = y < W / 2 ? y + 20 : y - 20;
       const lab = (l) => (l.length > 3 ? `${l[0]}–${l[l.length - 1]}` : l.join(' '));
-      if (starts.length) ctx.fillText('▶ ' + lab(starts), clampX(x), ty);
-      if (ends.length) { ctx.fillStyle = '#4cd08a'; ctx.fillText('⚑ ' + lab(ends), clampX(x), ty + (y < W / 2 ? 11 : -11) * (starts.length ? 1 : 0)); }
+      ctx.font = `${FS(9.5)}px system-ui`; const dy = 20 * k, ty = y < W / 2 ? y + dy : y - dy, step = (y < W / 2 ? 1 : -1) * FS(11);
+      let row = 0;
+      if (starts.length) { ctx.fillStyle = '#7fbcff'; ctx.fillText('▶ ' + lab(starts), clampX(x), ty + step * row++); }
+      if (ends.length) { ctx.fillStyle = '#4cd08a'; ctx.fillText('⚑ ' + lab(ends), clampX(x), ty + step * row); }
     }
   }
   if (state.anim) { drawLights(state.anim.t); drawVehicles(state.anim.t); }
+  if (state.pulse && state.pulse.ix) { const [x, y] = P(state.pulse.ix), ph = (Date.now() % 1000) / 1000; ctx.strokeStyle = `rgba(255,200,61,${1 - ph})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (24 + ph * 18) * k, 0, 7); ctx.stroke(); }
 }
+const clampX = (x) => Math.max(W * 0.1, Math.min(W * 0.9, x));
+function arrow(a, b, color) { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, k = W / 360; ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(mx + ux * 11 * k, my + uy * 11 * k); ctx.lineTo(mx - ux * 6 * k - uy * 8 * k, my - uy * 6 * k + ux * 8 * k); ctx.lineTo(mx - ux * 6 * k + uy * 8 * k, my - uy * 6 * k - ux * 8 * k); ctx.closePath(); ctx.fill(); }
+function star(x, y, r) { ctx.fillStyle = '#ffc83d'; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.stroke(); }
 function drawLights(t) {
-  const step = Math.max(1, Math.floor(t)), r = rules();
-  if (!r.signals) return;
+  const step = Math.max(1, Math.floor(t)), r = rules(), k = W / 360;
   for (const [ixId, sg] of r.signals) {
     const ix = graph.intersections.get(ixId); if (!ix.signalGroups) continue;
     for (const grp of ix.signalGroups) for (const sid of grp) {
-      const seg = level().segments.find((x) => x.id === sid); const [cx, cy] = P(ixId), [ox, oy] = P(seg.a === ixId ? seg.b : seg.a); const d = Math.hypot(ox - cx, oy - cy) || 1;
-      const x = cx + (ox - cx) / d * 30 + (-(oy - cy) / d) * -13, y = cy + (oy - cy) / d * 30 + ((ox - cx) / d) * -13;
-      const g = signalGreen(ix, sg, sid, step);
-      ctx.fillStyle = g ? '#4cd08a' : '#ff6b6b'; ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill(); ctx.fillStyle = '#0b0e13'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(g ? '✓' : '✕', x, y + 0.5);
+      const seg = level().segments.find((x) => x.id === sid), [cx, cy] = P(ixId), [ox, oy] = P(seg.a === ixId ? seg.b : seg.a), d = Math.hypot(ox - cx, oy - cy) || 1;
+      const x = cx + (ox - cx) / d * 30 * k + ((oy - cy) / d) * 13 * k, y = cy + (oy - cy) / d * 30 * k - ((ox - cx) / d) * 13 * k, g = signalGreen(ix, sg, sid, step);
+      ctx.fillStyle = g ? '#4cd08a' : '#ff6b6b'; ctx.beginPath(); ctx.arc(x, y, 6 * k, 0, 7); ctx.fill();
+      ctx.fillStyle = '#0b0e13'; ctx.font = `bold ${FS(9)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(g ? '✓' : '✕', x, y + 0.5);
     }
   }
 }
-const clampX = (x) => Math.max(34, Math.min(W - 34, x));
-function arrow(a, b, color) {
-  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d;
-  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(mx + ux * 11, my + uy * 11); ctx.lineTo(mx - ux * 6 - uy * 8, my - uy * 6 + ux * 8); ctx.lineTo(mx - ux * 6 + uy * 8, my - uy * 6 - ux * 8); ctx.closePath(); ctx.fill();
-}
-function star(x, y, r) { ctx.fillStyle = '#ffc83d'; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.stroke(); }
 
 // ---------- vehicle tracks from events ----------
 function buildTracks(result) {
@@ -703,184 +778,279 @@ function buildTracks(result) {
 function vehiclePose(tk, t) {
   if (tk.spawn === null || t < tk.spawn) return null;
   if (tk.arrive !== null && t >= tk.arrive) return null;
-  let m = null; for (const mv of tk.moves) if (mv.step <= t) m = mv;
-  if (!m) { const [x, y] = P(tk.v.origin); return { x, y, waiting: true, edge: null }; }
-  const e = graph.edges.get(m.to), g = edgeGeom(e);
+  let idx = -1; tk.moves.forEach((mv, i) => { if (mv.step <= t) idx = i; });
+  if (idx < 0) { const [x, y] = P(tk.v.origin); return { x, y, hx: 1, hy: 0, waiting: true, edge: null }; }
+  const m = tk.moves[idx], e = graph.edges.get(m.to), g = edgeGeom(e);
+  const start = [g.a[0] + g.off[0], g.a[1] + g.off[1]];
+  if (idx > 0 && t - m.step < CROSS) { // smooth visual crossing of the junction box
+    const pe = graph.edges.get(tk.moves[idx - 1].to), pg = edgeGeom(pe), from = [pg.b[0] + pg.off[0], pg.b[1] + pg.off[1]], q = (t - m.step) / CROSS, dx = start[0] - from[0], dy = start[1] - from[1], d = Math.hypot(dx, dy) || 1;
+    return { x: from[0] + dx * q, y: from[1] + dy * q, hx: q < 0.5 ? pg.ux : g.ux, hy: q < 0.5 ? pg.uy : g.uy, waiting: false, edge: m.to, crossing: true, p: 0, moveStep: m.step, g };
+  }
   const p = Math.max(0, Math.min(1, (t - m.step) / e.duration));
-  return { x: g.a[0] + (g.b[0] - g.a[0]) * p + g.off[0], y: g.a[1] + (g.b[1] - g.a[1]) * p + g.off[1], waiting: p >= 1, edge: m.to, p, moveStep: m.step, g };
+  return { x: start[0] + (g.b[0] - g.a[0]) * p, y: start[1] + (g.b[1] - g.a[1]) * p, hx: g.ux, hy: g.uy, waiting: p >= 1, edge: m.to, p, moveStep: m.step, g };
 }
 function drawVehicles(t) {
   const tracks = state.anim.tracks, poses = [];
   for (const id in tracks) { const p = vehiclePose(tracks[id], t); if (p) poses.push({ id, v: tracks[id].v, p }); }
   const byEdge = {};
-  for (const q of poses) if (q.p.edge) (byEdge[q.p.edge] = byEdge[q.p.edge] || []).push(q);
-  for (const k in byEdge) { // queue stacking: head of line at the end, followers behind it
-    const list = byEdge[k].sort((a, b) => a.p.moveStep - b.p.moveStep || (a.id < b.id ? -1 : 1));
-    list.forEach((q, i) => { const pp = Math.min(q.p.p, 1 - i * 0.16); const g = q.p.g; q.p.x = g.a[0] + (g.b[0] - g.a[0]) * pp + g.off[0]; q.p.y = g.a[1] + (g.b[1] - g.a[1]) * pp + g.off[1]; });
+  for (const q of poses) if (q.p.edge && !q.p.crossing) (byEdge[q.p.edge] = byEdge[q.p.edge] || []).push(q);
+  for (const k in byEdge) {
+    byEdge[k].sort((a, b) => a.p.moveStep - b.p.moveStep || (a.id < b.id ? -1 : 1)).forEach((q, i) => {
+      const pp = Math.min(q.p.p, 1 - i * 0.16), g = q.p.g;
+      q.p.x = g.a[0] + g.off[0] + (g.b[0] - g.a[0]) * pp; q.p.y = g.a[1] + g.off[1] + (g.b[1] - g.a[1]) * pp;
+    });
   }
   const origin = {};
-  for (const q of poses) if (!q.p.edge) { const n = origin[q.v.origin] = (origin[q.v.origin] || 0); q.p.x += (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 11; origin[q.v.origin]++; }
-  for (const q of poses) drawVehicle(q.p.x, q.p.y, q.v, q.p.waiting);
+  for (const q of poses) if (!q.p.edge) { const n = origin[q.v.origin] || 0; q.p.x += (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 11 * (W / 360); origin[q.v.origin] = n + 1; }
+  for (const q of poses) drawVehicle(q.p, q.v);
 }
-function drawVehicle(x, y, v, waiting) {
-  ctx.fillStyle = TYPE_COLOR[v.type]; ctx.strokeStyle = waiting ? '#ff6b6b' : '#0b0e13'; ctx.lineWidth = waiting ? 2.5 : 1.5;
-  ctx.beginPath();
-  if (v.type === 'bus') ctx.roundRect(x - 11, y - 7, 22, 14, 3);
-  else if (v.type === 'emergency') { ctx.moveTo(x, y - 10); ctx.lineTo(x + 10, y + 8); ctx.lineTo(x - 10, y + 8); ctx.closePath(); }
-  else if (v.type === 'heavy') ctx.rect(x - 9, y - 9, 18, 18);
-  else ctx.arc(x, y, 8, 0, 7);
-  ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#0b0e13'; ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(v.id, x, y + (v.type === 'emergency' ? 3 : 0.5));
+function drawVehicle(p, v) {
+  const k = W / 360, ang = Math.atan2(p.hy, p.hx);
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
+  ctx.fillStyle = TYPE_COLOR[v.type]; ctx.strokeStyle = p.waiting ? '#ff6b6b' : '#0b0e13'; ctx.lineWidth = p.waiting ? 2.5 : 1.5; ctx.beginPath();
+  if (v.type === 'bus') ctx.roundRect(-11 * k, -7 * k, 22 * k, 14 * k, 3 * k);
+  else if (v.type === 'emergency') { ctx.moveTo(11 * k, 0); ctx.lineTo(-9 * k, -9 * k); ctx.lineTo(-9 * k, 9 * k); ctx.closePath(); }
+  else if (v.type === 'heavy') ctx.rect(-10 * k, -8 * k, 20 * k, 16 * k);
+  else ctx.arc(0, 0, 8 * k, 0, 7);
+  ctx.fill(); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = '#0b0e13'; ctx.font = `bold ${FS(8)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(v.id, p.x, p.y + 0.5);
 }
+
+// ---------- tutorial (guided first level) ----------
+const tut = { active: false, step: 0 };
+const TUT = [
+  { html: '<b>Welcome.</b> Vehicles drive on their own. Press <b>Run</b> to watch what happens.', btn: 'run' },
+  { html: 'The buses (orange) arrived too late. At junction <b>C</b> the ambulance wins by default. <b>Tap junction C</b> to change who goes first.', pulse: 'C' },
+  { html: 'Choose <b>★ from N</b>: traffic from the north now goes first, even ahead of the ambulance.' },
+  { html: 'Now press <b>Run</b> again.', btn: 'run' },
+  { html: '<b>Solved!</b> Priority overrides vehicle type. Later levels add one-way roads and traffic signals. Tap <b>Next level</b> when ready.' },
+];
+function tutShow() {
+  const box = $('coach'), st = TUT[tut.step];
+  document.querySelectorAll('.glow').forEach((b) => b.classList.remove('glow'));
+  if (!tut.active || !st) { box.style.display = 'none'; state.pulse = null; return; }
+  box.style.display = 'block'; box.innerHTML = `${st.html} <button class="chip" id="tutSkip" style="margin-left:6px">Skip tutorial</button>`;
+  $('tutSkip').onclick = tutEnd; state.pulse = st.pulse ? { ix: st.pulse } : null;
+  if (st.btn) $(st.btn).classList.add('glow');
+  draw();
+}
+function tutEnd() { tut.active = false; writeJSON(TUT_KEY, 'done'); tutShow(); }
+function tutStart() { tut.active = true; tut.step = 0; if (state.levelIdx !== 0) loadLevel(0); else { state.ivs = []; state.result = null; $('result').style.display = 'none'; renderBrief(); inspect(); draw(); } tutShow(); }
+function tutEvent(name, data) {
+  if (!tut.active) return;
+  if (name === 'run-finished') { if (tut.step === 0 && !data.valid) tut.step = 1; else if (tut.step === 3) tut.step = data.valid ? 4 : 1; else if (tut.step === 1 && data.valid) tut.step = 4; if (tut.step === 4 && !data.valid) tut.step = 1; }
+  else if (name === 'select-ix' && data === 'C' && tut.step === 1) tut.step = 2;
+  else if (name === 'iv-set' && tut.step === 2 && data.type === 'priority' && data.target === 'C') { if (data.params && data.params.approach === 'sN') tut.step = 3; else say('Try the north road: ★ from N.'); }
+  if (tut.step === 4 && data !== undefined && name === 'run-finished') { writeJSON(TUT_KEY, 'done'); }
+  tutShow();
+}
+setInterval(() => { if (state.pulse && !state.anim) draw(); }, 90);
 
 // ---------- UI ----------
 function renderLevels() {
-  $('levels').innerHTML = '';
+  const box = $('levels'); box.innerHTML = '';
   LEVELS.forEach((l, i) => {
-    const b = document.createElement('button'); const best = state.progress.best[l.id];
-    b.className = i === state.levelIdx ? 'sel' : ''; b.innerHTML = `${l.id.replace('L00', '')}<br><span class="stars">${'★'.repeat(best ? best.stars : 0)}${'☆'.repeat(3 - (best ? best.stars : 0))}</span>`;
-    b.setAttribute('aria-label', `Level ${l.id} ${l.title}`); b.onclick = () => loadLevel(i); $('levels').appendChild(b);
+    const b = document.createElement('button'), best = state.progress.best[l.id], lock = !unlocked(i), n = best ? best.stars : 0;
+    b.className = i === state.levelIdx ? 'sel' : ''; b.disabled = lock;
+    b.innerHTML = `${lock ? '🔒' : i + 1}<br><span class="stars">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span>`;
+    b.setAttribute('aria-label', `Level ${i + 1} ${l.title}${lock ? ', locked: solve the previous level or try it 3 times' : `, ${n} of 3 stars`}`);
+    if (i === state.levelIdx) b.setAttribute('aria-current', 'true');
+    b.onclick = () => { Sfx.click(); loadLevel(i); }; box.appendChild(b);
   });
+  const cur = box.children[state.levelIdx]; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
-function renderBrief(evalResult) {
+function objText(o) { return ({ all_arrive: 'Every vehicle reaches its destination', completes_by: `Everyone has arrived by step ${o.step}`, vehicle_arrives_by: `${o.vehicle} arrives by step ${o.step}`, max_total_delay: `Total waiting ≤ ${o.value}`, max_wait: `Nobody waits more than ${o.value} in a row`, interventions_at_most: `Use at most ${o.value} change(s)`, no_deadlock: 'No deadlock' })[o.type]; }
+function renderBrief(ev) {
   const L = level(), used = state.ivs.length, budget = L.interventions.budget;
-  const mark = (i) => (evalResult ? (evalResult.primary[i].passed ? '<span class="mark ok">✓</span>' : '<span class="mark bad">✗</span>') : '<span class="mark">•</span>');
-  const text = (o) => ({ all_arrive: 'Every vehicle reaches its destination', completes_by: `Everyone has arrived by step ${o.step}`, vehicle_arrives_by: `${o.vehicle} arrives by step ${o.step}`, max_total_delay: `Total waiting ≤ ${o.value}`, max_wait: `Nobody waits more than ${o.value} in a row`, interventions_at_most: `Use at most ${o.value} change(s)`, no_deadlock: 'No deadlock' })[o.type];
-  const sec = L.objectives.secondary.map((o) => `<li><span class="tier">${o.tier === 2 ? '★★' : '★★★'}</span>${text(o)}</li>`).join('');
-  $('brief').innerHTML = `<h2>${L.id.replace('L00', '')}. ${L.title}</h2><div class="tag">${L.scenario}</div>
-    <ul>${L.objectives.primary.map((o, i) => `<li>${mark(i)}${text(o)}</li>`).join('')}</ul>
+  const mark = (i) => (ev ? (ev.primary[i].passed ? '<span class="mark ok" aria-label="met">✓</span>' : '<span class="mark bad" aria-label="not met">✗</span>') : '<span class="mark">•</span>');
+  const sec = L.objectives.secondary.map((o, i) => { const m = ev && ev.valid ? (ev.secondary[i].passed ? '<span class="ok"> ✓</span>' : '<span class="bad"> ✗</span>') : ''; return `<li><span class="tier" aria-label="${o.tier} stars">${o.tier === 2 ? '★★' : '★★★'}</span>${objText(o)}${m}</li>`; }).join('');
+  $('brief').innerHTML = `<h2>${state.levelIdx + 1}. ${L.title}</h2><div class="tag">${L.scenario}</div>
+    <ul>${L.objectives.primary.map((o, i) => `<li>${mark(i)}${objText(o)}</li>`).join('')}</ul>
     <div class="tag" style="margin-top:6px">Bonus stars</div><ul>${sec}</ul>
     <div style="margin-top:8px"><b>Changes: ${used} / ${budget}</b></div>`;
   $('vehicles').innerHTML = '';
-  for (const v of L.vehicles) { const b = document.createElement('button'); b.className = 'chip' + (state.routeFocus === v.id ? ' sel' : ''); b.textContent = `${v.id} ${TYPE_LABEL[v.type]} ${v.origin}→${v.destination}`; b.onclick = () => { state.routeFocus = state.routeFocus === v.id ? null : v.id; renderBrief(evalResult); draw(); }; $('vehicles').appendChild(b); }
+  for (const v of L.vehicles) { const b = document.createElement('button'); b.className = 'chip' + (state.routeFocus === v.id ? ' sel' : ''); b.textContent = `${v.id} ${TYPE_LABEL[v.type]} ${v.origin}→${v.destination}`; b.setAttribute('aria-pressed', state.routeFocus === v.id); b.onclick = () => { state.routeFocus = state.routeFocus === v.id ? null : v.id; renderBrief(ev); draw(); }; $('vehicles').appendChild(b); }
+  renderTargets();
+}
+function renderTargets() {
+  const L = level(), box = $('targetChips'); box.innerHTML = '';
+  const add = (label, sel) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = label; b.onclick = () => select(sel); box.appendChild(b); };
+  for (const n of L.nodes) if (n.kind === 'intersection' && L.interventions.available.some((a) => (a.type === 'priority' || a.type === 'signal') && a.targets.includes(n.id))) add(`Junction ${n.id}`, { ix: n.id });
+  for (const s of L.segments) if (L.interventions.available.some((a) => a.type === 'one_way' && a.targets.includes(s.id))) add(`Road ${s.a}–${s.b}`, { seg: s.id });
 }
 function say(m) { $('msg').textContent = m || ''; }
-
-function axisOf(ixId, segIds) { // 'vertical' | 'horizontal' for a signal group, from presentation layout
-  const [cx, cy] = level().layout[ixId]; const seg = level().segments.find((x) => x.id === segIds[0]); const [ox, oy] = level().layout[seg.a === ixId ? seg.b : seg.a];
+function select(sel) { state.selected = sel; if (sel && sel.ix) tutEvent('select-ix', sel.ix); inspect(); draw(); }
+const otherEnd = (seg, node) => (seg.a === node ? seg.b : seg.a);
+function axisOf(ixId, segIds) {
+  const [cx, cy] = level().layout[ixId], seg = level().segments.find((x) => x.id === segIds[0]), [ox, oy] = level().layout[otherEnd(seg, ixId)];
   return Math.abs(oy - cy) >= Math.abs(ox - cx) ? 'vertical' : 'horizontal';
 }
-function otherEnd(seg, node) { return seg.a === node ? seg.b : seg.a; }
+function chipBtn(parent, label, selected, fn) { const b = document.createElement('button'); b.className = 'chip' + (selected ? ' sel' : ''); b.textContent = label; b.setAttribute('aria-pressed', !!selected); b.onclick = () => { Sfx.click(); fn(); }; parent.appendChild(b); return b; }
+function signalPanel(box, ix, id) {
+  const cur = state.ivs.find((i) => i.type === 'signal' && i.target === id), ax = ix.signalGroups.map((g) => axisOf(id, g));
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<b>Junction ${id} — traffic signal</b><div class="tag">Roads take turns. Each phase lasts the chosen number of steps; a vehicle on red waits even if the junction is empty.</div><div class="tag" style="margin-top:6px">Phase length</div><div class="chips" id="sigP"></div><div class="tag" style="margin-top:6px">Green first</div><div class="chips" id="sigF"></div>`;
+  box.appendChild(wrap);
+  for (const p of [0, 1, 2, 3, 4]) chipBtn(wrap.querySelector('#sigP'), p ? `${p} step${p > 1 ? 's' : ''}` : 'Off', (cur ? cur.params.period : 0) === p, () => setIv('signal', id, p ? { period: p, first: cur ? cur.params.first : 0 } : null));
+  [0, 1].forEach((f) => chipBtn(wrap.querySelector('#sigF'), `${ax[f]} roads`, cur && cur.params.first === f, () => setIv('signal', id, { period: cur ? cur.params.period : 2, first: f })));
+}
 function inspect() {
   const L = level(), sel = state.selected, box = $('inspector');
-  if (!sel) { box.innerHTML = '<span class="tag">Tap a junction (square) to change who goes first, or a road to make it one-way. Tap a vehicle chip to see its route.</span>'; return; }
+  if (!sel) { box.innerHTML = '<span class="tag">Tap a junction (square) to change who goes first or set its signal, or a road to make it one-way. Tap a vehicle chip to see its route.</span>'; return; }
+  box.innerHTML = '';
   if (sel.ix) {
-    const ix = L.intersections.find((i) => i.id === sel.ix); const cur = state.ivs.find((i) => i.type === 'priority' && i.target === sel.ix);
-    const anyHere = L.interventions.available.some((a) => (a.type === 'priority' || a.type === 'signal') && a.targets.includes(sel.ix));
-    if (!anyHere) { box.innerHTML = `<b>Junction ${sel.ix}</b><div class="tag">No changes are available here in this level.</div>`; return; }
-    const approaches = [...new Set(ix.movements.map((m) => m.from))].sort();
-    const canSignal = L.interventions.available.some((a) => a.type === 'signal' && a.targets.includes(sel.ix)) && ix.signalGroups;
+    const ix = L.intersections.find((i) => i.id === sel.ix), cur = state.ivs.find((i) => i.type === 'priority' && i.target === sel.ix);
+    const canSignal = ix.signalGroups && L.interventions.available.some((a) => a.type === 'signal' && a.targets.includes(sel.ix));
     const hasPrio = L.interventions.available.some((a) => a.type === 'priority' && a.targets.includes(sel.ix));
-    if (canSignal) signalPanel(box, ix, sel.ix, !hasPrio);
-    if (!hasPrio) return;
-    box.insertAdjacentHTML('beforeend', canSignal ? '<hr style="border:0;border-top:1px solid var(--line);margin:10px 0">' : '');
-    const holder = document.createElement('div'); box.appendChild(holder);
-    holder.innerHTML = `<b>Junction ${sel.ix} — who goes first?</b><div class="tag">Priority beats vehicle class when movements conflict. Without it: ambulance, then bus, then longer-waiting, then ID.</div><div class="chips" id="opts"></div>`;
-    const opts = holder.querySelector('#opts');
-    const none = document.createElement('button'); none.className = 'chip' + (!cur ? ' sel' : ''); none.textContent = 'Default'; none.onclick = () => setIv('priority', sel.ix, null); opts.appendChild(none);
-    for (const ap of approaches) { const seg = L.segments.find((s) => s.id === ap); const b = document.createElement('button'); b.className = 'chip' + (cur && cur.params.approach === ap ? ' sel' : ''); b.textContent = `★ from ${otherEnd(seg, sel.ix)}`; b.onclick = () => setIv('priority', sel.ix, { approach: ap }); opts.appendChild(b); }
+    if (!canSignal && !hasPrio) { box.innerHTML = `<b>Junction ${sel.ix}</b><div class="tag">No changes are available here in this level.</div>`; return; }
+    if (canSignal) signalPanel(box, ix, sel.ix);
+    if (canSignal && hasPrio) box.insertAdjacentHTML('beforeend', '<hr style="border:0;border-top:1px solid var(--line);margin:10px 0">');
+    if (hasPrio) {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = `<b>Junction ${sel.ix} — who goes first?</b><div class="tag">Priority beats vehicle class when movements conflict. Without it: ambulance, then bus, then longer-waiting, then ID.</div><div class="chips" id="opts"></div>`;
+      box.appendChild(wrap); const opts = wrap.querySelector('#opts');
+      chipBtn(opts, 'Default', !cur, () => setIv('priority', sel.ix, null));
+      for (const ap of [...new Set(ix.movements.map((m) => m.from))].sort()) chipBtn(opts, `★ from ${otherEnd(L.segments.find((s) => s.id === ap), sel.ix)}`, cur && cur.params.approach === ap, () => setIv('priority', sel.ix, { approach: ap }));
+    }
   } else {
-    const seg = L.segments.find((s) => s.id === sel.seg); const cur = state.ivs.find((i) => i.type === 'one_way' && i.target === seg.id);
-    const ok = L.interventions.available.some((a) => a.type === 'one_way' && a.targets.includes(seg.id));
-    if (!ok) { box.innerHTML = `<b>Road ${seg.a}–${seg.b}</b><div class="tag">This road can't be changed in this level.</div>`; return; }
+    const seg = L.segments.find((s) => s.id === sel.seg), cur = state.ivs.find((i) => i.type === 'one_way' && i.target === seg.id);
+    if (!L.interventions.available.some((a) => a.type === 'one_way' && a.targets.includes(seg.id))) { box.innerHTML = `<b>Road ${seg.a}–${seg.b}</b><div class="tag">This road can't be changed in this level.</div>`; return; }
     box.innerHTML = `<b>Road ${seg.a}–${seg.b}</b><div class="tag">One-way closes the other direction. Traffic that used it re-routes (or fails if there is no other way).</div><div class="chips" id="opts"></div>`;
-    const opts = box.querySelector('#opts');
-    for (const [lab, dir] of [['Two-way', null], [`${seg.a}→${seg.b} only`, 'ab'], [`${seg.b}→${seg.a} only`, 'ba']]) { const b = document.createElement('button'); b.className = 'chip' + ((cur ? cur.params.direction : null) === dir ? ' sel' : ''); b.textContent = lab; b.onclick = () => setIv('one_way', seg.id, dir ? { direction: dir } : null); opts.appendChild(b); }
+    for (const [lab, dir] of [['Two-way', null], [`${seg.a}→${seg.b} only`, 'ab'], [`${seg.b}→${seg.a} only`, 'ba']]) chipBtn(box.querySelector('#opts'), lab, (cur ? cur.params.direction : null) === dir, () => setIv('one_way', seg.id, dir ? { direction: dir } : null));
   }
-}
-function signalPanel(box, ix, id, only) {
-  const cur = state.ivs.find((i) => i.type === 'signal' && i.target === id);
-  const ax = ix.signalGroups.map((g) => axisOf(id, g));
-  box.innerHTML = `<b>Junction ${id} — traffic signal</b><div class="tag">Roads take turns. Each phase lasts the chosen number of steps; a vehicle on red waits even if the junction is empty.</div>
-    <div class="tag" style="margin-top:6px">Phase length</div><div class="chips" id="sigP"></div><div class="tag" style="margin-top:6px">Green first</div><div class="chips" id="sigF"></div>`;
-  const P = box.querySelector('#sigP'), F = box.querySelector('#sigF');
-  for (const p of [0, 1, 2, 3, 4]) { const b = document.createElement('button'); b.className = 'chip' + ((cur ? cur.params.period : 0) === p ? ' sel' : ''); b.textContent = p ? `${p} step${p > 1 ? 's' : ''}` : 'Off'; b.onclick = () => setIv('signal', id, p ? { period: p, first: cur ? cur.params.first : 0 } : null); P.appendChild(b); }
-  [0, 1].forEach((f) => { const b = document.createElement('button'); b.className = 'chip' + (cur && cur.params.first === f ? ' sel' : ''); b.textContent = `${ax[f]} roads`; b.onclick = () => setIv('signal', id, { period: cur ? cur.params.period : 2, first: f }); F.appendChild(b); });
 }
 function setIv(type, target, params) {
   stopAnim();
   const next = state.ivs.filter((i) => !(i.type === type && i.target === target));
   if (params) next.push({ type, target, params });
-  if (next.length > level().interventions.budget) { say(`No slots left (${level().interventions.budget}). Remove a change first.`); return; }
+  if (next.length > level().interventions.budget) { say(`No slots left (${level().interventions.budget}). Remove a change first.`); buzz(40); return; }
   const check = applyInterventions(level(), next);
   if (check.errors.length) { say(check.errors[0]); return; }
-  state.ivs = next; state.result = null; $('result').style.display = 'none'; say(''); renderBrief(); inspect(); draw();
+  state.ivs = next; state.result = null; $('result').style.display = 'none'; say(''); if (params) { Sfx.place(); buzz(15); }
+  renderBrief(); inspect(); draw(); tutEvent('iv-set', { type, target, params });
 }
-
 canvas.addEventListener('click', (ev) => {
   if (state.anim && state.anim.playing) return;
-  const rc = canvas.getBoundingClientRect(), x = (ev.clientX - rc.left) * (W / rc.width), y = (ev.clientY - rc.top) * (W / rc.height);
-  const L = level();
-  for (const n of L.nodes) if (n.kind === 'intersection') { const [nx, ny] = P(n.id); if (Math.abs(x - nx) < 24 && Math.abs(y - ny) < 24) { state.selected = { ix: n.id }; inspect(); draw(); return; } }
-  let best = null, bd = 16;
+  const rc = canvas.getBoundingClientRect(), x = (ev.clientX - rc.left) * (W / rc.width), y = (ev.clientY - rc.top) * (W / rc.height), L = level(), k = W / 360;
+  for (const n of L.nodes) if (n.kind === 'intersection') { const [nx, ny] = P(n.id); if (Math.abs(x - nx) < 26 * k && Math.abs(y - ny) < 26 * k) { Sfx.click(); select({ ix: n.id }); return; } }
+  let best = null, bd = 18 * k;
   for (const s of L.segments) { const d = distToSeg(x, y, P(s.a), P(s.b)); if (d < bd) { bd = d; best = s; } }
-  state.selected = best ? { seg: best.id } : null; inspect(); draw();
+  select(best ? { seg: best.id } : null);
 });
 
 // ---------- run / playback ----------
 function run() {
   const r = rules(); if (r.errors.length) { say(r.errors[0]); return; }
+  Sfx.unlock(); Sfx.click();
   state.result = simulate(level(), state.ivs);
-  state.anim = { t: 0.0, playing: !REDUCED, speed: 1, tracks: buildTracks(state.result), last: performance.now() };
-  $('playback').style.display = 'flex'; $('result').style.display = 'none'; $('pause').textContent = 'Pause'; $('speed').textContent = '1×';
-  state.selected = null; inspect(); say('');
-  if (REDUCED) { $('pause').textContent = 'Play'; say('Reduced motion: use Step to advance one step at a time.'); caption(); draw(); } else requestAnimationFrame(tick);
+  state.anim = { t: 0.0, playing: !REDUCED, speed: 1, tracks: buildTracks(state.result), last: performance.now(), soundedStep: 0 };
+  $('playback').style.display = 'flex'; $('result').style.display = 'none'; $('pause').textContent = REDUCED ? 'Play' : 'Pause'; $('speed').textContent = '1×';
+  state.selected = null; inspect(); say(''); document.querySelectorAll('.glow').forEach((b) => b.classList.remove('glow'));
+  if (REDUCED) { say('Reduced motion: use Step to advance one step at a time.'); caption(); draw(); } else requestAnimationFrame(tick);
 }
 function stopAnim() { state.anim = null; $('playback').style.display = 'none'; $('caption').textContent = ''; draw(); }
+function stepSounds(a) {
+  const s = Math.floor(a.t);
+  while (a.soundedStep < s && a.soundedStep < state.result.steps) {
+    a.soundedStep++; const evs = state.result.events.filter((e) => e.step === a.soundedStep);
+    const arr = evs.filter((e) => e.type === 'arrive').length;
+    if (arr) Sfx.arrive(arr + a.soundedStep % 3); else if (evs.some((e) => e.type === 'wait' && e.reason.type === 'red')) Sfx.red(); else if (evs.some((e) => e.type === 'move')) Sfx.tick();
+  }
+}
 function tick(now) {
   const a = state.anim; if (!a) return;
-  if (a.playing) { a.t += (now - a.last) / 700 * a.speed; }
+  if (a.playing) a.t += (now - a.last) / 700 * a.speed;
   a.last = now;
   const end = state.result.steps + 0.6;
-  if (a.t >= end) { a.t = end; a.playing = false; finish(); }
-  caption(); draw();
+  if (a.t >= end) { a.t = end; a.playing = false; stepSounds(a); finish(); }
+  stepSounds(a); caption(); draw();
   if (state.anim && state.anim.playing) requestAnimationFrame(tick);
 }
 function describeWait(e) { const r = e.reason; return r.type === 'red' ? `${e.vehicle} waits at ${e.node}: red signal` : r.type === 'conflict' ? `${e.vehicle} waits at ${e.node}: its path crosses ${r.with}'s` : r.type === 'capacity' ? `${e.vehicle} waits at ${e.node}: road ${r.edge.split(':')[0]} is full` : `${e.vehicle} waits at ${e.node}`; }
 function caption() {
-  const a = state.anim; if (!a) return; const s = Math.floor(a.t); const evs = state.result.events.filter((e) => e.step === s && (e.type === 'wait' || e.type === 'arrive' || e.type === 'deadlock' || e.type === 'no_route'));
-  $('caption').innerHTML = `<b>Step ${s}</b> · ` + (evs.map((e) => e.type === 'wait' ? describeWait(e) : e.type === 'arrive' ? `${e.vehicle} arrives` : e.type === 'deadlock' ? 'DEADLOCK' : '').filter(Boolean).slice(0, 4).join(' · ') || 'moving');
+  const a = state.anim; if (!a) return; const s = Math.floor(a.t);
+  const evs = state.result.events.filter((e) => e.step === s && ['wait', 'arrive', 'deadlock', 'no_route'].includes(e.type));
+  $('caption').innerHTML = `<b>Step ${s}</b> · ` + (evs.map((e) => (e.type === 'wait' ? describeWait(e) : e.type === 'arrive' ? `${e.vehicle} arrives` : e.type === 'deadlock' ? 'DEADLOCK' : '')).filter(Boolean).slice(0, 4).join(' · ') || 'moving');
 }
 function finish() {
-  const L = level(), res = state.result, ev = evaluateObjectives(L, res);
+  const L = level(), res = state.result, ev = evaluateObjectives(L, res), prev = state.progress.best[L.id];
   renderBrief(ev); $('pause').textContent = 'Replay';
-  const best = state.progress.best[L.id];
-  if (ev.valid && (!best || ev.stars > best.stars || (ev.stars === best.stars && state.ivs.length < best.changes))) { state.progress.best[L.id] = { stars: ev.stars, changes: state.ivs.length }; saveProgress(); renderLevels(); }
+  let improved = false;
+  if (ev.valid) { improved = !prev || ev.stars > prev.stars || (ev.stars === prev.stars && state.ivs.length < prev.changes); if (improved) state.progress.best[L.id] = { stars: ev.stars, changes: state.ivs.length }; }
+  else state.progress.attempts[L.id] = (state.progress.attempts[L.id] || 0) + 1;
+  saveProgress(); renderLevels();
   const groups = {};
-  for (const e of res.events) if (e.type === 'wait') { const k = `${e.vehicle}|${e.node}|${e.reason.type}|${e.reason.with || e.reason.edge}`; (groups[k] = groups[k] || { e, n: 0 }).n++; }
+  for (const e of res.events) if (e.type === 'wait') { const k = `${e.vehicle}|${e.node}|${e.reason.type}|${e.reason.with || e.reason.edge || e.reason.approach}`; (groups[k] = groups[k] || { e, n: 0 }).n++; }
   const why = Object.values(groups).sort((x, y) => y.n - x.n).slice(0, 5).map((g) => `<li>${describeWait(g.e)} <span class="tag">(${g.n} step${g.n > 1 ? 's' : ''})</span></li>`).join('');
-  const lines = ev.primary.concat(ev.secondary).map((o) => `<li><span class="mark ${o.passed ? 'ok' : 'bad'}">${o.passed ? '✓' : '✗'}</span>${o.detail}</li>`).join('');
-  const headline = ev.valid ? `<span class="big stars">${'★'.repeat(ev.stars)}${'☆'.repeat(3 - ev.stars)}</span> Solved` : '<span class="big bad">Not yet</span>';
+  const lines = (ev.valid ? ev.primary.concat(ev.secondary) : ev.primary).map((o) => `<li><span class="mark ${o.passed ? 'ok' : 'bad'}">${o.passed ? '✓' : '✗'}</span>${o.detail}</li>`).join('');
+  const headline = ev.valid ? `<span class="big stars pop">${'★'.repeat(ev.stars)}${'☆'.repeat(3 - ev.stars)}</span> Solved${improved ? ' <span class="tag">· new best</span>' : ''}` : '<span class="big bad">Not yet</span>';
   const noRoute = res.vehicles.filter((v) => v.failReason === 'no_route').map((v) => `${v.id} has no legal route`).join(', ');
+  const next = state.levelIdx + 1 < LEVELS.length ? state.levelIdx + 1 : null;
+  const tries = state.progress.attempts[L.id] || 0;
+  let foot = '';
+  if (ev.valid && next !== null) foot = `<div class="row" style="margin-top:10px">${ev.stars < 3 ? '<button id="retryBtn">Try for more stars</button>' : ''}<button id="nextBtn" class="primary">Next level →</button></div>`;
+  else if (ev.valid) foot = `<div class="tag" style="margin-top:8px">That's every level. Replay any of them for 3★ with fewer changes.</div>`;
+  else if (next !== null && tries >= 3 && !isSolved(L.id)) foot = `<div class="tag" style="margin-top:8px">Stuck? Level ${next + 1} is unlocked - you can come back to this one.</div>`;
   $('result').style.display = 'block';
   $('result').innerHTML = `${headline}<div class="tag">${res.outcome === 'completed' ? `Finished in ${res.steps} steps` : `Run ended: ${res.outcome}`} · ${state.ivs.length} change(s) · total waiting ${res.metrics.totalDelay}</div>
-    <ul>${lines}</ul>${noRoute ? `<div class="bad">${noRoute}</div>` : ''}<div class="tag" style="margin-top:8px">Why traffic waited</div><ul>${why || '<li>Nobody waited.</li>'}</ul>${ev.valid ? '' : `<div class="hint">Hint: ${L.hint}</div>`}`;
+    <ul>${lines}</ul>${ev.valid ? '' : '<div class="tag">Bonus stars are judged once the main goals are met.</div>'}${noRoute ? `<div class="bad">${noRoute}</div>` : ''}<div class="tag" style="margin-top:8px">Why traffic waited</div><ul>${why || '<li>Nobody waited.</li>'}</ul>${ev.valid ? '' : `<div class="hint">Hint: ${L.hint}</div>`}${foot}`;
+  if (ev.valid) { Sfx.win(ev.stars); buzz([30, 60, 30]); } else { Sfx.fail(); buzz(60); }
+  const nb = $('nextBtn'); if (nb) nb.onclick = () => { Sfx.click(); loadLevel(next); window.scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' }); };
+  const rb = $('retryBtn'); if (rb) rb.onclick = () => { Sfx.click(); stopAnim(); $('result').style.display = 'none'; renderBrief(); window.scrollTo({ top: 0 }); };
+  tutEvent('run-finished', { valid: ev.valid });
 }
 $('run').onclick = run;
 $('undo').onclick = () => { stopAnim(); state.ivs.pop(); state.result = null; $('result').style.display = 'none'; say(''); renderBrief(); inspect(); draw(); };
 $('reset').onclick = () => { stopAnim(); state.ivs = []; state.selected = null; state.result = null; $('result').style.display = 'none'; say(''); renderBrief(); inspect(); draw(); };
-$('pause').onclick = () => { const a = state.anim; if (!a) return; if (a.t >= state.result.steps + 0.6) { a.t = 0; a.playing = true; a.last = performance.now(); $('pause').textContent = 'Pause'; requestAnimationFrame(tick); return; } a.playing = !a.playing; $('pause').textContent = a.playing ? 'Pause' : 'Play'; if (a.playing) { a.last = performance.now(); requestAnimationFrame(tick); } };
-$('step').onclick = () => { const a = state.anim; if (!a) return; a.playing = false; $('pause').textContent = 'Play'; a.t = Math.min(state.result.steps + 0.6, Math.floor(a.t) + 1); caption(); draw(); if (a.t >= state.result.steps + 0.6) finish(); };
+$('pause').onclick = () => { const a = state.anim; if (!a) return; if (a.t >= state.result.steps + 0.6) { a.t = 0; a.soundedStep = 0; a.playing = true; a.last = performance.now(); $('pause').textContent = 'Pause'; requestAnimationFrame(tick); return; } a.playing = !a.playing; $('pause').textContent = a.playing ? 'Pause' : 'Play'; if (a.playing) { a.last = performance.now(); requestAnimationFrame(tick); } };
+$('step').onclick = () => { const a = state.anim; if (!a) return; a.playing = false; $('pause').textContent = 'Play'; a.t = Math.min(state.result.steps + 0.6, Math.floor(a.t) + 1); stepSounds(a); caption(); draw(); if (a.t >= state.result.steps + 0.6) finish(); };
 $('speed').onclick = () => { const a = state.anim; if (!a) return; a.speed = a.speed === 1 ? 2 : a.speed === 2 ? 4 : 1; $('speed').textContent = a.speed + '×'; };
 $('skip').onclick = () => { const a = state.anim; if (!a) return; a.t = state.result.steps + 0.6; a.playing = false; caption(); draw(); finish(); };
+document.addEventListener('visibilitychange', () => { const a = state.anim; if (document.hidden && a && a.playing) { a.playing = false; $('pause').textContent = 'Play'; } });
+
+// ---------- settings ----------
+function renderSettings() {
+  const set = (id, on, label) => { const b = $(id); b.textContent = on ? `${label}: On` : `${label}: Off`; b.setAttribute('aria-pressed', on); };
+  set('optSound', settings.sound, 'Sound'); set('optHaptics', settings.haptics, 'Vibration');
+  $('about').textContent = `Simulation engine v${SIM_VERSION} · ${LEVELS.length} levels · progress is stored only on this device.`;
+}
+function openSettings() { renderSettings(); $('settings').style.display = 'flex'; $('closeSettings').focus(); }
+function closeSettings() { $('settings').style.display = 'none'; $('optReset').textContent = 'Reset…'; resetArmed = false; $('settingsBtn').focus(); }
+let resetArmed = false;
+$('settingsBtn').onclick = () => { Sfx.unlock(); openSettings(); };
+$('closeSettings').onclick = closeSettings;
+$('settings').addEventListener('click', (e) => { if (e.target === $('settings')) closeSettings(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').style.display === 'flex') closeSettings(); });
+$('optSound').onclick = () => { settings.sound = !settings.sound; saveSettings(); Sfx.unlock(); Sfx.click(); renderSettings(); };
+$('optHaptics').onclick = () => { settings.haptics = !settings.haptics; saveSettings(); buzz(20); renderSettings(); };
+$('optTutorial').onclick = () => { closeSettings(); tutStart(); };
+$('optReset').onclick = () => {
+  if (!resetArmed) { resetArmed = true; $('optReset').textContent = 'Tap again to erase'; return; }
+  state.progress = { v: 2, best: {}, attempts: {} }; saveProgress(); try { localStorage.removeItem(TUT_KEY); } catch (e) {}
+  closeSettings(); loadLevel(0); tutStart();
+};
+
+function howTo() {
+  const box = $('howto'); if (readJSON(TUT_KEY) === 'done') { box.style.display = 'none'; return false; }
+  box.style.display = 'block';
+  box.innerHTML = '<b>How to play</b><ul><li><b>1.</b> Read the goals. Vehicles (▶ start, ⚑ destination) drive on their own.</li><li><b>2.</b> Change one or two rules: who goes first, one-way roads, signals.</li><li><b>3.</b> Press Run. Red rings mark waiting vehicles; the list afterwards says why.</li></ul><button id="gotit" class="primary" style="margin-top:6px;width:100%">Got it - guide me through level 1</button>';
+  $('gotit').onclick = () => { box.style.display = 'none'; tutStart(); };
+  return true;
+}
 
 function loadLevel(i) {
-  stopAnim(); state.levelIdx = i; state.ivs = []; state.selected = null; state.result = null; state.routeFocus = null;
+  stopAnim(); if (i !== 0 && tut.active) { tut.active = false; tutShow(); }
+  state.levelIdx = i; state.ivs = []; state.selected = null; state.result = null; state.routeFocus = null;
   graph = buildGraph(level()); $('result').style.display = 'none'; say('');
+  canvas.setAttribute('aria-label', `Road network for ${level().title}: ${level().nodes.filter((n) => n.kind === 'intersection').length} junction(s) and ${level().vehicles.length} vehicles. Use the lists below the map to change rules without touching the map.`);
   renderLevels(); renderBrief(); inspect(); resize();
 }
-function howTo() {
-  let seen = false; try { seen = localStorage.getItem('rowHowTo') === '1'; } catch (e) {}
-  const box = $('howto'); if (seen) { box.style.display = 'none'; return; }
-  box.style.display = 'block';
-  box.innerHTML = '<b>How to play</b><ul><li><b>1.</b> Read the goals. Vehicles (▶ start, ⚑ destination) drive on their own.</li><li><b>2.</b> Tap a junction or road to change one rule. You have a limited number of changes.</li><li><b>3.</b> Press Run and watch. Red rings mark vehicles that are waiting - the list afterwards says why.</li></ul><button id="gotit" style="margin-top:6px">Got it</button>';
-  $('gotit').onclick = () => { try { localStorage.setItem('rowHowTo', '1'); } catch (e) {} box.style.display = 'none'; };
-}
 window.addEventListener('resize', resize);
-window.__row = { state, loadLevel, run, setIv, get level() { return level(); } };
-howTo();
+window.addEventListener('orientationchange', () => setTimeout(resize, 150));
+window.__row = { state, loadLevel, run, setIv, tut, get level() { return level(); }, settings };
+const showWelcome = howTo();
 loadLevel(0);
-
+if (!showWelcome && false) tutShow();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 </script>

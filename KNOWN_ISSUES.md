@@ -27,6 +27,8 @@
 - Solution search is exhaustive and will not scale beyond small budgets/levels.
 
 ## Prototype UI
-- Phone-width portrait only was checked (390x844, headless Chromium); no tablet/landscape/low-end-device testing.
+- Audio is synthesised and was only checked for "does not throw" in headless Chromium; loudness/taste/mixing have never been heard by a person.
+- Colour-blind simulation and screen-reader (TalkBack) runs were not performed; accessibility is by construction (shapes + labels, list alternative, aria), not by test with assistive tech.
+- Layouts checked in headless Chromium at 320x568, 360x740, 390x844, 768x1024, 844x390 and 1280x720; no real low-end device or browser other than Chromium.
 - Replay stores the full event stream (no compaction); no in-app replay export/share.
 - A level cannot be shared/linked; progress is per-browser localStorage (versioned, no migration code yet).
