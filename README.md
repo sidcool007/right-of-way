@@ -8,7 +8,8 @@ Design: [docs/GDD.md](docs/GDD.md) - Architecture, decisions, risks: [docs/ARCHI
 - Engine-independent simulation core with 50 automated tests.
 - Six handcrafted levels (priority, one-way, signal timing, combined, multi-objective) with a smooth difficulty ramp, each machine-verified.
 - **Playable browser prototype:** open `web/index.html` (single file, no server, works offline, works in Android Chrome).
-- **Not done:** human playtests (the key unproven claim), Android packaging, audio, tutorial, polish, engine decision (Godot spike).
+- **Android APK:** buildable and statically verified; not yet run on a device.
+- **Not done:** human playtests (the key unproven claim), on-device Android testing, engine decision (Godot spike), store release.
 
 ## Play
 Open `web/index.html` in a browser, or serve the `web/` folder over https (any static host) and use "Add to Home screen" in Android Chrome: it installs as an app and works fully offline (manifest + service worker; verified offline in headless Chromium).
@@ -17,6 +18,9 @@ To try it locally: `python3 -m http.server --directory web 8000`.
 Open `web/index.html` in a browser. Tap a junction (square) to choose who goes first or set its traffic signal, or a road to make it one-way,
 then press Run. Tap a vehicle chip to see its planned route. Progress (stars) is saved in the browser.
 
+## Android
+`npm run build:apk` builds a signed (debug-key) APK without the Android SDK - see [docs/ANDROID.md](docs/ANDROID.md). It is verified structurally on every build but **has not been run on a device yet**.
+
 ## Develop
 Requires Node 20+ (tested on 22). No dependencies.
 
@@ -24,6 +28,7 @@ Requires Node 20+ (tested on 22). No dependencies.
     npm run validate:levels  # structure + reference solution + solution search for data/levels/*.json
     npm run build:levels     # regenerate data/levels/*.json from tools/build-levels.mjs
     npm run build:web        # regenerate web/index.html (tests fail if it is stale)
+    npm run build:apk        # Android APK (needs python3 + JDK + Maven Central access)
     NODE_PATH=$(npm root -g) node tools/e2e-web.cjs      # optional browser end-to-end check (needs Playwright)
     node tools/explore.mjs data/levels/level-003.json   # designer: every intervention set and its outcome
     node tools/difficulty.mjs                           # tester: blind-guess odds per level

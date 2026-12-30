@@ -13,5 +13,14 @@ const svg = (n) => `<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height=
     await p.setContent(`<body style="margin:0">${svg(n)}</body>`);
     await p.screenshot({ path: path.resolve(__dirname, `../web/icon-${n}.png`) });
   }
+  // Android launcher icons (legacy square icons; launchers mask them)
+  const dens = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
+  const fs = require('fs');
+  for (const [d, n] of Object.entries(dens)) {
+    const dir = path.resolve(__dirname, `../android/app/src/main/res/mipmap-${d}`); fs.mkdirSync(dir, { recursive: true });
+    const p = await b.newPage({ viewport: { width: n, height: n } });
+    await p.setContent(`<body style="margin:0">${svg(n)}</body>`);
+    await p.screenshot({ path: path.join(dir, 'ic_launcher.png') });
+  }
   await b.close();
 })();

@@ -13,6 +13,8 @@
   focus rings, Escape closes dialogs, playback pauses when the tab is hidden.
 - **Robustness:** progress schema v2 with migration from v1 and tolerance of corrupt/garbage saved data.
 - **Fix:** bonus-star ticks were shown after a failed run (implying partial success); now judged only once the main goals are met.
+- **Android APK** (`npm run build:apk`, `docs/ANDROID.md`): native shell with a locked-down WebView (no network permission, file access off, navigation pinned, bridge limited to vibrate/exit),
+  native haptics, Back-button handling, SDK-free reproducible build from checksum-verified Maven Central artifacts with a built-in post-build audit. Static tests added (`tests/android_static.test.js`).
 - `tools/e2e-web.cjs` is now a strict pass/fail suite (55+ checks: tutorial via real taps, locking/unlocking, settings, persistence, corrupt saves,
   every level's failing run + reference solution, accessible-list path, reduced motion, five screen sizes).
 

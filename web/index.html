@@ -665,7 +665,13 @@ const Sfx = {
   win(stars) { [523, 659, 784, 1047].slice(0, 2 + stars).forEach((f, i) => this.tone(f, 0.2, 'triangle', 0.08, i * 0.11)); },
   fail() { this.tone(220, 0.2, 'sawtooth', 0.05); this.tone(165, 0.3, 'sawtooth', 0.05, 0.18); },
 };
-const buzz = (p) => { if (settings.haptics && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} };
+const buzz = (p) => {
+  if (!settings.haptics) return;
+  try {
+    if (window.RowNative && window.RowNative.vibrate) window.RowNative.vibrate([].concat(p).join(',')); // Android app: native bridge
+    else if (navigator.vibrate) navigator.vibrate(p);
+  } catch (e) {}
+};
 document.addEventListener('pointerdown', () => Sfx.unlock(), { passive: true });
 
 const state = { levelIdx: 0, ivs: [], selected: null, result: null, anim: null, routeFocus: null, progress: loadProgress(), pulse: null };
@@ -1047,6 +1053,13 @@ function loadLevel(i) {
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 150));
+// Android back button: close the top-most overlay / stop playback first; returning false lets the app exit.
+window.__rowBack = () => {
+  if ($('settings').style.display === 'flex') { closeSettings(); return true; }
+  if (state.anim) { stopAnim(); return true; }
+  if (tut.active) { tutEnd(); return true; }
+  return false;
+};
 window.__row = { state, loadLevel, run, setIv, tut, get level() { return level(); }, settings };
 const showWelcome = howTo();
 loadLevel(0);

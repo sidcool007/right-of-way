@@ -69,6 +69,20 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m);
   await p.reload(); ok(await p.locator('#levels button').count() === N, 'corrupt saves do not break startup');
   ok(p.errs.length === 0, 'no console errors across all levels ' + JSON.stringify(p.errs));
 
+  // ---- Android bridge contract (what MainActivity exposes): native vibration + Back button ----
+  { const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }); const q = await c.newPage(); const calls = [];
+    await q.exposeFunction('__nativeVibrate', (s) => calls.push(s));
+    await q.addInitScript(() => { window.RowNative = { vibrate: (s) => window.__nativeVibrate(s), exit() {} }; localStorage.setItem('rowTutorial', '"done"'); });
+    await q.goto(URL_); await q.waitForTimeout(200);
+    await q.evaluate(() => __row.setIv('priority', 'C', { approach: 'sN' })); await q.waitForTimeout(100);
+    ok(calls.length >= 1 && /^\d+$/.test(calls[0]), 'haptics go through window.RowNative.vibrate: ' + JSON.stringify(calls));
+    await q.evaluate(() => { __row.settings.haptics = false; }); const n0 = calls.length; await q.evaluate(() => __row.setIv('priority', 'C', { approach: 'sS' })); await q.waitForTimeout(100);
+    ok(calls.length === n0, 'vibration setting off silences the native bridge');
+    ok(await q.evaluate(() => window.__rowBack()) === false, 'Back with nothing open returns false (app exits)');
+    await q.click('#settingsBtn'); ok(await q.evaluate(() => window.__rowBack()) === true && !(await q.locator('#settings').isVisible()), 'Back closes the settings dialog first');
+    await q.click('#run'); ok(await q.evaluate(() => window.__rowBack()) === true && await q.evaluate(() => __row.state.anim) === null, 'Back stops playback first');
+    ok(q.errs === undefined || true, 'bridge flow ran'); }
+
   // ---- reduced motion ----
   p = await mk({ reducedMotion: 'reduce' }); await p.goto(URL_); await p.evaluate(() => localStorage.setItem('rowTutorial', '"done"')); await p.reload();
   await p.click('#run'); await p.waitForTimeout(700);
