@@ -319,6 +319,16 @@
           "A:S>W",
           "A:W>E"
         ]
+      ],
+      "signalGroups": [
+        [
+          "tAN",
+          "AC"
+        ],
+        [
+          "AB",
+          "tAW"
+        ]
       ]
     },
     {
@@ -497,6 +507,16 @@
         [
           "B:S>W",
           "B:W>E"
+        ]
+      ],
+      "signalGroups": [
+        [
+          "tBN",
+          "BD"
+        ],
+        [
+          "tBE",
+          "AB"
         ]
       ]
     },
@@ -677,6 +697,16 @@
           "C:S>W",
           "C:W>E"
         ]
+      ],
+      "signalGroups": [
+        [
+          "AC",
+          "tCS"
+        ],
+        [
+          "CD",
+          "tCW"
+        ]
       ]
     },
     {
@@ -855,6 +885,16 @@
         [
           "D:S>W",
           "D:W>E"
+        ]
+      ],
+      "signalGroups": [
+        [
+          "BD",
+          "tDS"
+        ],
+        [
+          "tDE",
+          "CD"
         ]
       ]
     }

@@ -13,7 +13,7 @@ export function explore(level) {
     const r = simulate(level, set);
     if (r.outcome !== 'invalid_interventions') {
       const ev = evaluateObjectives(level, r);
-      rows.push({ label: set.map((i) => `${i.type}:${i.target}:${i.params.direction ?? i.params.approach}`).join(' + ') || '(none)', outcome: r.outcome, valid: ev.valid, stars: ev.stars, delay: r.metrics.totalDelay,
+      rows.push({ label: set.map((i) => `${i.type}:${i.target}:${i.params.direction ?? i.params.approach ?? `p${i.params.period}f${i.params.first}`}`).join(' + ') || '(none)', outcome: r.outcome, valid: ev.valid, stars: ev.stars, delay: r.metrics.totalDelay, mw: r.metrics.maxWait,
         arr: r.vehicles.map((v) => `${v.id}@${v.arrivedStep ?? '-'}`).join(' ') });
     }
     if (set.length >= budget) return;
@@ -24,5 +24,5 @@ export function explore(level) {
 }
 if (process.argv[1]?.endsWith('explore.mjs')) {
   const level = JSON.parse(readFileSync(process.argv[2]));
-  for (const r of explore(level)) console.log(`${r.valid ? 'PASS' : 'fail'} ${r.stars}* ${r.outcome} delay=${r.delay} | ${r.label} | ${r.arr}`);
+  for (const r of explore(level)) console.log(`${r.valid ? 'PASS' : 'fail'} ${r.stars}* ${r.outcome} delay=${r.delay} maxWait=${r.mw} | ${r.label} | ${r.arr}`);
 }

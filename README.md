@@ -4,14 +4,14 @@ A deterministic, single-player traffic-rule puzzle: inspect a small road network
 changes, run the simulation, and see whether the network behaves as intended.
 Design: [docs/GDD.md](docs/GDD.md) - Architecture, decisions, risks: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - Evidence: [docs/TEST_REPORT.md](docs/TEST_REPORT.md)
 
-## Status: Milestones 1-3 implemented (core, rule interaction, six levels) + browser prototype
-- Engine-independent simulation core with 43 automated tests.
-- Six handcrafted levels (priority, one-way, combined, multi-objective) with a smooth difficulty ramp, each machine-verified.
+## Status: Milestones 1-3 implemented (core, rule interaction, seven levels) + browser prototype
+- Engine-independent simulation core with 50 automated tests.
+- Six handcrafted levels (priority, one-way, signal timing, combined, multi-objective) with a smooth difficulty ramp, each machine-verified.
 - **Playable browser prototype:** open `web/index.html` (single file, no server, works offline, works in Android Chrome).
 - **Not done:** human playtests (the key unproven claim), Android packaging, audio, tutorial, polish, engine decision (Godot spike).
 
 ## Play
-Open `web/index.html` in a browser. Tap a junction (square) to choose who goes first, or a road to make it one-way,
+Open `web/index.html` in a browser. Tap a junction (square) to choose who goes first or set its traffic signal, or a road to make it one-way,
 then press Run. Tap a vehicle chip to see its planned route. Progress (stars) is saved in the browser.
 
 ## Develop

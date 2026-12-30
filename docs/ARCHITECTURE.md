@@ -62,6 +62,9 @@ Next: multi-intersection levels (Milestone 2), timing intervention, route-oscill
   2+ distinct minimal solutions"; humans must still judge theme and readability.
 - Presentation prototype is plain HTML/canvas consuming the event stream; this validates the core/presentation split but is not the engine decision.
 
+- **Signals are a fairness tool.** Priority can only reorder who waits; at equal cost a fixed signal can only hold traffic. L004 is built on the one case
+  where that matters (long opposing streams where class priority starves one side). Search found no level where a signal beats dynamic resolution on throughput.
+
 ## Milestone status
 - **Milestone 1:** met at the logic level (see docs/TEST_REPORT.md).
 - **Milestone 2:** met (multi-junction network, two intervention types, alternate routes, measurable objectives, ripple effects).

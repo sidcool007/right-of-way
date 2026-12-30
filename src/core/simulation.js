@@ -17,7 +17,7 @@
 //  - Movements sharing an outgoing edge at an intersection implicitly conflict (merge).
 //  - Edges are FIFO; only the head vehicle of an edge can request to move.
 
-import { buildGraph, findMovement, movementsConflict } from './roadGraph.js';
+import { buildGraph, findMovement, movementsConflict, signalGreen } from './roadGraph.js';
 import { applyInterventions } from './rules.js';
 import { planRoute } from './routePlanner.js';
 
@@ -128,7 +128,7 @@ export function simulate(level, interventions = [], opts = {}) {
       }
     }
 
-    // 5-9: per node, order requests by the priority hierarchy, then accept greedily while safe.
+    // 5-9 (signal phase is part of 'permissions'): per node, order requests by the priority hierarchy, then accept greedily while safe.
     const byNode = new Map();
     for (const r of requests) {
       if (!byNode.has(r.node)) byNode.set(r.node, []);
@@ -149,6 +149,8 @@ export function simulate(level, interventions = [], opts = {}) {
         let reason = null;
         if (!rules.allowedDirs.get(out.segId).has(out.dir) || (r.inEdge && !movement)) {
           reason = { type: 'forbidden', edge: out.id };
+        } else if (r.inEdge && rules.signals.has(r.node) && !signalGreen(ix, rules.signals.get(r.node), r.inEdge.segId, step)) {
+          reason = { type: 'red', approach: r.inEdge.segId };
         } else if (edgeQueues.get(out.id).length + (reserved.get(out.id) ?? 0) >= out.capacity) {
           reason = { type: 'capacity', edge: out.id };
         } else if (ix && movement) {
@@ -210,7 +212,8 @@ export function simulate(level, interventions = [], opts = {}) {
     const active = vehicleList.filter((v) => v.state !== 'ARRIVED' && v.state !== 'FAILED');
     if (!active.length) outcome = 'completed';
     else {
-      const progressed = accepted.length > 0 || arriving.length > 0;
+      // A vehicle held by a red signal is temporary waiting (the phase will change), never a deadlock.
+      const progressed = accepted.length > 0 || arriving.length > 0 || denied.some((d) => d.reason.type === 'red');
       const travelling = active.some((v) => v.state !== 'PENDING' && v.edgeId !== null && v.remaining > 0);
       const futureSpawn = active.some((v) => v.state === 'PENDING');
       if (!progressed && !travelling && !futureSpawn) {

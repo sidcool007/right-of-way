@@ -1,9 +1,9 @@
 {
   "id": "L004",
   "chapter": "C2",
-  "title": "Commuters and Buses",
-  "scenario": "A bus convoy runs down the avenue and always wins right-of-way. Two commuters must still get through on time.",
-  "learningOutcome": "Explicit priority overrides vehicle class; a change at one junction changes timing downstream.",
+  "title": "Fair Share",
+  "scenario": "Buses and commuters stream through the same crossing. Buses win by default, so commuters pile up - and giving commuters priority just starves the buses. Nobody should wait more than 7 steps in a row.",
+  "learningOutcome": "A signal makes flows take turns; no one waits too long.",
   "difficulty": 3,
   "nodes": [
     {
@@ -319,6 +319,16 @@
           "A:S>W",
           "A:W>E"
         ]
+      ],
+      "signalGroups": [
+        [
+          "tAN",
+          "AC"
+        ],
+        [
+          "AB",
+          "tAW"
+        ]
       ]
     },
     {
@@ -497,6 +507,16 @@
         [
           "B:S>W",
           "B:W>E"
+        ]
+      ],
+      "signalGroups": [
+        [
+          "tBN",
+          "BD"
+        ],
+        [
+          "tBE",
+          "AB"
         ]
       ]
     },
@@ -677,6 +697,16 @@
           "C:S>W",
           "C:W>E"
         ]
+      ],
+      "signalGroups": [
+        [
+          "AC",
+          "tCS"
+        ],
+        [
+          "CD",
+          "tCW"
+        ]
       ]
     },
     {
@@ -856,6 +886,16 @@
           "D:S>W",
           "D:W>E"
         ]
+      ],
+      "signalGroups": [
+        [
+          "BD",
+          "tDS"
+        ],
+        [
+          "tDE",
+          "CD"
+        ]
       ]
     }
   ],
@@ -911,49 +951,91 @@
   },
   "vehicles": [
     {
-      "id": "X1",
+      "id": "B1",
       "type": "bus",
       "origin": "AN",
       "destination": "CS"
     },
     {
-      "id": "X2",
+      "id": "B2",
       "type": "bus",
       "origin": "AN",
-      "destination": "CS",
-      "spawnStep": 2
+      "destination": "CS"
     },
     {
-      "id": "X3",
+      "id": "B3",
       "type": "bus",
-      "origin": "BN",
-      "destination": "DS",
-      "spawnStep": 3
+      "origin": "AN",
+      "destination": "CS"
     },
     {
-      "id": "P1",
+      "id": "B4",
+      "type": "bus",
+      "origin": "AN",
+      "destination": "CS"
+    },
+    {
+      "id": "B5",
+      "type": "bus",
+      "origin": "AN",
+      "destination": "CS"
+    },
+    {
+      "id": "B6",
+      "type": "bus",
+      "origin": "AN",
+      "destination": "CS"
+    },
+    {
+      "id": "C1",
       "type": "car",
       "origin": "AW",
       "destination": "BE"
     },
     {
-      "id": "P2",
+      "id": "C2",
       "type": "car",
-      "origin": "CW",
-      "destination": "DE",
-      "spawnStep": 3
+      "origin": "AW",
+      "destination": "BE"
+    },
+    {
+      "id": "C3",
+      "type": "car",
+      "origin": "AW",
+      "destination": "BE"
+    },
+    {
+      "id": "C4",
+      "type": "car",
+      "origin": "AW",
+      "destination": "BE"
+    },
+    {
+      "id": "C5",
+      "type": "car",
+      "origin": "AW",
+      "destination": "BE"
+    },
+    {
+      "id": "C6",
+      "type": "car",
+      "origin": "AW",
+      "destination": "BE"
     }
   ],
   "interventions": {
-    "budget": 2,
+    "budget": 1,
     "available": [
+      {
+        "type": "signal",
+        "targets": [
+          "A"
+        ]
+      },
       {
         "type": "priority",
         "targets": [
-          "A",
-          "B",
-          "C",
-          "D"
+          "A"
         ]
       }
     ]
@@ -964,25 +1046,20 @@
         "type": "all_arrive"
       },
       {
-        "type": "vehicle_arrives_by",
-        "vehicle": "P1",
-        "step": 6
-      },
-      {
-        "type": "vehicle_arrives_by",
-        "vehicle": "P2",
-        "step": 7
+        "type": "max_wait",
+        "value": 7
       }
     ],
     "secondary": [
       {
-        "type": "max_total_delay",
-        "value": 3,
+        "type": "completes_by",
+        "step": 16,
         "tier": 2
       },
       {
-        "type": "max_wait",
-        "value": 1,
+        "type": "vehicle_arrives_by",
+        "vehicle": "B6",
+        "step": 15,
         "tier": 3
       }
     ]
@@ -990,19 +1067,13 @@
   "maxSteps": 60,
   "referenceSolution": [
     {
-      "type": "priority",
+      "type": "signal",
       "target": "A",
       "params": {
-        "approach": "tAW"
-      }
-    },
-    {
-      "type": "priority",
-      "target": "B",
-      "params": {
-        "approach": "AB"
+        "period": 1,
+        "first": 1
       }
     }
   ],
-  "hint": "A change at one junction shifts when vehicles reach the next one. Try fixing the first delay and re-run."
+  "hint": "Priority only decides who waits - it never makes the waiting fair. Think about taking turns."
 }

@@ -20,7 +20,8 @@ export function junction(id, arms) {
   for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
     if (ms[i].b === ms[j].b || crosses(ms[i], ms[j])) conflicts.push([ms[i].id, ms[j].id]);
   }
-  return { id, movements: ms.map(({ id: i, from, to }) => ({ id: i, from, to })), conflicts };
+  const group = (a, b) => [arms[a], arms[b]].filter(Boolean);
+  return { id, movements: ms.map(({ id: i, from, to }) => ({ id: i, from, to })), conflicts, signalGroups: [group('N', 'S'), group('E', 'W')] };
 }
 
 /** 2x2 grid: intersections A B / C D, 8 terminals. Returns { nodes, segments, intersections, layout }. */

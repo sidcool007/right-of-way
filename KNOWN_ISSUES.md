@@ -14,7 +14,9 @@
 - **Deadlocks cannot arise from planned routes on the 2x2 grid** (symmetric costs + consistent tie-break make a 4-cycle of
   routes impossible; 400 random stress runs and 6,000 search levels found none). The detector is verified only on a
   constructed one-way ring, so no shipped level teaches deadlock. A roundabout level would need a new intervention.
-- Only `one_way` and `priority` exist. Timing, restriction, routing interventions, pedestrians, crossings and
+- Interventions: `one_way`, `priority`, `signal` (fixed-time, two groups, no lost/clearance time). Because conflicts are already resolved
+  dynamically at zero cost, a signal can only hold traffic back: it helps only against starvation or by reshaping downstream arrivals,
+  so it is a fairness tool, not a throughput tool. Restriction, routing interventions, pedestrians, crossings and
   road-category restrictions are not implemented.
 - Interventions: each type+target may be edited once; "undo/preview" live in the UI, the core validates complete lists.
 

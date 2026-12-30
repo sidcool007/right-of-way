@@ -33,6 +33,7 @@ export function validateStructure(level) {
   const ixIds = new Set();
   for (const ix of level.intersections ?? []) {
     ixIds.add(ix.id);
+    for (const grp of ix.signalGroups ?? []) for (const sid of grp) if (!segs.has(sid)) errors.push(`Signal group at ${ix.id} references unknown segment "${sid}".`);
     if (nodes.get(ix.id)?.kind !== 'intersection') errors.push(`Intersection "${ix.id}" is not an intersection node.`);
     const mids = new Set();
     for (const m of ix.movements) {
@@ -75,6 +76,8 @@ export function candidateInterventions(level) {
     for (const target of a.targets) {
       if (a.type === 'one_way') {
         for (const direction of ['ab', 'ba']) out.push({ type: 'one_way', target, params: { direction } });
+      } else if (a.type === 'signal') {
+        for (const period of [1, 2, 3]) for (const first of [0, 1]) out.push({ type: 'signal', target, params: { period, first } });
       } else if (a.type === 'priority') {
         const ix = level.intersections.find((i) => i.id === target);
         for (const approach of [...new Set(ix.movements.map((m) => m.from))].sort()) out.push({ type: 'priority', target, params: { approach } });

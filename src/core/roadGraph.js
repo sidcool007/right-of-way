@@ -35,7 +35,7 @@ export function buildGraph(level) {
       conflicts.add(`${a}|${b}`);
       conflicts.add(`${b}|${a}`);
     }
-    intersections.set(ix.id, { id: ix.id, movements, byKey, conflicts });
+    intersections.set(ix.id, { id: ix.id, movements, byKey, conflicts, signalGroups: ix.signalGroups ?? null });
   }
   return { nodes, segments, edges, sortedEdgeIds, outgoing, intersections };
 }
@@ -48,4 +48,16 @@ export function movementsConflict(intersection, movementIdA, movementIdB) {
 export function findMovement(graph, inEdge, outEdge) {
   const ix = graph.intersections.get(inEdge.to);
   return ix ? ix.byKey.get(`${inEdge.segId}>${outEdge.segId}`) : undefined;
+}
+
+/**
+ * Fixed-time signal (GDD §7.1 timing). Two groups of approach segments alternate every `period` steps.
+ * `first` (0|1) is the group that is green during steps 1..period. Approaches outside any group are never held.
+ */
+export function signalGreen(intersection, signal, approachSegId, step) {
+  const groups = intersection.signalGroups;
+  if (!groups) return true;
+  const g = groups.findIndex((grp) => grp.includes(approachSegId));
+  if (g < 0) return true;
+  return g === (Math.floor((step - 1) / signal.period) + signal.first) % 2;
 }

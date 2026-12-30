@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 - Signal timing intervention, seven levels
+- New intervention `signal` (GDD §7.1 timing): two approach groups alternate every 1-4 steps; red holds traffic with an explicit
+  "red" wait reason. A vehicle held by red is temporary waiting, never a deadlock. Signal groups are level data (`signalGroups`).
+- New level L004 "Fair Share": a nobody-waits-too-long objective that only a signal can meet (priority just moves the starvation).
+  Levels reordered into teaching order (new mechanic early, Crisis last): L001 priority, L002 one-way, L003 bridge, L004 signal,
+  L005 two priorities, L006 reroute+priority, L007 crisis.
+- UI: signal panel (phase length, which roads go first), phase badge, live green/red lights on approaches during playback.
+- Tests 43 -> 50 (signal phases, red reasons, no-false-deadlock, validation, 200-run signal stress checking no move on red).
+
 ## 0.3.0 - Bridge level and onboarding
 - New L003 "Crossroads" (single priority change on the grid) fills the difficulty cliff found by the blind-odds proxy
   (L002 22% -> L003 2%). Levels are now L001-L006; blind odds 40 / 22 / 12 / 1.8 / 0.7 / 1.8 %.

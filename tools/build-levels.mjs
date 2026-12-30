@@ -13,9 +13,15 @@ const HINTS = {
   L003: 'Look at the "why traffic waited" list: the junction where your vehicle waited is the one to change.',
   L004: 'A change at one junction shifts when vehicles reach the next one. Try fixing the first delay and re-run.',
   L005: 'Fixing a jam can create a new fight further on. Use the vehicle chips to compare routes before and after.',
+  L007: 'Priority only decides who waits - it never makes the waiting fair. Think about taking turns.',
   L006: 'Several answers work. Fewer changes earn more stars - try to solve it with two.',
 };
-const write = (name, level) => writeFileSync(new URL(name, outDir), JSON.stringify({ ...level, hint: HINTS[level.id] }, null, 2) + '\n');
+// Working ids (used while authoring) are mapped to the final teaching order: new mechanics first, finale last.
+const FINAL = { L001: ['L001', 'C1', 1], L002: ['L002', 'C1', 2], L003: ['L003', 'C2', 2], L007: ['L004', 'C2', 3], L004: ['L005', 'C2', 3], L005: ['L006', 'C3', 4], L006: ['L007', 'C8', 5] };
+const write = (_name, level) => {
+  const [id, chapter, difficulty] = FINAL[level.id];
+  writeFileSync(new URL(`level-${id.slice(1)}.json`, outDir), JSON.stringify({ ...level, id, chapter, difficulty, hint: HINTS[level.id] }, null, 2) + '\n');
+};
 const v = (id, type, origin, destination, spawnStep = 1) => ({ id, type, origin, destination, ...(spawnStep !== 1 ? { spawnStep } : {}) });
 const ALL_INTERNAL = ['AB', 'CD', 'AC', 'BD'];
 const arrBy = (vehicle, step, tier) => ({ type: 'vehicle_arrives_by', vehicle, step, ...(tier ? { tier } : {}) });
@@ -104,5 +110,16 @@ write('level-006.json', base('L006', 'C8', 'Crisis', 'An ambulance must cross to
       interventions: { budget: 3, available: [{ type: 'one_way', targets: ALL_INTERNAL }, { type: 'priority', targets: ['A', 'B', 'C', 'D'] }] },
       objectives: { primary: [{ type: 'all_arrive' }, arrBy('EM', 7), { type: 'completes_by', step: 10 }], secondary: [{ type: 'interventions_at_most', value: 2, tier: 2 }, { type: 'max_total_delay', value: 1, tier: 3 }] },
       maxSteps: 80, referenceSolution: [{ type: 'one_way', target: 'AB', params: { direction: 'ab' } }, { type: 'priority', target: 'A', params: { approach: 'tAW' } }],
+    },
+  }));
+
+// ---- L007 Fair Share: signal timing ------------------------------------------------------------
+write('level-007.json', base('L007', 'C4', 'Fair Share', 'Buses and commuters stream through the same crossing. Buses win by default, so commuters pile up - and giving commuters priority just starves the buses. Nobody should wait more than 7 steps in a row.',
+  'A signal makes flows take turns; no one waits too long.', 4, {
+    body: {
+      vehicles: [...[1, 2, 3, 4, 5, 6].map((i) => v(`B${i}`, 'bus', 'AN', 'CS')), ...[1, 2, 3, 4, 5, 6].map((i) => v(`C${i}`, 'car', 'AW', 'BE'))],
+      interventions: { budget: 1, available: [{ type: 'signal', targets: ['A'] }, { type: 'priority', targets: ['A'] }] },
+      objectives: { primary: [{ type: 'all_arrive' }, { type: 'max_wait', value: 7 }], secondary: [{ type: 'completes_by', step: 16, tier: 2 }, arrBy('B6', 15, 3)] },
+      maxSteps: 60, referenceSolution: [{ type: 'signal', target: 'A', params: { period: 1, first: 1 } }],
     },
   }));

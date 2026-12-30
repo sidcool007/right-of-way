@@ -25,6 +25,26 @@ export const INTERVENTION_DEFS = {
       state.allowedDirs.set(iv.target, new Set([iv.params.direction]));
     },
   },
+  signal: {
+    id: 'signal',
+    targetKind: 'intersection',
+    slots: 1,
+    duration: 'permanent',
+    undoableBeforeRun: true,
+    // params: { period: 1..4 (steps per phase), first: 0|1 (which signal group is green first) }
+    validate(level, iv) {
+      const ix = (level.intersections ?? []).find((i) => i.id === iv.target);
+      if (!ix) return `Unknown intersection "${iv.target}".`;
+      if (!ix.signalGroups) return `Intersection "${iv.target}" has no signal.`;
+      const { period, first } = iv.params ?? {};
+      if (!Number.isInteger(period) || period < 1 || period > 4) return 'Signal period must be a whole number of steps from 1 to 4.';
+      if (first !== 0 && first !== 1) return 'Signal "first" must be 0 or 1.';
+      return null;
+    },
+    apply(level, iv, state) {
+      state.signals.set(iv.target, { period: iv.params.period, first: iv.params.first });
+    },
+  },
   priority: {
     id: 'priority',
     targetKind: 'intersection',
@@ -56,6 +76,7 @@ export function applyInterventions(level, interventions = []) {
   const state = {
     allowedDirs: new Map(level.segments.map((s) => [s.id, new Set(segmentDirs(s))])),
     priority: new Map(),
+    signals: new Map(),
   };
   const cfg = level.interventions ?? { budget: 0, available: [] };
   if (interventions.length > cfg.budget) {
@@ -75,5 +96,5 @@ export function applyInterventions(level, interventions = []) {
     if (err) return errors.push(`${label}: ${err}`);
     def.apply(level, iv, state);
   });
-  return { errors, allowedDirs: state.allowedDirs, priority: state.priority, used: interventions.length };
+  return { errors, allowedDirs: state.allowedDirs, priority: state.priority, signals: state.signals, used: interventions.length };
 }

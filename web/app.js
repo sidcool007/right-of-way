@@ -66,6 +66,8 @@ function draw() {
       ctx.fillStyle = '#3a4456'; ctx.strokeStyle = sel ? '#ffc83d' : '#7b879b'; ctx.lineWidth = sel ? 3 : 2;
       ctx.fillRect(x - 16, y - 16, 32, 32); ctx.strokeRect(x - 16, y - 16, 32, 32);
       ctx.fillStyle = '#e8edf4'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id, x, y);
+      const sg = r.signals && r.signals.get(n.id);
+      if (sg) { ctx.fillStyle = '#4cd08a'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'left'; ctx.fillText('⏱' + sg.period, x + 12, y - 20); }
       const pr = r.priority && r.priority.get(n.id);
       if (pr) { const seg = L.segments.find((s) => s.id === pr); const other = seg.a === n.id ? seg.b : seg.a; const [ox, oy] = P(other); const d = Math.hypot(ox - x, oy - y) || 1; const sx = x + (ox - x) / d * 30, sy = y + (oy - y) / d * 30; star(sx, sy, 8); }
     } else {
@@ -74,11 +76,25 @@ function draw() {
       const starts = L.vehicles.filter((v) => v.origin === n.id).map((v) => v.id), ends = L.vehicles.filter((v) => v.destination === n.id).map((v) => v.id);
       ctx.font = '9px system-ui'; ctx.fillStyle = '#6fb1ff';
       const ty = y < W / 2 ? y + 20 : y - 20;
-      if (starts.length) ctx.fillText('▶ ' + starts.join(' '), clampX(x), ty);
-      if (ends.length) { ctx.fillStyle = '#4cd08a'; ctx.fillText('⚑ ' + ends.join(' '), clampX(x), ty + (y < W / 2 ? 11 : -11) * (starts.length ? 1 : 0)); }
+      const lab = (l) => (l.length > 3 ? `${l[0]}–${l[l.length - 1]}` : l.join(' '));
+      if (starts.length) ctx.fillText('▶ ' + lab(starts), clampX(x), ty);
+      if (ends.length) { ctx.fillStyle = '#4cd08a'; ctx.fillText('⚑ ' + lab(ends), clampX(x), ty + (y < W / 2 ? 11 : -11) * (starts.length ? 1 : 0)); }
     }
   }
-  if (state.anim) drawVehicles(state.anim.t);
+  if (state.anim) { drawLights(state.anim.t); drawVehicles(state.anim.t); }
+}
+function drawLights(t) {
+  const step = Math.max(1, Math.floor(t)), r = rules();
+  if (!r.signals) return;
+  for (const [ixId, sg] of r.signals) {
+    const ix = graph.intersections.get(ixId); if (!ix.signalGroups) continue;
+    for (const grp of ix.signalGroups) for (const sid of grp) {
+      const seg = level().segments.find((x) => x.id === sid); const [cx, cy] = P(ixId), [ox, oy] = P(seg.a === ixId ? seg.b : seg.a); const d = Math.hypot(ox - cx, oy - cy) || 1;
+      const x = cx + (ox - cx) / d * 30 + (-(oy - cy) / d) * -13, y = cy + (oy - cy) / d * 30 + ((ox - cx) / d) * -13;
+      const g = signalGreen(ix, sg, sid, step);
+      ctx.fillStyle = g ? '#4cd08a' : '#ff6b6b'; ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill(); ctx.fillStyle = '#0b0e13'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(g ? '✓' : '✕', x, y + 0.5);
+    }
+  }
 }
 const clampX = (x) => Math.max(34, Math.min(W - 34, x));
 function arrow(a, b, color) {
@@ -154,17 +170,27 @@ function renderBrief(evalResult) {
 }
 function say(m) { $('msg').textContent = m || ''; }
 
+function axisOf(ixId, segIds) { // 'vertical' | 'horizontal' for a signal group, from presentation layout
+  const [cx, cy] = level().layout[ixId]; const seg = level().segments.find((x) => x.id === segIds[0]); const [ox, oy] = level().layout[seg.a === ixId ? seg.b : seg.a];
+  return Math.abs(oy - cy) >= Math.abs(ox - cx) ? 'vertical' : 'horizontal';
+}
 function otherEnd(seg, node) { return seg.a === node ? seg.b : seg.a; }
 function inspect() {
   const L = level(), sel = state.selected, box = $('inspector');
   if (!sel) { box.innerHTML = '<span class="tag">Tap a junction (square) to change who goes first, or a road to make it one-way. Tap a vehicle chip to see its route.</span>'; return; }
   if (sel.ix) {
     const ix = L.intersections.find((i) => i.id === sel.ix); const cur = state.ivs.find((i) => i.type === 'priority' && i.target === sel.ix);
-    const ok = L.interventions.available.some((a) => a.type === 'priority' && a.targets.includes(sel.ix));
-    if (!ok) { box.innerHTML = `<b>Junction ${sel.ix}</b><div class="tag">No priority changes are available here in this level.</div>`; return; }
+    const anyHere = L.interventions.available.some((a) => (a.type === 'priority' || a.type === 'signal') && a.targets.includes(sel.ix));
+    if (!anyHere) { box.innerHTML = `<b>Junction ${sel.ix}</b><div class="tag">No changes are available here in this level.</div>`; return; }
     const approaches = [...new Set(ix.movements.map((m) => m.from))].sort();
-    box.innerHTML = `<b>Junction ${sel.ix} — who goes first?</b><div class="tag">Priority beats vehicle class when movements conflict. Without it: ambulance, then bus, then longer-waiting, then ID.</div><div class="chips" id="opts"></div>`;
-    const opts = box.querySelector('#opts');
+    const canSignal = L.interventions.available.some((a) => a.type === 'signal' && a.targets.includes(sel.ix)) && ix.signalGroups;
+    const hasPrio = L.interventions.available.some((a) => a.type === 'priority' && a.targets.includes(sel.ix));
+    if (canSignal) signalPanel(box, ix, sel.ix, !hasPrio);
+    if (!hasPrio) return;
+    box.insertAdjacentHTML('beforeend', canSignal ? '<hr style="border:0;border-top:1px solid var(--line);margin:10px 0">' : '');
+    const holder = document.createElement('div'); box.appendChild(holder);
+    holder.innerHTML = `<b>Junction ${sel.ix} — who goes first?</b><div class="tag">Priority beats vehicle class when movements conflict. Without it: ambulance, then bus, then longer-waiting, then ID.</div><div class="chips" id="opts"></div>`;
+    const opts = holder.querySelector('#opts');
     const none = document.createElement('button'); none.className = 'chip' + (!cur ? ' sel' : ''); none.textContent = 'Default'; none.onclick = () => setIv('priority', sel.ix, null); opts.appendChild(none);
     for (const ap of approaches) { const seg = L.segments.find((s) => s.id === ap); const b = document.createElement('button'); b.className = 'chip' + (cur && cur.params.approach === ap ? ' sel' : ''); b.textContent = `★ from ${otherEnd(seg, sel.ix)}`; b.onclick = () => setIv('priority', sel.ix, { approach: ap }); opts.appendChild(b); }
   } else {
@@ -175,6 +201,15 @@ function inspect() {
     const opts = box.querySelector('#opts');
     for (const [lab, dir] of [['Two-way', null], [`${seg.a}→${seg.b} only`, 'ab'], [`${seg.b}→${seg.a} only`, 'ba']]) { const b = document.createElement('button'); b.className = 'chip' + ((cur ? cur.params.direction : null) === dir ? ' sel' : ''); b.textContent = lab; b.onclick = () => setIv('one_way', seg.id, dir ? { direction: dir } : null); opts.appendChild(b); }
   }
+}
+function signalPanel(box, ix, id, only) {
+  const cur = state.ivs.find((i) => i.type === 'signal' && i.target === id);
+  const ax = ix.signalGroups.map((g) => axisOf(id, g));
+  box.innerHTML = `<b>Junction ${id} — traffic signal</b><div class="tag">Roads take turns. Each phase lasts the chosen number of steps; a vehicle on red waits even if the junction is empty.</div>
+    <div class="tag" style="margin-top:6px">Phase length</div><div class="chips" id="sigP"></div><div class="tag" style="margin-top:6px">Green first</div><div class="chips" id="sigF"></div>`;
+  const P = box.querySelector('#sigP'), F = box.querySelector('#sigF');
+  for (const p of [0, 1, 2, 3, 4]) { const b = document.createElement('button'); b.className = 'chip' + ((cur ? cur.params.period : 0) === p ? ' sel' : ''); b.textContent = p ? `${p} step${p > 1 ? 's' : ''}` : 'Off'; b.onclick = () => setIv('signal', id, p ? { period: p, first: cur ? cur.params.first : 0 } : null); P.appendChild(b); }
+  [0, 1].forEach((f) => { const b = document.createElement('button'); b.className = 'chip' + (cur && cur.params.first === f ? ' sel' : ''); b.textContent = `${ax[f]} roads`; b.onclick = () => setIv('signal', id, { period: cur ? cur.params.period : 2, first: f }); F.appendChild(b); });
 }
 function setIv(type, target, params) {
   stopAnim();
@@ -215,7 +250,7 @@ function tick(now) {
   caption(); draw();
   if (state.anim && state.anim.playing) requestAnimationFrame(tick);
 }
-function describeWait(e) { const r = e.reason; return r.type === 'conflict' ? `${e.vehicle} waits at ${e.node}: its path crosses ${r.with}'s` : r.type === 'capacity' ? `${e.vehicle} waits at ${e.node}: road ${r.edge.split(':')[0]} is full` : `${e.vehicle} waits at ${e.node}`; }
+function describeWait(e) { const r = e.reason; return r.type === 'red' ? `${e.vehicle} waits at ${e.node}: red signal` : r.type === 'conflict' ? `${e.vehicle} waits at ${e.node}: its path crosses ${r.with}'s` : r.type === 'capacity' ? `${e.vehicle} waits at ${e.node}: road ${r.edge.split(':')[0]} is full` : `${e.vehicle} waits at ${e.node}`; }
 function caption() {
   const a = state.anim; if (!a) return; const s = Math.floor(a.t); const evs = state.result.events.filter((e) => e.step === s && (e.type === 'wait' || e.type === 'arrive' || e.type === 'deadlock' || e.type === 'no_route'));
   $('caption').innerHTML = `<b>Step ${s}</b> · ` + (evs.map((e) => e.type === 'wait' ? describeWait(e) : e.type === 'arrive' ? `${e.vehicle} arrives` : e.type === 'deadlock' ? 'DEADLOCK' : '').filter(Boolean).slice(0, 4).join(' · ') || 'moving');

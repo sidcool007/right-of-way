@@ -1,0 +1,1068 @@
+{
+  "id": "L007",
+  "chapter": "C8",
+  "title": "Crisis",
+  "scenario": "An ambulance must cross town while the network is jammed. You have three changes - the best answers use two.",
+  "learningOutcome": "Multiple objectives under a limited intervention budget; mastery is solving it with fewer changes.",
+  "difficulty": 5,
+  "nodes": [
+    {
+      "id": "AN",
+      "kind": "terminal"
+    },
+    {
+      "id": "AW",
+      "kind": "terminal"
+    },
+    {
+      "id": "BN",
+      "kind": "terminal"
+    },
+    {
+      "id": "BE",
+      "kind": "terminal"
+    },
+    {
+      "id": "CW",
+      "kind": "terminal"
+    },
+    {
+      "id": "CS",
+      "kind": "terminal"
+    },
+    {
+      "id": "DE",
+      "kind": "terminal"
+    },
+    {
+      "id": "DS",
+      "kind": "terminal"
+    },
+    {
+      "id": "A",
+      "kind": "intersection"
+    },
+    {
+      "id": "B",
+      "kind": "intersection"
+    },
+    {
+      "id": "C",
+      "kind": "intersection"
+    },
+    {
+      "id": "D",
+      "kind": "intersection"
+    }
+  ],
+  "segments": [
+    {
+      "id": "tAN",
+      "a": "AN",
+      "b": "A",
+      "capacity": 3,
+      "duration": 1
+    },
+    {
+      "id": "tAW",
+      "a": "AW",
+      "b": "A",
+      "capacity": 3,
+      "duration": 1
+    },
+    {
+      "id": "tBN",
+      "a": "BN",
+      "b": "B",
+      "capacity": 3,
+      "duration": 1
+    },
+    {
+      "id": "tBE",
+      "a": "BE",
+      "b": "B",
+      "capacity": 3,
+      "duration": 1
+    },
+    {
+      "id": "tCW",
+      "a": "CW",
+      "b": "C",
+      "capacity": 3,
+      "duration": 1
+    },
+    {
+      "id": "tCS",
+      "a": "CS",
+      "b": "C",
+      "capacity": 3,
+      "duration": 1
+    },
+    {
+      "id": "tDE",
+      "a": "DE",
+      "b": "D",
+      "capacity": 3,
+      "duration": 1
+    },
+    {
+      "id": "tDS",
+      "a": "DS",
+      "b": "D",
+      "capacity": 3,
+      "duration": 1
+    },
+    {
+      "id": "AB",
+      "a": "A",
+      "b": "B",
+      "capacity": 1,
+      "duration": 2
+    },
+    {
+      "id": "CD",
+      "a": "C",
+      "b": "D",
+      "capacity": 2,
+      "duration": 2
+    },
+    {
+      "id": "AC",
+      "a": "A",
+      "b": "C",
+      "capacity": 2,
+      "duration": 2
+    },
+    {
+      "id": "BD",
+      "a": "B",
+      "b": "D",
+      "capacity": 2,
+      "duration": 2
+    }
+  ],
+  "intersections": [
+    {
+      "id": "A",
+      "movements": [
+        {
+          "id": "A:N>E",
+          "from": "tAN",
+          "to": "AB"
+        },
+        {
+          "id": "A:N>S",
+          "from": "tAN",
+          "to": "AC"
+        },
+        {
+          "id": "A:N>W",
+          "from": "tAN",
+          "to": "tAW"
+        },
+        {
+          "id": "A:E>N",
+          "from": "AB",
+          "to": "tAN"
+        },
+        {
+          "id": "A:E>S",
+          "from": "AB",
+          "to": "AC"
+        },
+        {
+          "id": "A:E>W",
+          "from": "AB",
+          "to": "tAW"
+        },
+        {
+          "id": "A:S>N",
+          "from": "AC",
+          "to": "tAN"
+        },
+        {
+          "id": "A:S>E",
+          "from": "AC",
+          "to": "AB"
+        },
+        {
+          "id": "A:S>W",
+          "from": "AC",
+          "to": "tAW"
+        },
+        {
+          "id": "A:W>N",
+          "from": "tAW",
+          "to": "tAN"
+        },
+        {
+          "id": "A:W>E",
+          "from": "tAW",
+          "to": "AB"
+        },
+        {
+          "id": "A:W>S",
+          "from": "tAW",
+          "to": "AC"
+        }
+      ],
+      "conflicts": [
+        [
+          "A:N>E",
+          "A:E>S"
+        ],
+        [
+          "A:N>E",
+          "A:E>W"
+        ],
+        [
+          "A:N>E",
+          "A:S>N"
+        ],
+        [
+          "A:N>E",
+          "A:S>E"
+        ],
+        [
+          "A:N>E",
+          "A:W>N"
+        ],
+        [
+          "A:N>E",
+          "A:W>E"
+        ],
+        [
+          "A:N>S",
+          "A:E>S"
+        ],
+        [
+          "A:N>S",
+          "A:E>W"
+        ],
+        [
+          "A:N>S",
+          "A:S>W"
+        ],
+        [
+          "A:N>S",
+          "A:W>N"
+        ],
+        [
+          "A:N>S",
+          "A:W>E"
+        ],
+        [
+          "A:N>S",
+          "A:W>S"
+        ],
+        [
+          "A:N>W",
+          "A:E>W"
+        ],
+        [
+          "A:N>W",
+          "A:S>W"
+        ],
+        [
+          "A:E>N",
+          "A:S>N"
+        ],
+        [
+          "A:E>N",
+          "A:W>N"
+        ],
+        [
+          "A:E>S",
+          "A:S>N"
+        ],
+        [
+          "A:E>S",
+          "A:S>W"
+        ],
+        [
+          "A:E>S",
+          "A:W>E"
+        ],
+        [
+          "A:E>S",
+          "A:W>S"
+        ],
+        [
+          "A:E>W",
+          "A:S>N"
+        ],
+        [
+          "A:E>W",
+          "A:S>W"
+        ],
+        [
+          "A:E>W",
+          "A:W>N"
+        ],
+        [
+          "A:S>N",
+          "A:W>N"
+        ],
+        [
+          "A:S>N",
+          "A:W>E"
+        ],
+        [
+          "A:S>E",
+          "A:W>E"
+        ],
+        [
+          "A:S>W",
+          "A:W>N"
+        ],
+        [
+          "A:S>W",
+          "A:W>E"
+        ]
+      ],
+      "signalGroups": [
+        [
+          "tAN",
+          "AC"
+        ],
+        [
+          "AB",
+          "tAW"
+        ]
+      ]
+    },
+    {
+      "id": "B",
+      "movements": [
+        {
+          "id": "B:N>E",
+          "from": "tBN",
+          "to": "tBE"
+        },
+        {
+          "id": "B:N>S",
+          "from": "tBN",
+          "to": "BD"
+        },
+        {
+          "id": "B:N>W",
+          "from": "tBN",
+          "to": "AB"
+        },
+        {
+          "id": "B:E>N",
+          "from": "tBE",
+          "to": "tBN"
+        },
+        {
+          "id": "B:E>S",
+          "from": "tBE",
+          "to": "BD"
+        },
+        {
+          "id": "B:E>W",
+          "from": "tBE",
+          "to": "AB"
+        },
+        {
+          "id": "B:S>N",
+          "from": "BD",
+          "to": "tBN"
+        },
+        {
+          "id": "B:S>E",
+          "from": "BD",
+          "to": "tBE"
+        },
+        {
+          "id": "B:S>W",
+          "from": "BD",
+          "to": "AB"
+        },
+        {
+          "id": "B:W>N",
+          "from": "AB",
+          "to": "tBN"
+        },
+        {
+          "id": "B:W>E",
+          "from": "AB",
+          "to": "tBE"
+        },
+        {
+          "id": "B:W>S",
+          "from": "AB",
+          "to": "BD"
+        }
+      ],
+      "conflicts": [
+        [
+          "B:N>E",
+          "B:E>S"
+        ],
+        [
+          "B:N>E",
+          "B:E>W"
+        ],
+        [
+          "B:N>E",
+          "B:S>N"
+        ],
+        [
+          "B:N>E",
+          "B:S>E"
+        ],
+        [
+          "B:N>E",
+          "B:W>N"
+        ],
+        [
+          "B:N>E",
+          "B:W>E"
+        ],
+        [
+          "B:N>S",
+          "B:E>S"
+        ],
+        [
+          "B:N>S",
+          "B:E>W"
+        ],
+        [
+          "B:N>S",
+          "B:S>W"
+        ],
+        [
+          "B:N>S",
+          "B:W>N"
+        ],
+        [
+          "B:N>S",
+          "B:W>E"
+        ],
+        [
+          "B:N>S",
+          "B:W>S"
+        ],
+        [
+          "B:N>W",
+          "B:E>W"
+        ],
+        [
+          "B:N>W",
+          "B:S>W"
+        ],
+        [
+          "B:E>N",
+          "B:S>N"
+        ],
+        [
+          "B:E>N",
+          "B:W>N"
+        ],
+        [
+          "B:E>S",
+          "B:S>N"
+        ],
+        [
+          "B:E>S",
+          "B:S>W"
+        ],
+        [
+          "B:E>S",
+          "B:W>E"
+        ],
+        [
+          "B:E>S",
+          "B:W>S"
+        ],
+        [
+          "B:E>W",
+          "B:S>N"
+        ],
+        [
+          "B:E>W",
+          "B:S>W"
+        ],
+        [
+          "B:E>W",
+          "B:W>N"
+        ],
+        [
+          "B:S>N",
+          "B:W>N"
+        ],
+        [
+          "B:S>N",
+          "B:W>E"
+        ],
+        [
+          "B:S>E",
+          "B:W>E"
+        ],
+        [
+          "B:S>W",
+          "B:W>N"
+        ],
+        [
+          "B:S>W",
+          "B:W>E"
+        ]
+      ],
+      "signalGroups": [
+        [
+          "tBN",
+          "BD"
+        ],
+        [
+          "tBE",
+          "AB"
+        ]
+      ]
+    },
+    {
+      "id": "C",
+      "movements": [
+        {
+          "id": "C:N>E",
+          "from": "AC",
+          "to": "CD"
+        },
+        {
+          "id": "C:N>S",
+          "from": "AC",
+          "to": "tCS"
+        },
+        {
+          "id": "C:N>W",
+          "from": "AC",
+          "to": "tCW"
+        },
+        {
+          "id": "C:E>N",
+          "from": "CD",
+          "to": "AC"
+        },
+        {
+          "id": "C:E>S",
+          "from": "CD",
+          "to": "tCS"
+        },
+        {
+          "id": "C:E>W",
+          "from": "CD",
+          "to": "tCW"
+        },
+        {
+          "id": "C:S>N",
+          "from": "tCS",
+          "to": "AC"
+        },
+        {
+          "id": "C:S>E",
+          "from": "tCS",
+          "to": "CD"
+        },
+        {
+          "id": "C:S>W",
+          "from": "tCS",
+          "to": "tCW"
+        },
+        {
+          "id": "C:W>N",
+          "from": "tCW",
+          "to": "AC"
+        },
+        {
+          "id": "C:W>E",
+          "from": "tCW",
+          "to": "CD"
+        },
+        {
+          "id": "C:W>S",
+          "from": "tCW",
+          "to": "tCS"
+        }
+      ],
+      "conflicts": [
+        [
+          "C:N>E",
+          "C:E>S"
+        ],
+        [
+          "C:N>E",
+          "C:E>W"
+        ],
+        [
+          "C:N>E",
+          "C:S>N"
+        ],
+        [
+          "C:N>E",
+          "C:S>E"
+        ],
+        [
+          "C:N>E",
+          "C:W>N"
+        ],
+        [
+          "C:N>E",
+          "C:W>E"
+        ],
+        [
+          "C:N>S",
+          "C:E>S"
+        ],
+        [
+          "C:N>S",
+          "C:E>W"
+        ],
+        [
+          "C:N>S",
+          "C:S>W"
+        ],
+        [
+          "C:N>S",
+          "C:W>N"
+        ],
+        [
+          "C:N>S",
+          "C:W>E"
+        ],
+        [
+          "C:N>S",
+          "C:W>S"
+        ],
+        [
+          "C:N>W",
+          "C:E>W"
+        ],
+        [
+          "C:N>W",
+          "C:S>W"
+        ],
+        [
+          "C:E>N",
+          "C:S>N"
+        ],
+        [
+          "C:E>N",
+          "C:W>N"
+        ],
+        [
+          "C:E>S",
+          "C:S>N"
+        ],
+        [
+          "C:E>S",
+          "C:S>W"
+        ],
+        [
+          "C:E>S",
+          "C:W>E"
+        ],
+        [
+          "C:E>S",
+          "C:W>S"
+        ],
+        [
+          "C:E>W",
+          "C:S>N"
+        ],
+        [
+          "C:E>W",
+          "C:S>W"
+        ],
+        [
+          "C:E>W",
+          "C:W>N"
+        ],
+        [
+          "C:S>N",
+          "C:W>N"
+        ],
+        [
+          "C:S>N",
+          "C:W>E"
+        ],
+        [
+          "C:S>E",
+          "C:W>E"
+        ],
+        [
+          "C:S>W",
+          "C:W>N"
+        ],
+        [
+          "C:S>W",
+          "C:W>E"
+        ]
+      ],
+      "signalGroups": [
+        [
+          "AC",
+          "tCS"
+        ],
+        [
+          "CD",
+          "tCW"
+        ]
+      ]
+    },
+    {
+      "id": "D",
+      "movements": [
+        {
+          "id": "D:N>E",
+          "from": "BD",
+          "to": "tDE"
+        },
+        {
+          "id": "D:N>S",
+          "from": "BD",
+          "to": "tDS"
+        },
+        {
+          "id": "D:N>W",
+          "from": "BD",
+          "to": "CD"
+        },
+        {
+          "id": "D:E>N",
+          "from": "tDE",
+          "to": "BD"
+        },
+        {
+          "id": "D:E>S",
+          "from": "tDE",
+          "to": "tDS"
+        },
+        {
+          "id": "D:E>W",
+          "from": "tDE",
+          "to": "CD"
+        },
+        {
+          "id": "D:S>N",
+          "from": "tDS",
+          "to": "BD"
+        },
+        {
+          "id": "D:S>E",
+          "from": "tDS",
+          "to": "tDE"
+        },
+        {
+          "id": "D:S>W",
+          "from": "tDS",
+          "to": "CD"
+        },
+        {
+          "id": "D:W>N",
+          "from": "CD",
+          "to": "BD"
+        },
+        {
+          "id": "D:W>E",
+          "from": "CD",
+          "to": "tDE"
+        },
+        {
+          "id": "D:W>S",
+          "from": "CD",
+          "to": "tDS"
+        }
+      ],
+      "conflicts": [
+        [
+          "D:N>E",
+          "D:E>S"
+        ],
+        [
+          "D:N>E",
+          "D:E>W"
+        ],
+        [
+          "D:N>E",
+          "D:S>N"
+        ],
+        [
+          "D:N>E",
+          "D:S>E"
+        ],
+        [
+          "D:N>E",
+          "D:W>N"
+        ],
+        [
+          "D:N>E",
+          "D:W>E"
+        ],
+        [
+          "D:N>S",
+          "D:E>S"
+        ],
+        [
+          "D:N>S",
+          "D:E>W"
+        ],
+        [
+          "D:N>S",
+          "D:S>W"
+        ],
+        [
+          "D:N>S",
+          "D:W>N"
+        ],
+        [
+          "D:N>S",
+          "D:W>E"
+        ],
+        [
+          "D:N>S",
+          "D:W>S"
+        ],
+        [
+          "D:N>W",
+          "D:E>W"
+        ],
+        [
+          "D:N>W",
+          "D:S>W"
+        ],
+        [
+          "D:E>N",
+          "D:S>N"
+        ],
+        [
+          "D:E>N",
+          "D:W>N"
+        ],
+        [
+          "D:E>S",
+          "D:S>N"
+        ],
+        [
+          "D:E>S",
+          "D:S>W"
+        ],
+        [
+          "D:E>S",
+          "D:W>E"
+        ],
+        [
+          "D:E>S",
+          "D:W>S"
+        ],
+        [
+          "D:E>W",
+          "D:S>N"
+        ],
+        [
+          "D:E>W",
+          "D:S>W"
+        ],
+        [
+          "D:E>W",
+          "D:W>N"
+        ],
+        [
+          "D:S>N",
+          "D:W>N"
+        ],
+        [
+          "D:S>N",
+          "D:W>E"
+        ],
+        [
+          "D:S>E",
+          "D:W>E"
+        ],
+        [
+          "D:S>W",
+          "D:W>N"
+        ],
+        [
+          "D:S>W",
+          "D:W>E"
+        ]
+      ],
+      "signalGroups": [
+        [
+          "BD",
+          "tDS"
+        ],
+        [
+          "tDE",
+          "CD"
+        ]
+      ]
+    }
+  ],
+  "layout": {
+    "A": [
+      0.3,
+      0.3
+    ],
+    "B": [
+      0.7,
+      0.3
+    ],
+    "C": [
+      0.3,
+      0.7
+    ],
+    "D": [
+      0.7,
+      0.7
+    ],
+    "AN": [
+      0.3,
+      0.07
+    ],
+    "AW": [
+      0.07,
+      0.3
+    ],
+    "BN": [
+      0.7,
+      0.07
+    ],
+    "BE": [
+      0.93,
+      0.3
+    ],
+    "CW": [
+      0.07,
+      0.7
+    ],
+    "CS": [
+      0.3,
+      0.93
+    ],
+    "DE": [
+      0.93,
+      0.7
+    ],
+    "DS": [
+      0.7,
+      0.93
+    ]
+  },
+  "vehicles": [
+    {
+      "id": "EM",
+      "type": "emergency",
+      "origin": "DE",
+      "destination": "AN"
+    },
+    {
+      "id": "V2",
+      "type": "bus",
+      "origin": "AN",
+      "destination": "CS",
+      "spawnStep": 4
+    },
+    {
+      "id": "V3",
+      "type": "bus",
+      "origin": "AW",
+      "destination": "CS"
+    },
+    {
+      "id": "V4",
+      "type": "car",
+      "origin": "DE",
+      "destination": "AN",
+      "spawnStep": 4
+    },
+    {
+      "id": "V5",
+      "type": "car",
+      "origin": "AW",
+      "destination": "DE",
+      "spawnStep": 4
+    },
+    {
+      "id": "V6",
+      "type": "car",
+      "origin": "BE",
+      "destination": "CS"
+    },
+    {
+      "id": "V7",
+      "type": "car",
+      "origin": "CS",
+      "destination": "CW"
+    }
+  ],
+  "interventions": {
+    "budget": 3,
+    "available": [
+      {
+        "type": "one_way",
+        "targets": [
+          "AB",
+          "CD",
+          "AC",
+          "BD"
+        ]
+      },
+      {
+        "type": "priority",
+        "targets": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ]
+      }
+    ]
+  },
+  "objectives": {
+    "primary": [
+      {
+        "type": "all_arrive"
+      },
+      {
+        "type": "vehicle_arrives_by",
+        "vehicle": "EM",
+        "step": 7
+      },
+      {
+        "type": "completes_by",
+        "step": 10
+      }
+    ],
+    "secondary": [
+      {
+        "type": "interventions_at_most",
+        "value": 2,
+        "tier": 2
+      },
+      {
+        "type": "max_total_delay",
+        "value": 1,
+        "tier": 3
+      }
+    ]
+  },
+  "maxSteps": 80,
+  "referenceSolution": [
+    {
+      "type": "one_way",
+      "target": "AB",
+      "params": {
+        "direction": "ab"
+      }
+    },
+    {
+      "type": "priority",
+      "target": "A",
+      "params": {
+        "approach": "tAW"
+      }
+    }
+  ],
+  "hint": "Several answers work. Fewer changes earn more stars - try to solve it with two."
+}

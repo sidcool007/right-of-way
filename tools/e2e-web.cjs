@@ -11,7 +11,8 @@ const { chromium } = require('playwright');
   console.log('howto visible first run:', await p.locator('#howto').isVisible());
   await p.click('#gotit'); console.log('howto hidden after dismiss:', !(await p.locator('#howto').isVisible()));
   
-  for (let i = 0; i < 6; i++) {
+  const N = await p.locator('#levels button').count();
+  for (let i = 0; i < N; i++) {
     await p.locator('#levels button').nth(i).click();
     // failing run first: hint must show
     await p.click('#run'); await p.click('#skip');
