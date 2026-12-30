@@ -1,0 +1,326 @@
+{
+  "id": "L001",
+  "chapter": "C1",
+  "title": "First Junction",
+  "scenario": "An ambulance and two buses reach a crossing at the same moment. The bus line must stay on time without delaying the ambulance.",
+  "learningOutcome": "Priority decides who goes first when movements conflict.",
+  "difficulty": 1,
+  "nodes": [
+    {
+      "id": "N",
+      "kind": "terminal"
+    },
+    {
+      "id": "E",
+      "kind": "terminal"
+    },
+    {
+      "id": "S",
+      "kind": "terminal"
+    },
+    {
+      "id": "W",
+      "kind": "terminal"
+    },
+    {
+      "id": "C",
+      "kind": "intersection"
+    }
+  ],
+  "segments": [
+    {
+      "id": "sN",
+      "a": "N",
+      "b": "C",
+      "capacity": 3,
+      "duration": 2,
+      "allowed": "both"
+    },
+    {
+      "id": "sE",
+      "a": "E",
+      "b": "C",
+      "capacity": 3,
+      "duration": 2,
+      "allowed": "both"
+    },
+    {
+      "id": "sS",
+      "a": "S",
+      "b": "C",
+      "capacity": 3,
+      "duration": 2,
+      "allowed": "both"
+    },
+    {
+      "id": "sW",
+      "a": "W",
+      "b": "C",
+      "capacity": 3,
+      "duration": 2,
+      "allowed": "both"
+    }
+  ],
+  "intersections": [
+    {
+      "id": "C",
+      "movements": [
+        {
+          "id": "C:N>E",
+          "from": "sN",
+          "to": "sE"
+        },
+        {
+          "id": "C:N>S",
+          "from": "sN",
+          "to": "sS"
+        },
+        {
+          "id": "C:N>W",
+          "from": "sN",
+          "to": "sW"
+        },
+        {
+          "id": "C:E>N",
+          "from": "sE",
+          "to": "sN"
+        },
+        {
+          "id": "C:E>S",
+          "from": "sE",
+          "to": "sS"
+        },
+        {
+          "id": "C:E>W",
+          "from": "sE",
+          "to": "sW"
+        },
+        {
+          "id": "C:S>N",
+          "from": "sS",
+          "to": "sN"
+        },
+        {
+          "id": "C:S>E",
+          "from": "sS",
+          "to": "sE"
+        },
+        {
+          "id": "C:S>W",
+          "from": "sS",
+          "to": "sW"
+        },
+        {
+          "id": "C:W>N",
+          "from": "sW",
+          "to": "sN"
+        },
+        {
+          "id": "C:W>E",
+          "from": "sW",
+          "to": "sE"
+        },
+        {
+          "id": "C:W>S",
+          "from": "sW",
+          "to": "sS"
+        }
+      ],
+      "conflicts": [
+        [
+          "C:N>E",
+          "C:E>S"
+        ],
+        [
+          "C:N>E",
+          "C:E>W"
+        ],
+        [
+          "C:N>E",
+          "C:S>N"
+        ],
+        [
+          "C:N>E",
+          "C:S>E"
+        ],
+        [
+          "C:N>E",
+          "C:W>N"
+        ],
+        [
+          "C:N>E",
+          "C:W>E"
+        ],
+        [
+          "C:N>S",
+          "C:E>S"
+        ],
+        [
+          "C:N>S",
+          "C:E>W"
+        ],
+        [
+          "C:N>S",
+          "C:S>W"
+        ],
+        [
+          "C:N>S",
+          "C:W>N"
+        ],
+        [
+          "C:N>S",
+          "C:W>E"
+        ],
+        [
+          "C:N>S",
+          "C:W>S"
+        ],
+        [
+          "C:N>W",
+          "C:E>W"
+        ],
+        [
+          "C:N>W",
+          "C:S>W"
+        ],
+        [
+          "C:E>N",
+          "C:S>N"
+        ],
+        [
+          "C:E>N",
+          "C:W>N"
+        ],
+        [
+          "C:E>S",
+          "C:S>N"
+        ],
+        [
+          "C:E>S",
+          "C:S>W"
+        ],
+        [
+          "C:E>S",
+          "C:W>E"
+        ],
+        [
+          "C:E>S",
+          "C:W>S"
+        ],
+        [
+          "C:E>W",
+          "C:S>N"
+        ],
+        [
+          "C:E>W",
+          "C:S>W"
+        ],
+        [
+          "C:E>W",
+          "C:W>N"
+        ],
+        [
+          "C:S>N",
+          "C:W>N"
+        ],
+        [
+          "C:S>N",
+          "C:W>E"
+        ],
+        [
+          "C:S>E",
+          "C:W>E"
+        ],
+        [
+          "C:S>W",
+          "C:W>N"
+        ],
+        [
+          "C:S>W",
+          "C:W>E"
+        ]
+      ]
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "V1",
+      "type": "emergency",
+      "origin": "E",
+      "destination": "W"
+    },
+    {
+      "id": "V2",
+      "type": "bus",
+      "origin": "N",
+      "destination": "S"
+    },
+    {
+      "id": "V3",
+      "type": "bus",
+      "origin": "S",
+      "destination": "N"
+    },
+    {
+      "id": "V4",
+      "type": "car",
+      "origin": "W",
+      "destination": "E"
+    }
+  ],
+  "interventions": {
+    "budget": 1,
+    "available": [
+      {
+        "type": "priority",
+        "targets": [
+          "C"
+        ]
+      }
+    ]
+  },
+  "objectives": {
+    "primary": [
+      {
+        "type": "all_arrive"
+      },
+      {
+        "type": "vehicle_arrives_by",
+        "vehicle": "V1",
+        "step": 6
+      },
+      {
+        "type": "vehicle_arrives_by",
+        "vehicle": "V2",
+        "step": 5
+      },
+      {
+        "type": "vehicle_arrives_by",
+        "vehicle": "V3",
+        "step": 5
+      }
+    ],
+    "secondary": [
+      {
+        "type": "max_total_delay",
+        "value": 3,
+        "tier": 2
+      },
+      {
+        "type": "interventions_at_most",
+        "value": 1,
+        "tier": 3
+      }
+    ]
+  },
+  "maxSteps": 40,
+  "referenceSolution": [
+    {
+      "type": "priority",
+      "target": "C",
+      "params": {
+        "approach": "sN"
+      }
+    }
+  ]
+}
