@@ -1,10 +1,10 @@
 {
   "id": "L003",
   "chapter": "C2",
-  "title": "Commuters and Buses",
-  "scenario": "A bus convoy runs down the avenue and always wins right-of-way. Two commuters must still get through on time.",
-  "learningOutcome": "Explicit priority overrides vehicle class; a change at one junction changes timing downstream.",
-  "difficulty": 3,
+  "title": "Crossroads",
+  "scenario": "Your commuter car meets two buses at the same junction. One change gives it the way through.",
+  "learningOutcome": "Priority at a single junction on a larger map: find which junction matters.",
+  "difficulty": 2,
   "nodes": [
     {
       "id": "AN",
@@ -911,41 +911,34 @@
   },
   "vehicles": [
     {
-      "id": "X1",
-      "type": "bus",
+      "id": "V1",
+      "type": "car",
       "origin": "AN",
-      "destination": "CS"
+      "destination": "DS"
     },
     {
-      "id": "X2",
+      "id": "V2",
       "type": "bus",
-      "origin": "AN",
-      "destination": "CS",
-      "spawnStep": 2
-    },
-    {
-      "id": "X3",
-      "type": "bus",
-      "origin": "BN",
+      "origin": "BE",
       "destination": "DS",
       "spawnStep": 3
     },
     {
-      "id": "P1",
-      "type": "car",
-      "origin": "AW",
-      "destination": "BE"
+      "id": "V3",
+      "type": "bus",
+      "origin": "DS",
+      "destination": "AW"
     },
     {
-      "id": "P2",
+      "id": "V4",
       "type": "car",
-      "origin": "CW",
+      "origin": "BE",
       "destination": "DE",
-      "spawnStep": 3
+      "spawnStep": 4
     }
   ],
   "interventions": {
-    "budget": 2,
+    "budget": 1,
     "available": [
       {
         "type": "priority",
@@ -965,37 +958,25 @@
       },
       {
         "type": "vehicle_arrives_by",
-        "vehicle": "P1",
-        "step": 6
-      },
-      {
-        "type": "vehicle_arrives_by",
-        "vehicle": "P2",
+        "vehicle": "V1",
         "step": 7
       }
     ],
     "secondary": [
       {
         "type": "max_total_delay",
-        "value": 3,
+        "value": 4,
         "tier": 2
       },
       {
-        "type": "max_wait",
-        "value": 1,
+        "type": "max_total_delay",
+        "value": 3,
         "tier": 3
       }
     ]
   },
-  "maxSteps": 60,
+  "maxSteps": 40,
   "referenceSolution": [
-    {
-      "type": "priority",
-      "target": "A",
-      "params": {
-        "approach": "tAW"
-      }
-    },
     {
       "type": "priority",
       "target": "B",
@@ -1003,5 +984,6 @@
         "approach": "AB"
       }
     }
-  ]
+  ],
+  "hint": "Look at the \"why traffic waited\" list: the junction where your vehicle waited is the one to change."
 }

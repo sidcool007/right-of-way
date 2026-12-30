@@ -999,5 +999,6 @@
         "direction": "ab"
       }
     }
-  ]
+  ],
+  "hint": "Vehicles always take the quickest road. If you close a road in one direction, everyone who used it must find another way."
 }

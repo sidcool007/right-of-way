@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 - Bridge level and onboarding
+- New L003 "Crossroads" (single priority change on the grid) fills the difficulty cliff found by the blind-odds proxy
+  (L002 22% -> L003 2%). Levels are now L001-L006; blind odds 40 / 22 / 12 / 1.8 / 0.7 / 1.8 %.
+- Per-level hints (shown after a failed run, mechanic-level only; validator requires one), dismissible first-run how-to card,
+  reduced-motion support (starts paused, step-through).
+- `tools/e2e-web.cjs`: optional Playwright check that solves every level through the UI, checks hints, tap targets, budget message, reduced motion.
+
 ## 0.2.0 - Milestones 2-3 + browser prototype
 - Levels L002-L005 on a 2x2 junction grid (one-way detour, priority ripple across junctions, combined reroute + priority,
   3-slot crisis). Every level: baseline fails, >= 2 distinct minimal solutions, three-star path exists.

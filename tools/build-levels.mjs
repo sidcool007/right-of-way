@@ -6,7 +6,16 @@ import { junction, grid2x2 } from './lib.mjs';
 
 const outDir = process.argv[2] ? new URL(`file://${process.argv[2]}/`) : new URL('../data/levels/', import.meta.url);
 mkdirSync(outDir, { recursive: true });
-const write = (name, level) => writeFileSync(new URL(name, outDir), JSON.stringify(level, null, 2) + '\n');
+// Nudges shown after a failed run: they point at the mechanic, never at the answer.
+const HINTS = {
+  L001: 'When two vehicles want to cross each other\'s path, only one goes. Vehicle type decides by default - priority overrides it.',
+  L002: 'Vehicles always take the quickest road. If you close a road in one direction, everyone who used it must find another way.',
+  L003: 'Look at the "why traffic waited" list: the junction where your vehicle waited is the one to change.',
+  L004: 'A change at one junction shifts when vehicles reach the next one. Try fixing the first delay and re-run.',
+  L005: 'Fixing a jam can create a new fight further on. Use the vehicle chips to compare routes before and after.',
+  L006: 'Several answers work. Fewer changes earn more stars - try to solve it with two.',
+};
+const write = (name, level) => writeFileSync(new URL(name, outDir), JSON.stringify({ ...level, hint: HINTS[level.id] }, null, 2) + '\n');
 const v = (id, type, origin, destination, spawnStep = 1) => ({ id, type, origin, destination, ...(spawnStep !== 1 ? { spawnStep } : {}) });
 const ALL_INTERNAL = ['AB', 'CD', 'AC', 'BD'];
 const arrBy = (vehicle, step, tier) => ({ type: 'vehicle_arrives_by', vehicle, step, ...(tier ? { tier } : {}) });
@@ -52,8 +61,19 @@ write('level-002.json', base('L002', 'C1', 'Detour', 'Four vans and three cabs a
     },
   }));
 
-// ---- L003 Commuters and Buses: priority at two junctions ---------------------------------------
-write('level-003.json', base('L003', 'C2', 'Commuters and Buses', 'A bus convoy runs down the avenue and always wins right-of-way. Two commuters must still get through on time.',
+// ---- L003 Crossroads: one priority change on the grid (bridge between L002 and L004) ---------------
+write('level-003.json', base('L003', 'C2', 'Crossroads', 'Your commuter car meets two buses at the same junction. One change gives it the way through.',
+  'Priority at a single junction on a larger map: find which junction matters.', 2, {
+    body: {
+      vehicles: [v('V1', 'car', 'AN', 'DS'), v('V2', 'bus', 'BE', 'DS', 3), v('V3', 'bus', 'DS', 'AW'), v('V4', 'car', 'BE', 'DE', 4)],
+      interventions: { budget: 1, available: [{ type: 'priority', targets: ['A', 'B', 'C', 'D'] }] },
+      objectives: { primary: [{ type: 'all_arrive' }, arrBy('V1', 7)], secondary: [{ type: 'max_total_delay', value: 4, tier: 2 }, { type: 'max_total_delay', value: 3, tier: 3 }] },
+      maxSteps: 40, referenceSolution: [{ type: 'priority', target: 'B', params: { approach: 'AB' } }],
+    },
+  }));
+
+// ---- L004 Commuters and Buses: priority at two junctions ---------------------------------------
+write('level-004.json', base('L004', 'C2', 'Commuters and Buses', 'A bus convoy runs down the avenue and always wins right-of-way. Two commuters must still get through on time.',
   'Explicit priority overrides vehicle class; a change at one junction changes timing downstream.', 3, {
     body: {
       vehicles: [v('X1', 'bus', 'AN', 'CS'), v('X2', 'bus', 'AN', 'CS', 2), v('X3', 'bus', 'BN', 'DS', 3), v('P1', 'car', 'AW', 'BE'), v('P2', 'car', 'CW', 'DE', 3)],
@@ -63,8 +83,8 @@ write('level-003.json', base('L003', 'C2', 'Commuters and Buses', 'A bus convoy 
     },
   }));
 
-// ---- L004 Rush Hour: one_way + priority --------------------------------------------------------
-write('level-004.json', base('L004', 'C3', 'Rush Hour', 'Two bottleneck roads clog at rush hour. Re-route some traffic, then settle the junction fight that creates.',
+// ---- L005 Rush Hour: one_way + priority --------------------------------------------------------
+write('level-005.json', base('L005', 'C3', 'Rush Hour', 'Two bottleneck roads clog at rush hour. Re-route some traffic, then settle the junction fight that creates.',
   'Combine a reroute with a priority change: fixing one problem can create another.', 4, {
     grid: { capacities: { AB: 1, CD: 1 } },
     body: {
@@ -75,8 +95,8 @@ write('level-004.json', base('L004', 'C3', 'Rush Hour', 'Two bottleneck roads cl
     },
   }));
 
-// ---- L005 Crisis: emergency + deadline, three slots ---------------------------------------------
-write('level-005.json', base('L005', 'C8', 'Crisis', 'An ambulance must cross town while the network is jammed. You have three changes - the best answers use two.',
+// ---- L006 Crisis: emergency + deadline, three slots ---------------------------------------------
+write('level-006.json', base('L006', 'C8', 'Crisis', 'An ambulance must cross town while the network is jammed. You have three changes - the best answers use two.',
   'Multiple objectives under a limited intervention budget; mastery is solving it with fewer changes.', 5, {
     grid: { capacities: { AB: 1 } },
     body: {

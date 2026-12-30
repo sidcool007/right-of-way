@@ -1,10 +1,10 @@
 {
   "id": "L005",
-  "chapter": "C8",
-  "title": "Crisis",
-  "scenario": "An ambulance must cross town while the network is jammed. You have three changes - the best answers use two.",
-  "learningOutcome": "Multiple objectives under a limited intervention budget; mastery is solving it with fewer changes.",
-  "difficulty": 5,
+  "chapter": "C3",
+  "title": "Rush Hour",
+  "scenario": "Two bottleneck roads clog at rush hour. Re-route some traffic, then settle the junction fight that creates.",
+  "learningOutcome": "Combine a reroute with a priority change: fixing one problem can create another.",
+  "difficulty": 4,
   "nodes": [
     {
       "id": "AN",
@@ -123,7 +123,7 @@
       "id": "CD",
       "a": "C",
       "b": "D",
-      "capacity": 2,
+      "capacity": 1,
       "duration": 2
     },
     {
@@ -911,53 +911,47 @@
   },
   "vehicles": [
     {
-      "id": "EM",
-      "type": "emergency",
-      "origin": "DE",
-      "destination": "AN"
+      "id": "V1",
+      "type": "car",
+      "origin": "BN",
+      "destination": "DS"
     },
     {
       "id": "V2",
       "type": "bus",
-      "origin": "AN",
-      "destination": "CS",
-      "spawnStep": 4
+      "origin": "DE",
+      "destination": "AN",
+      "spawnStep": 2
     },
     {
       "id": "V3",
-      "type": "bus",
-      "origin": "AW",
-      "destination": "CS"
+      "type": "car",
+      "origin": "BE",
+      "destination": "DE"
     },
     {
       "id": "V4",
       "type": "car",
-      "origin": "DE",
-      "destination": "AN",
-      "spawnStep": 4
+      "origin": "AN",
+      "destination": "BN",
+      "spawnStep": 2
     },
     {
       "id": "V5",
       "type": "car",
-      "origin": "AW",
-      "destination": "DE",
-      "spawnStep": 4
+      "origin": "CW",
+      "destination": "BN"
     },
     {
       "id": "V6",
-      "type": "car",
-      "origin": "BE",
-      "destination": "CS"
-    },
-    {
-      "id": "V7",
-      "type": "car",
-      "origin": "CS",
-      "destination": "CW"
+      "type": "bus",
+      "origin": "AW",
+      "destination": "DS",
+      "spawnStep": 3
     }
   ],
   "interventions": {
-    "budget": 3,
+    "budget": 2,
     "available": [
       {
         "type": "one_way",
@@ -985,24 +979,19 @@
         "type": "all_arrive"
       },
       {
-        "type": "vehicle_arrives_by",
-        "vehicle": "EM",
-        "step": 7
-      },
-      {
         "type": "completes_by",
-        "step": 10
+        "step": 11
       }
     ],
     "secondary": [
       {
-        "type": "interventions_at_most",
-        "value": 2,
+        "type": "max_total_delay",
+        "value": 6,
         "tier": 2
       },
       {
         "type": "max_total_delay",
-        "value": 1,
+        "value": 5,
         "tier": 3
       }
     ]
@@ -1013,15 +1002,16 @@
       "type": "one_way",
       "target": "AB",
       "params": {
-        "direction": "ab"
+        "direction": "ba"
       }
     },
     {
       "type": "priority",
-      "target": "A",
+      "target": "D",
       "params": {
-        "approach": "tAW"
+        "approach": "CD"
       }
     }
-  ]
+  ],
+  "hint": "Fixing a jam can create a new fight further on. Use the vehicle chips to compare routes before and after."
 }

@@ -60,6 +60,7 @@ export function validateStructure(level) {
     if (o.vehicle && !vids.has(o.vehicle)) errors.push(`Objective references unknown vehicle "${o.vehicle}".`);
   }
   if (!(level.objectives.primary ?? []).length) errors.push('Level has no primary objective.');
+  if (!level.hint) errors.push('Level has no hint (shown after a failed run).');
   for (const t of [2, 3]) if (!(level.objectives.secondary ?? []).some((o) => o.tier === t)) errors.push(`Level defines no tier-${t} objective, so that star cannot be earned.`);
   for (const a of level.interventions?.available ?? []) {
     if (!INTERVENTION_DEFS[a.type]) errors.push(`Unknown intervention type "${a.type}".`);

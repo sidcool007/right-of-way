@@ -4,6 +4,7 @@ const SAVE_KEY = 'rowProgress';
 const TYPE_LABEL = { car: 'car', bus: 'bus', emergency: 'ambulance', heavy: 'truck' };
 const TYPE_COLOR = { car: '#5aa9ff', bus: '#ff9f43', emergency: '#ff5d5d', heavy: '#b58cff' };
 
+const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const state = { levelIdx: 0, ivs: [], selected: null, result: null, anim: null, routeFocus: null, progress: loadProgress() };
 const level = () => LEVELS[state.levelIdx];
 
@@ -199,10 +200,10 @@ canvas.addEventListener('click', (ev) => {
 function run() {
   const r = rules(); if (r.errors.length) { say(r.errors[0]); return; }
   state.result = simulate(level(), state.ivs);
-  state.anim = { t: 0.0, playing: true, speed: 1, tracks: buildTracks(state.result), last: performance.now() };
+  state.anim = { t: 0.0, playing: !REDUCED, speed: 1, tracks: buildTracks(state.result), last: performance.now() };
   $('playback').style.display = 'flex'; $('result').style.display = 'none'; $('pause').textContent = 'Pause'; $('speed').textContent = '1×';
   state.selected = null; inspect(); say('');
-  requestAnimationFrame(tick);
+  if (REDUCED) { $('pause').textContent = 'Play'; say('Reduced motion: use Step to advance one step at a time.'); caption(); draw(); } else requestAnimationFrame(tick);
 }
 function stopAnim() { state.anim = null; $('playback').style.display = 'none'; $('caption').textContent = ''; draw(); }
 function tick(now) {
@@ -232,7 +233,7 @@ function finish() {
   const noRoute = res.vehicles.filter((v) => v.failReason === 'no_route').map((v) => `${v.id} has no legal route`).join(', ');
   $('result').style.display = 'block';
   $('result').innerHTML = `${headline}<div class="tag">${res.outcome === 'completed' ? `Finished in ${res.steps} steps` : `Run ended: ${res.outcome}`} · ${state.ivs.length} change(s) · total waiting ${res.metrics.totalDelay}</div>
-    <ul>${lines}</ul>${noRoute ? `<div class="bad">${noRoute}</div>` : ''}<div class="tag" style="margin-top:8px">Why traffic waited</div><ul>${why || '<li>Nobody waited.</li>'}</ul>`;
+    <ul>${lines}</ul>${noRoute ? `<div class="bad">${noRoute}</div>` : ''}<div class="tag" style="margin-top:8px">Why traffic waited</div><ul>${why || '<li>Nobody waited.</li>'}</ul>${ev.valid ? '' : `<div class="hint">Hint: ${L.hint}</div>`}`;
 }
 $('run').onclick = run;
 $('undo').onclick = () => { stopAnim(); state.ivs.pop(); state.result = null; $('result').style.display = 'none'; say(''); renderBrief(); inspect(); draw(); };
@@ -247,6 +248,14 @@ function loadLevel(i) {
   graph = buildGraph(level()); $('result').style.display = 'none'; say('');
   renderLevels(); renderBrief(); inspect(); resize();
 }
+function howTo() {
+  let seen = false; try { seen = localStorage.getItem('rowHowTo') === '1'; } catch (e) {}
+  const box = $('howto'); if (seen) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  box.innerHTML = '<b>How to play</b><ul><li><b>1.</b> Read the goals. Vehicles (▶ start, ⚑ destination) drive on their own.</li><li><b>2.</b> Tap a junction or road to change one rule. You have a limited number of changes.</li><li><b>3.</b> Press Run and watch. Red rings mark vehicles that are waiting - the list afterwards says why.</li></ul><button id="gotit" style="margin-top:6px">Got it</button>';
+  $('gotit').onclick = () => { try { localStorage.setItem('rowHowTo', '1'); } catch (e) {} box.style.display = 'none'; };
+}
 window.addEventListener('resize', resize);
 window.__row = { state, loadLevel, run, setIv, get level() { return level(); } };
+howTo();
 loadLevel(0);

@@ -65,5 +65,5 @@ Next: multi-intersection levels (Milestone 2), timing intervention, route-oscill
 ## Milestone status
 - **Milestone 1:** met at the logic level (see docs/TEST_REPORT.md).
 - **Milestone 2:** met (multi-junction network, two intervention types, alternate routes, measurable objectives, ripple effects).
-- **Milestone 3:** machine-verified (5 levels, solutions, alternatives); human replay-motivation gate untested.
+- **Milestone 3:** machine-verified (6 levels, solutions, alternatives); human replay-motivation gate untested.
 - **Milestone 4:** not started beyond a browser prototype with session replay and local save.

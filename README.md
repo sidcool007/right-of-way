@@ -4,9 +4,9 @@ A deterministic, single-player traffic-rule puzzle: inspect a small road network
 changes, run the simulation, and see whether the network behaves as intended.
 Design: [docs/GDD.md](docs/GDD.md) - Architecture, decisions, risks: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - Evidence: [docs/TEST_REPORT.md](docs/TEST_REPORT.md)
 
-## Status: Milestones 1-3 implemented (core, rule interaction, five levels) + browser prototype
-- Engine-independent simulation core with 42 automated tests.
-- Five handcrafted levels (priority, one-way, combined, multi-objective), each machine-verified.
+## Status: Milestones 1-3 implemented (core, rule interaction, six levels) + browser prototype
+- Engine-independent simulation core with 43 automated tests.
+- Six handcrafted levels (priority, one-way, combined, multi-objective) with a smooth difficulty ramp, each machine-verified.
 - **Playable browser prototype:** open `web/index.html` (single file, no server, works offline, works in Android Chrome).
 - **Not done:** human playtests (the key unproven claim), Android packaging, audio, tutorial, polish, engine decision (Godot spike).
 
@@ -21,6 +21,7 @@ Requires Node 20+ (tested on 22). No dependencies.
     npm run validate:levels  # structure + reference solution + solution search for data/levels/*.json
     npm run build:levels     # regenerate data/levels/*.json from tools/build-levels.mjs
     npm run build:web        # regenerate web/index.html (tests fail if it is stale)
+    NODE_PATH=$(npm root -g) node tools/e2e-web.cjs      # optional browser end-to-end check (needs Playwright)
     node tools/explore.mjs data/levels/level-003.json   # designer: every intervention set and its outcome
     node tools/difficulty.mjs                           # tester: blind-guess odds per level
     node tools/search-levels.mjs mixed|crisis 600       # designer: seeded search for level candidates

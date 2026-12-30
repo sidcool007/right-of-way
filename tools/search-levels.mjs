@@ -12,19 +12,19 @@ const pick = (a) => a[Math.floor(rnd() * a.length)];
 const T = ['AN', 'AW', 'BN', 'BE', 'CW', 'CS', 'DE', 'DS'];
 
 function randomLevel() {
-  const caps = mode === 'crisis' ? { AB: 1, CD: pick([1, 2]), AC: 2, BD: pick([1, 2]) } : mode === 'deadlock' ? { AB: 1, CD: 1, AC: 1, BD: 1 } : { AB: pick([1, 2]), CD: pick([1, 2]), AC: 2, BD: 2 };
+  const caps = mode === 'p1' ? { AB: 2, CD: 2, AC: 2, BD: 2 } : mode === 'crisis' ? { AB: 1, CD: pick([1, 2]), AC: 2, BD: pick([1, 2]) } : mode === 'deadlock' ? { AB: 1, CD: 1, AC: 1, BD: 1 } : { AB: pick([1, 2]), CD: pick([1, 2]), AC: 2, BD: 2 };
   const g = grid2x2({ capacities: caps, internalDuration: mode === 'deadlock' ? 1 : 2 });
-  const n = mode === 'crisis' ? 7 : mode === 'deadlock' ? 6 + Math.floor(rnd() * 5) : 5 + Math.floor(rnd() * 2);
+  const n = mode === 'p1' ? 4 + Math.floor(rnd() * 2) : mode === 'crisis' ? 7 : mode === 'deadlock' ? 6 + Math.floor(rnd() * 5) : 5 + Math.floor(rnd() * 2);
   const vehicles = [];
   for (let i = 0; i < n; i++) {
     const o = pick(T);
     const d = pick(T.filter((x) => x !== o));
-    vehicles.push({ id: `V${i + 1}`, type: mode === 'deadlock' ? 'car' : mode === 'crisis' ? (i === 0 ? 'emergency' : i < 3 ? 'bus' : 'car') : pick(['car', 'car', 'bus', 'emergency']), origin: o, destination: d, ...(rnd() < 0.4 ? { spawnStep: 2 + Math.floor(rnd() * 3) } : {}) });
+    vehicles.push({ id: `V${i + 1}`, type: mode === 'deadlock' ? 'car' : mode === 'p1' ? pick(['car', 'bus', 'bus', 'emergency']) : mode === 'crisis' ? (i === 0 ? 'emergency' : i < 3 ? 'bus' : 'car') : pick(['car', 'car', 'bus', 'emergency']), origin: o, destination: d, ...(rnd() < 0.4 ? { spawnStep: 2 + Math.floor(rnd() * 3) } : {}) });
   }
-  const available = mode === 'deadlock'
+  const available = mode === 'p1' ? [{ type: 'priority', targets: ['A', 'B', 'C', 'D'] }] : mode === 'deadlock'
     ? [{ type: 'one_way', targets: ['AB', 'CD', 'AC', 'BD'] }]
     : [{ type: 'one_way', targets: ['AB', 'CD', 'AC', 'BD'] }, { type: 'priority', targets: ['A', 'B', 'C', 'D'] }];
-  return { id: 'S', ...g, vehicles, interventions: { budget: mode === 'deadlock' ? 1 : mode === 'crisis' ? 3 : 2, available }, objectives: { primary: [{ type: 'all_arrive' }] }, maxSteps: 80 };
+  return { id: 'S', ...g, vehicles, interventions: { budget: mode === 'deadlock' || mode === 'p1' ? 1 : mode === 'crisis' ? 3 : 2, available }, objectives: { primary: [{ type: 'all_arrive' }] }, maxSteps: 80 };
 }
 
 const done = (r) => r.outcome === 'completed' && r.vehicles.every((v) => v.state === 'ARRIVED');
@@ -37,6 +37,18 @@ for (let i = 0; i < N && found < 4; i++) {
   for (let a = 0; a < cands.length; a++) { sets.push([cands[a]]); if (level.interventions.budget > 1) for (let b = a + 1; b < cands.length; b++) { sets.push([cands[a], cands[b]]); if (level.interventions.budget > 2) for (let c = b + 1; c < cands.length; c++) sets.push([cands[a], cands[b], cands[c]]); } }
   const res = sets.map((set) => ({ set, r: simulate(level, set) })).filter((x) => x.r.outcome !== 'invalid_interventions');
   const base = res[0].r;
+  if (mode === 'p1') {
+    const key = (r) => r.vehicles.find((v) => v.id === 'V1').arrivedStep ?? 999;
+    const ok = res.filter((x) => done(x.r) && x.set.length === 1);
+    if (!ok.length) continue;
+    const eT = Math.min(...ok.map((x) => key(x.r)));
+    const pass = ok.filter((x) => key(x.r) <= eT);
+    if (key(base) > eT && pass.length >= 2 && pass.length <= 3 && base.metrics.totalDelay >= 3) {
+      found++;
+      console.log(JSON.stringify({ eT, vehicles: level.vehicles, baseV1: key(base), baseDelay: base.metrics.totalDelay, pass: pass.map((x) => `${x.set[0].target}:${x.set[0].params.approach} delay=${x.r.metrics.totalDelay}`) }));
+    }
+    continue;
+  }
   if (mode === 'crisis') {
     const em = (r) => r.vehicles.find((v) => v.id === 'V1').arrivedStep ?? 999;
     const ok = res.filter((x) => done(x.r));

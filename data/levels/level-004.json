@@ -1,10 +1,10 @@
 {
   "id": "L004",
-  "chapter": "C3",
-  "title": "Rush Hour",
-  "scenario": "Two bottleneck roads clog at rush hour. Re-route some traffic, then settle the junction fight that creates.",
-  "learningOutcome": "Combine a reroute with a priority change: fixing one problem can create another.",
-  "difficulty": 4,
+  "chapter": "C2",
+  "title": "Commuters and Buses",
+  "scenario": "A bus convoy runs down the avenue and always wins right-of-way. Two commuters must still get through on time.",
+  "learningOutcome": "Explicit priority overrides vehicle class; a change at one junction changes timing downstream.",
+  "difficulty": 3,
   "nodes": [
     {
       "id": "AN",
@@ -116,14 +116,14 @@
       "id": "AB",
       "a": "A",
       "b": "B",
-      "capacity": 1,
+      "capacity": 2,
       "duration": 2
     },
     {
       "id": "CD",
       "a": "C",
       "b": "D",
-      "capacity": 1,
+      "capacity": 2,
       "duration": 2
     },
     {
@@ -911,57 +911,42 @@
   },
   "vehicles": [
     {
-      "id": "V1",
-      "type": "car",
-      "origin": "BN",
-      "destination": "DS"
-    },
-    {
-      "id": "V2",
+      "id": "X1",
       "type": "bus",
-      "origin": "DE",
-      "destination": "AN",
-      "spawnStep": 2
-    },
-    {
-      "id": "V3",
-      "type": "car",
-      "origin": "BE",
-      "destination": "DE"
-    },
-    {
-      "id": "V4",
-      "type": "car",
       "origin": "AN",
-      "destination": "BN",
+      "destination": "CS"
+    },
+    {
+      "id": "X2",
+      "type": "bus",
+      "origin": "AN",
+      "destination": "CS",
       "spawnStep": 2
     },
     {
-      "id": "V5",
+      "id": "X3",
+      "type": "bus",
+      "origin": "BN",
+      "destination": "DS",
+      "spawnStep": 3
+    },
+    {
+      "id": "P1",
+      "type": "car",
+      "origin": "AW",
+      "destination": "BE"
+    },
+    {
+      "id": "P2",
       "type": "car",
       "origin": "CW",
-      "destination": "BN"
-    },
-    {
-      "id": "V6",
-      "type": "bus",
-      "origin": "AW",
-      "destination": "DS",
+      "destination": "DE",
       "spawnStep": 3
     }
   ],
   "interventions": {
     "budget": 2,
     "available": [
-      {
-        "type": "one_way",
-        "targets": [
-          "AB",
-          "CD",
-          "AC",
-          "BD"
-        ]
-      },
       {
         "type": "priority",
         "targets": [
@@ -979,38 +964,45 @@
         "type": "all_arrive"
       },
       {
-        "type": "completes_by",
-        "step": 11
+        "type": "vehicle_arrives_by",
+        "vehicle": "P1",
+        "step": 6
+      },
+      {
+        "type": "vehicle_arrives_by",
+        "vehicle": "P2",
+        "step": 7
       }
     ],
     "secondary": [
       {
         "type": "max_total_delay",
-        "value": 6,
+        "value": 3,
         "tier": 2
       },
       {
-        "type": "max_total_delay",
-        "value": 5,
+        "type": "max_wait",
+        "value": 1,
         "tier": 3
       }
     ]
   },
-  "maxSteps": 80,
+  "maxSteps": 60,
   "referenceSolution": [
     {
-      "type": "one_way",
-      "target": "AB",
+      "type": "priority",
+      "target": "A",
       "params": {
-        "direction": "ba"
+        "approach": "tAW"
       }
     },
     {
       "type": "priority",
-      "target": "D",
+      "target": "B",
       "params": {
-        "approach": "CD"
+        "approach": "AB"
       }
     }
-  ]
+  ],
+  "hint": "A change at one junction shifts when vehicles reach the next one. Try fixing the first delay and re-run."
 }

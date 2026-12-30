@@ -34,12 +34,14 @@ canvas { width:100%; display:block; background:#10141a; border:1px solid var(--l
 .chip { font-size:12px; padding:6px 8px; min-height:34px; }
 .stars { color:var(--gold); letter-spacing:2px; }
 #msg { color:var(--gold); min-height:1.3em; font-size:13px; }
+.hint { color:var(--gold); margin-top:8px; font-size:14px; }
 .big { font-size:22px; }
 </style>
 </head>
 <body>
 <div id="app">
   <h1>RIGHT OF WAY</h1>
+  <div class="card" id="howto" style="display:none"></div>
   <div id="levels" role="tablist" aria-label="Levels"></div>
   <div class="card" id="brief"></div>
   <div id="mapwrap"><canvas id="map" aria-label="Road network"></canvas></div>

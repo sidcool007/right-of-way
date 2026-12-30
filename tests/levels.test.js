@@ -10,7 +10,7 @@ import { junction } from '../tools/lib.mjs';
 const dir = new URL('../data/levels/', import.meta.url);
 const levels = readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(new URL(f, dir))));
 
-test('five handcrafted levels ship', () => assert.equal(levels.length, 5));
+test('six handcrafted levels ship', () => assert.equal(levels.length, 6));
 
 for (const level of levels) {
   test(`${level.id} ${level.title}: valid, needs an intervention, reference solution works, has alternatives`, () => {
@@ -23,16 +23,16 @@ for (const level of levels) {
     assert.deepEqual(checkInvariants(level, ref), []);
     const minimal = v.solutions.filter((s) => !v.solutions.some((o) => o.interventions.length < s.interventions.length && o.interventions.every((i) => s.interventions.some((j) => JSON.stringify(i) === JSON.stringify(j)))));
     assert.ok(minimal.length >= 2, `${level.id}: expected >= 2 distinct minimal solutions, got ${minimal.length}`);
-    assert.ok(v.solutions.some((s) => s.stars === 3) || level.id === 'L003', 'a three-star solution exists');
+    assert.ok(v.solutions.some((s) => s.stars === 3) || level.id === 'L004', 'a three-star solution exists');
   });
 }
 
-test('L001-L005 chapters/difficulty ramp is non-decreasing and each level has a learning outcome', () => {
+test('levels: chapters/difficulty ramp is non-decreasing and each level has a learning outcome', () => {
   levels.reduce((prev, l) => { assert.ok(l.difficulty >= prev); assert.ok(l.learningOutcome && l.scenario); return l.difficulty; }, 0);
 });
 
-test('Milestone 2: one intervention affects several vehicles across connected junctions (L003 ripple)', () => {
-  const l3 = levels.find((l) => l.id === 'L003');
+test('Milestone 2: one intervention affects several vehicles across connected junctions (L004 ripple)', () => {
+  const l3 = levels.find((l) => l.id === 'L004');
   const base = simulate(l3, []);
   const one = simulate(l3, [{ type: 'priority', target: 'A', params: { approach: 'tAW' } }]);
   const changed = base.vehicles.filter((v, i) => v.arrivedStep !== one.vehicles[i].arrivedStep).map((v) => v.id);

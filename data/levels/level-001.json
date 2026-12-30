@@ -344,5 +344,6 @@
         "approach": "sN"
       }
     }
-  ]
+  ],
+  "hint": "When two vehicles want to cross each other's path, only one goes. Vehicle type decides by default - priority overrides it."
 }
