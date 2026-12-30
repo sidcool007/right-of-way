@@ -294,3 +294,5 @@ window.addEventListener('resize', resize);
 window.__row = { state, loadLevel, run, setIv, get level() { return level(); } };
 howTo();
 loadLevel(0);
+
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});

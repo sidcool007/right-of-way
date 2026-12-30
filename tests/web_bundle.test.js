@@ -22,3 +22,24 @@ test('committed web/index.html is up to date with sources', () => {
   const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
   assert.ok(html.includes(coreBundle), 'web/index.html is stale: run `npm run build:web`');
 });
+
+test('PWA: manifest is valid, icons exist with the declared sizes, service worker cache version tracks index.html', async () => {
+  const { fnv1a } = await import('../src/core/simulation.js');
+  const root = new URL('../web/', import.meta.url);
+  const m = JSON.parse(readFileSync(new URL('manifest.webmanifest', root), 'utf8'));
+  for (const k of ['name', 'short_name', 'start_url', 'display', 'icons']) assert.ok(m[k], `manifest.${k}`);
+  assert.equal(m.display, 'standalone');
+  for (const ic of m.icons) {
+    const png = readFileSync(new URL(ic.src, root));
+    assert.equal(png.subarray(1, 4).toString(), 'PNG');
+    const [w, h] = ic.sizes.split('x').map(Number);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [w, h], ic.src);
+  }
+  const html = readFileSync(new URL('index.html', root), 'utf8');
+  const sw = readFileSync(new URL('sw.js', root), 'utf8');
+  assert.ok(sw.includes(`'${fnv1a(html)}'`), 'sw.js cache version is stale: run `npm run build:web`');
+  for (const f of sw.match(/FILES = \[(.*)\]/)[1].split(',').map((x) => x.trim().replace(/['"]/g, ''))) {
+    if (f !== './') assert.ok(readFileSync(new URL(f, root)).length > 0, `cached file ${f} exists`);
+  }
+  assert.ok(html.includes('rel="manifest"'));
+});

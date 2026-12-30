@@ -3,6 +3,7 @@
 ## Evidence gaps (most important)
 - **No human has played this.** The product thesis (rule-changing is more enjoyable than moving cars) is untested.
   Difficulty numbers in docs/TEST_REPORT.md are blind-guess odds, not player data. Star thresholds are authored, not tuned.
+- PWA installability was checked only in headless Chromium (service worker + offline), not on a real Android device; a native APK (e.g. via Capacitor) was not attempted because there is no Android SDK here and no public host has been set up.
 - No Android build, device profiling, audio, tutorial, accessibility audit with real assistive tech, or analytics.
 - Engine not chosen (Godot spike outstanding); the core is JavaScript and would need porting.
 

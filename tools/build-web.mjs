@@ -1,5 +1,6 @@
 // Bundles the engine + levels + UI into one self-contained web/index.html (no modules, works from file://).
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { fnv1a } from '../src/core/simulation.js';
 const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
 const strip = (src) => src.replace(/^import .*;\s*$/gm, '').replace(/^export (function|const|class|let) /gm, '$1 ');
@@ -10,5 +11,9 @@ const bundle = `${coreBundle}\n${read('web/app.js')}`;
 if (/<\/script>/i.test(bundle)) throw new Error('bundle contains </script>');
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   writeFileSync(new URL('web/index.html', root), read('web/template.html').replace('/*__BUNDLE__*/', () => bundle));
+  const html = read('web/index.html');
+  const version = fnv1a(html);
+  writeFileSync(new URL('web/sw.js', root), read('web/sw.template.js').replace('__VERSION__', version));
+  console.log(`wrote web/sw.js (cache row-${version})`);
   console.log(`wrote web/index.html (${bundle.length} bytes, ${levels.length} levels)`);
 }

@@ -11,6 +11,9 @@ Design: [docs/GDD.md](docs/GDD.md) - Architecture, decisions, risks: [docs/ARCHI
 - **Not done:** human playtests (the key unproven claim), Android packaging, audio, tutorial, polish, engine decision (Godot spike).
 
 ## Play
+Open `web/index.html` in a browser, or serve the `web/` folder over https (any static host) and use "Add to Home screen" in Android Chrome: it installs as an app and works fully offline (manifest + service worker; verified offline in headless Chromium).
+To try it locally: `python3 -m http.server --directory web 8000`.
+
 Open `web/index.html` in a browser. Tap a junction (square) to choose who goes first or set its traffic signal, or a road to make it one-way,
 then press Run. Tap a vehicle chip to see its planned route. Progress (stars) is saved in the browser.
 
