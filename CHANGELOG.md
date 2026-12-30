@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 - Mobile-first redesign
+Designed for one hand on a phone (checked at 320x568, 360x640, 360x740, 412x915; tablet/landscape also supported).
+- **The whole game is one screen in portrait** - no page scrolling. Goals in a one-line bar, map, a rule panel directly above the thumb-zone bar
+  (Undo / Reset / big Run; swaps to Pause / Step / speed / Skip during playback). Previously you had to scroll between choosing a rule and pressing Run.
+- Level picker, **level briefing**, results and settings are bottom sheets (Android Back closes them first). Tap the goals bar to re-open the briefing.
+- The map sizes itself to the screen *and* to the open rule panel (never below 220px). Found by screenshot: the signal panel was half hidden below the fold;
+  it is now compact (phase length in one row, green-first in one row) and a gold edge-glow hints when a panel scrolls.
+- Bigger hit areas on the map (junction 30px, road 24px at 360px), tap a start circle to preview that vehicle's route, a "Done" button leaves a panel,
+  press feedback, no text selection / long-press callouts / pull-to-refresh, safe-area insets, pixel-ratio capped at 2.5 for low-end GPUs.
+- E2E suite is now 152 checks (adds: one-screen fit and Run-on-screen at 7 sizes x 3 levels, sheets fit the viewport, real-touch map taps, signal panel fully visible at 360x640).
+
 ## 0.5.0 - Game polish pass (UI rebuilt after a multi-size audit)
 - **Layout:** landscape/tablet/desktop two-column layout (map fully visible next to the controls); map labels and hit targets scale
   with map size; every button >= 44px; level strip scrolls the current level into view. Found by audit: landscape previously pushed the map off-screen.

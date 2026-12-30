@@ -10,93 +10,116 @@
 <title>RIGHT OF WAY</title>
 <style>
 :root { --bg:#14181f; --panel:#1d232d; --line:#2b3441; --text:#e8edf4; --dim:#a3afbf; --gold:#ffc83d; --ok:#4cd08a; --bad:#ff6b6b; }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
-#app { max-width:620px; margin:0 auto; padding:8px 12px calc(24px + env(safe-area-inset-bottom)); }
-header { display:flex; min-height:44px; align-items:center; justify-content:space-between; }
-h1 { font-size:15px; letter-spacing:.18em; margin:2px 0 6px; color:var(--gold); }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { height:100%; margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; overflow:hidden; overscroll-behavior:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+/* Mobile-first: the whole game is one screen; nothing scrolls except the rule panel and sheets. */
+#app { display:flex; flex-direction:column; height:100vh; height:100dvh; max-width:640px; margin:0 auto; padding:max(6px, env(safe-area-inset-top)) 10px 0; }
+#top { display:flex; gap:8px; align-items:center; flex:none; }
+#levelBtn { flex:1; display:flex; justify-content:space-between; align-items:center; text-align:left; min-width:0; }
+#levelBtn .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+h1 { font-size:12px; letter-spacing:.2em; margin:0; color:var(--gold); }
 h2 { font-size:18px; margin:0 0 2px; }
 .tag { color:var(--dim); font-size:12.5px; }
-.card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:8px 0; }
-#levels { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none; }
-#levels button { flex:0 0 auto; min-width:60px; line-height:1.25; }
-button { font:inherit; color:var(--text); background:#273041; border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-height:44px; cursor:pointer; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+button { font:inherit; color:var(--text); background:#273041; border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-height:44px; cursor:pointer; touch-action:manipulation; }
+button:active:not(:disabled) { transform:scale(.97); }
 button:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
 button:disabled { opacity:.45; cursor:default; }
 button.sel { border-color:var(--gold); background:#3a3320; }
-button.primary { background:var(--ok); color:#06210f; font-weight:700; border-color:var(--ok); flex:1.6; font-size:17px; }
+button.primary { background:var(--ok); color:#06210f; font-weight:700; border-color:var(--ok); flex:1.7; font-size:18px; }
 button.icon { min-width:44px; padding:6px 10px; font-size:20px; }
-.row { display:flex; gap:8px; flex-wrap:wrap; }
+.row { display:flex; gap:8px; }
 .row > button { flex:1; }
 ul { margin:6px 0 0; padding:0; list-style:none; }
 li { padding:3px 0; }
 li .mark { display:inline-block; width:1.4em; font-weight:700; }
 .tier { display:inline-block; width:3.4em; color:var(--gold); letter-spacing:1px; }
 .ok { color:var(--ok); } .bad { color:var(--bad); }
-#layout { display:grid; grid-template-columns:minmax(0,1fr); grid-template-areas:"levels" "brief" "map" "side"; gap:0 14px; }
-#levels { grid-area:levels; }
-#brief { grid-area:brief; } #mapcol { grid-area:map; } #side { grid-area:side; }
-canvas { width:100%; display:block; background:#10141a; border:1px solid var(--line); border-radius:12px; touch-action:manipulation; }
-#caption { min-height:2.6em; color:var(--dim); font-size:13px; margin-top:6px; }
-#coach { display:none; background:#3a3320; border:1px solid var(--gold); border-radius:12px; padding:8px 12px; margin:8px 0; }
-#coach b { color:var(--gold); }
+.stars { color:var(--gold); letter-spacing:2px; }
 .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
 .chip { font-size:13px; padding:8px 10px; min-height:44px; }
-.stars { color:var(--gold); letter-spacing:2px; }
-#msg { color:var(--gold); min-height:1.3em; font-size:13px; }
+
+/* layout: one grid, portrait = single column, wide = map | panel */
+#layout { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto minmax(0,1fr) auto auto; grid-template-areas:"goals" "coach" "map" "insp" "msg" "bar"; gap:6px 0; padding-top:6px; }
+#goals { grid-area:goals; display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:left; min-height:44px; padding:6px 10px; }
+#goals .g { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; font-size:13.5px; }
+#goals .c { flex:none; font-weight:700; }
+#coach { grid-area:coach; display:none; background:#3a3320; border:1px solid var(--gold); border-radius:12px; padding:6px 10px; font-size:14px; line-height:1.3; }
+#coach b { color:var(--gold); }
+#mapcol { grid-area:map; justify-self:center; }
+canvas { display:block; background:#10141a; border:1px solid var(--line); border-radius:12px; touch-action:manipulation; }
+#caption { color:var(--dim); font-size:12.5px; line-height:1.25; height:2.5em; overflow:hidden; margin-top:3px; }
+#inspector { grid-area:insp; overflow-y:auto; -webkit-overflow-scrolling:touch; min-height:0; }
+#inspector.more { box-shadow:inset 0 -22px 14px -14px rgba(255,200,61,.55); }
+.seg { flex-wrap:nowrap; } .seg .chip { flex:1; min-width:0; padding:8px 4px; }
+#opts.seg { flex-wrap:wrap; } #opts.seg .chip { flex:1 1 30%; }
+#msg { grid-area:msg; color:var(--gold); font-size:13px; min-height:0; }
+#msg:empty { display:none; }
+#bar { grid-area:bar; padding:6px 0 max(8px, env(safe-area-inset-bottom)); background:var(--bg); }
+#playback { display:none; }
+#howto { position:fixed; inset:0; z-index:20; background:var(--bg); display:none; align-items:center; justify-content:center; padding:20px; }
+#howto .card { width:min(420px,100%); }
 .hint { color:var(--gold); margin-top:8px; font-size:14px; }
 .big { font-size:22px; }
 .glow { box-shadow:0 0 0 3px var(--gold); animation:glow 1s ease-in-out infinite alternate; }
 @keyframes glow { to { box-shadow:0 0 0 7px rgba(255,200,61,.25); } }
-@media (prefers-reduced-motion: reduce) { .glow { animation:none; } }
 .pop { animation:pop .5s ease-out; }
 @keyframes pop { 0% { transform:scale(.6); opacity:0 } 70% { transform:scale(1.12) } 100% { transform:scale(1); opacity:1 } }
 details summary { cursor:pointer; min-height:44px; display:flex; align-items:center; color:var(--dim); }
-#settings { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; padding:16px; z-index:10; }
-#settings .box { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; width:min(420px,100%); max-height:90vh; overflow:auto; }
-#settings .line { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px 0; }
-@media (prefers-reduced-motion: reduce) { .pop { animation:none; } }
+/* sheets */
+.sheet { position:fixed; inset:0; z-index:10; display:none; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.55); }
+.sheet .box { background:var(--panel); border:1px solid var(--line); border-radius:16px 16px 0 0; padding:14px 14px max(14px, env(safe-area-inset-bottom)); width:min(560px,100%); max-height:82vh; max-height:82dvh; overflow-y:auto; }
+#result { align-items:flex-end; background:rgba(0,0,0,.35); }
+#settings, #briefing, #levelSheet { align-items:flex-end; }
+.line { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px 0; }
+#levels { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+#levels button { display:flex; justify-content:space-between; align-items:center; text-align:left; }
+@media (prefers-reduced-motion: reduce) { .pop, .glow { animation:none; } }
 /* wide or short (landscape) screens: map on the left, controls on the right */
 @media (min-width:820px), (orientation:landscape) and (max-height:560px) {
   #app { max-width:1100px; }
-  #layout { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); grid-template-areas:"map levels" "map brief" "map side"; align-items:start; }
-  #mapcol { position:sticky; top:8px; }
+  #layout { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) auto auto; grid-template-areas:"map goals" "map coach" "map insp" "map msg" "map bar"; gap:6px 14px; }
+  #mapcol { justify-self:start; align-self:start; }
+  .sheet { align-items:center; } .sheet .box { border-radius:16px; width:min(520px,92vw); }
 }
 </style>
 </head>
 <body>
 <div id="app">
-  <header><h1>RIGHT OF WAY</h1><button id="settingsBtn" class="icon" aria-label="Settings" title="Settings">⚙</button></header>
-  <div class="card" id="howto" style="display:none"></div>
+  <header id="top">
+    <button id="levelBtn" aria-haspopup="dialog" aria-label="Choose level"><span class="nm" id="levelName"></span><span><span class="stars" id="levelStars"></span> ▾</span></button>
+    <button id="settingsBtn" class="icon" aria-label="Settings" title="Settings">⚙</button>
+  </header>
   <div id="layout">
-    <div id="levels" role="group" aria-label="Levels"></div>
-    <div class="card" id="brief"></div>
+    <button id="goals" class="card" aria-label="Goals. Tap for the briefing."></button>
+    <div id="coach" role="status"></div>
     <div id="mapcol">
-      <div id="coach" role="status"></div>
       <canvas id="map" role="img" aria-label="Road network"></canvas>
       <div id="caption" aria-live="polite"></div>
     </div>
-    <div id="side">
-      <div class="card" id="inspector"><span class="tag">Tap a junction (square) to change who goes first or set its signal, or a road to make it one-way. Tap a vehicle chip to see its route.</span></div>
-      <div id="msg" role="status"></div>
+    <div id="inspector" class="card"></div>
+    <div id="msg" role="status"></div>
+    <nav id="bar" aria-label="Controls">
       <div class="row" id="controls">
         <button id="undo">Undo</button>
         <button id="reset">Reset</button>
         <button id="run" class="primary">▶ Run</button>
       </div>
-      <div class="row" id="playback" style="margin-top:8px;display:none">
+      <div class="row" id="playback">
         <button id="pause">Pause</button>
         <button id="step">Step</button>
         <button id="speed">1×</button>
-        <button id="skip">Skip</button>
+        <button id="skip" class="primary" style="flex:1.2">Skip ▸▸</button>
       </div>
-      <div class="chips" id="vehicles"></div>
-      <details id="targets"><summary>All junctions and roads (list)</summary><div class="chips" id="targetChips"></div></details>
-      <div class="card" id="result" style="display:none" tabindex="-1"></div>
-    </div>
+    </nav>
   </div>
 </div>
-<div id="settings" role="dialog" aria-modal="true" aria-label="Settings">
+
+<div id="howto"><div class="card"></div></div>
+<div class="sheet" id="levelSheet" role="dialog" aria-modal="true" aria-label="Levels"><div class="box"><h2>Levels</h2><div id="levels" role="group" aria-label="Levels"></div><button id="closeLevels" style="width:100%;margin-top:10px">Close</button></div></div>
+<div class="sheet" id="briefing" role="dialog" aria-modal="true" aria-label="Level briefing"><div class="box"><div id="briefBody"></div><button id="startBtn" class="primary" style="width:100%;margin-top:12px">Start</button></div></div>
+<div class="sheet" id="result" role="dialog" aria-label="Result"><div class="box" id="resultBody" tabindex="-1"></div></div>
+<div class="sheet" id="settings" role="dialog" aria-modal="true" aria-label="Settings">
   <div class="box">
     <h2>Settings</h2>
     <div class="line"><span>Sound</span><button id="optSound" aria-pressed="true"></button></div>
@@ -684,13 +707,22 @@ function saveProgress() { writeJSON(SAVE_KEY, state.progress); }
 const canvas = $('map'); const ctx = canvas.getContext('2d');
 let W = 360, graph = null;
 function resize() {
-  const col = $('mapcol'); let w = col.clientWidth || 360;
-  const wide = innerWidth >= 820 || (innerWidth > innerHeight && innerHeight <= 560);
-  if (wide) w = Math.min(w, innerHeight - Math.max(0, col.getBoundingClientRect().top + scrollY) - 12);
-  w = Math.max(260, Math.min(w, 720));
-  const dpr = window.devicePixelRatio || 1;
+  const lay = $('layout'), mc = $('mapcol'), wide = innerWidth >= 820 || (innerWidth > innerHeight && innerHeight <= 560);
+  const h = (id) => { const e = $(id); return e && e.offsetParent !== null ? e.getBoundingClientRect().height + 6 : 0; };
+  const cap = 2.5 * 12.5 * 1.25 + 3; // caption height
+  let w;
+  if (wide) { w = Math.min(lay.clientWidth * 0.55, lay.clientHeight - cap); }
+  else {
+    const fixed = h('goals') + h('coach') + h('msg') + h('bar') + cap + 6;
+    const base = innerHeight < 620 ? 120 : 150, need = state.selected ? $('inspector').scrollHeight + 4 : 0;
+    const inspectorMin = Math.min(Math.max(base, need), Math.max(base, Math.floor(innerHeight * 0.36))); // an open rule panel gets the room it needs
+    w = Math.min(lay.clientWidth, lay.clientHeight - fixed - inspectorMin);
+  }
+  w = Math.floor(Math.max(220, Math.min(w, 720)));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   W = w; canvas.width = Math.round(w * dpr); canvas.height = Math.round(w * dpr);
-  canvas.style.width = w + 'px'; canvas.style.height = w + 'px'; canvas.style.margin = '0 auto'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
+  canvas.style.width = w + 'px'; canvas.style.height = w + 'px'; mc.style.width = w + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
 }
 const FS = (n) => Math.round(Math.max(n, (W / 360) * n) * 10) / 10;
 const P = (id) => { const l = level().layout[id]; return [l[0] * W, l[1] * W]; };
@@ -826,104 +858,124 @@ function drawVehicle(p, v) {
 const tut = { active: false, step: 0 };
 const TUT = [
   { html: '<b>Welcome.</b> Vehicles drive on their own. Press <b>Run</b> to watch what happens.', btn: 'run' },
-  { html: 'The buses (orange) arrived too late. At junction <b>C</b> the ambulance wins by default. <b>Tap junction C</b> to change who goes first.', pulse: 'C' },
+  { html: 'The buses (orange) were late. At junction <b>C</b> the ambulance wins by default. <b>Tap junction C</b>.', pulse: 'C' },
   { html: 'Choose <b>★ from N</b>: traffic from the north now goes first, even ahead of the ambulance.' },
   { html: 'Now press <b>Run</b> again.', btn: 'run' },
-  { html: '<b>Solved!</b> Priority overrides vehicle type. Later levels add one-way roads and traffic signals. Tap <b>Next level</b> when ready.' },
+  { html: '<b>Solved!</b> Priority overrides vehicle type. Later levels add one-way roads and signals.' },
 ];
 function tutShow() {
   const box = $('coach'), st = TUT[tut.step];
   document.querySelectorAll('.glow').forEach((b) => b.classList.remove('glow'));
-  if (!tut.active || !st) { box.style.display = 'none'; state.pulse = null; return; }
-  box.style.display = 'block'; box.innerHTML = `${st.html} <button class="chip" id="tutSkip" style="margin-left:6px">Skip tutorial</button>`;
+  if (!tut.active || !st) { box.style.display = 'none'; state.pulse = null; resize(); return; }
+  box.style.display = 'block'; box.innerHTML = `${st.html} <button class="chip" id="tutSkip" style="min-height:36px;padding:4px 8px">Skip</button>`;
   $('tutSkip').onclick = tutEnd; state.pulse = st.pulse ? { ix: st.pulse } : null;
   if (st.btn) $(st.btn).classList.add('glow');
-  draw();
+  resize();
 }
 function tutEnd() { tut.active = false; writeJSON(TUT_KEY, 'done'); tutShow(); }
-function tutStart() { tut.active = true; tut.step = 0; if (state.levelIdx !== 0) loadLevel(0); else { state.ivs = []; state.result = null; $('result').style.display = 'none'; renderBrief(); inspect(); draw(); } tutShow(); }
+function tutStart() { tut.active = true; tut.step = 0; closeSheets(); if (state.levelIdx !== 0) loadLevel(0); else { state.ivs = []; state.result = null; hideResult(); renderBrief(); inspect(); draw(); } tutShow(); }
 function tutEvent(name, data) {
   if (!tut.active) return;
-  if (name === 'run-finished') { if (tut.step === 0 && !data.valid) tut.step = 1; else if (tut.step === 3) tut.step = data.valid ? 4 : 1; else if (tut.step === 1 && data.valid) tut.step = 4; if (tut.step === 4 && !data.valid) tut.step = 1; }
+  if (name === 'run-finished') { if (tut.step === 0 && !data.valid) tut.step = 1; else if (tut.step === 3) tut.step = data.valid ? 4 : 1; else if (tut.step === 1 && data.valid) tut.step = 4; if (tut.step === 4) writeJSON(TUT_KEY, 'done'); }
   else if (name === 'select-ix' && data === 'C' && tut.step === 1) tut.step = 2;
   else if (name === 'iv-set' && tut.step === 2 && data.type === 'priority' && data.target === 'C') { if (data.params && data.params.approach === 'sN') tut.step = 3; else say('Try the north road: ★ from N.'); }
-  if (tut.step === 4 && data !== undefined && name === 'run-finished') { writeJSON(TUT_KEY, 'done'); }
   tutShow();
 }
 setInterval(() => { if (state.pulse && !state.anim) draw(); }, 90);
 
-// ---------- UI ----------
+// ---------- sheets ----------
+const sheets = ['levelSheet', 'briefing', 'result', 'settings'];
+const openSheet = (id) => { $(id).style.display = 'flex'; };
+const closeSheet = (id) => { $(id).style.display = 'none'; };
+const closeSheets = () => sheets.forEach(closeSheet);
+const sheetOpen = () => sheets.find((id) => $(id).style.display === 'flex');
+function hideResult() { closeSheet('result'); }
+
+// ---------- level chrome ----------
+function goalShort(o) { return ({ all_arrive: 'all arrive', completes_by: `done ≤${o.step}`, vehicle_arrives_by: `${o.vehicle} ≤${o.step}`, max_total_delay: `delay ≤${o.value}`, max_wait: `wait ≤${o.value}`, interventions_at_most: `≤${o.value} changes`, no_deadlock: 'no deadlock' })[o.type]; }
+function objText(o) { return ({ all_arrive: 'Every vehicle reaches its destination', completes_by: `Everyone has arrived by step ${o.step}`, vehicle_arrives_by: `${o.vehicle} arrives by step ${o.step}`, max_total_delay: `Total waiting ≤ ${o.value}`, max_wait: `Nobody waits more than ${o.value} in a row`, interventions_at_most: `Use at most ${o.value} change(s)`, no_deadlock: 'No deadlock' })[o.type]; }
 function renderLevels() {
   const box = $('levels'); box.innerHTML = '';
   LEVELS.forEach((l, i) => {
     const b = document.createElement('button'), best = state.progress.best[l.id], lock = !unlocked(i), n = best ? best.stars : 0;
     b.className = i === state.levelIdx ? 'sel' : ''; b.disabled = lock;
-    b.innerHTML = `${lock ? '🔒' : i + 1}<br><span class="stars">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span>`;
+    b.innerHTML = `<span><b>${lock ? '🔒' : i + 1}</b> &nbsp;${l.title}</span><span class="stars">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span>`;
     b.setAttribute('aria-label', `Level ${i + 1} ${l.title}${lock ? ', locked: solve the previous level or try it 3 times' : `, ${n} of 3 stars`}`);
     if (i === state.levelIdx) b.setAttribute('aria-current', 'true');
-    b.onclick = () => { Sfx.click(); loadLevel(i); }; box.appendChild(b);
+    b.onclick = () => { Sfx.click(); closeSheet('levelSheet'); loadLevel(i, true); }; box.appendChild(b);
   });
-  const cur = box.children[state.levelIdx]; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
+  const best = state.progress.best[level().id], n = best ? best.stars : 0;
+  $('levelName').textContent = `${state.levelIdx + 1}. ${level().title}`;
+  $('levelStars').textContent = '★'.repeat(n) + '☆'.repeat(3 - n);
 }
-function objText(o) { return ({ all_arrive: 'Every vehicle reaches its destination', completes_by: `Everyone has arrived by step ${o.step}`, vehicle_arrives_by: `${o.vehicle} arrives by step ${o.step}`, max_total_delay: `Total waiting ≤ ${o.value}`, max_wait: `Nobody waits more than ${o.value} in a row`, interventions_at_most: `Use at most ${o.value} change(s)`, no_deadlock: 'No deadlock' })[o.type]; }
 function renderBrief(ev) {
   const L = level(), used = state.ivs.length, budget = L.interventions.budget;
-  const mark = (i) => (ev ? (ev.primary[i].passed ? '<span class="mark ok" aria-label="met">✓</span>' : '<span class="mark bad" aria-label="not met">✗</span>') : '<span class="mark">•</span>');
-  const sec = L.objectives.secondary.map((o, i) => { const m = ev && ev.valid ? (ev.secondary[i].passed ? '<span class="ok"> ✓</span>' : '<span class="bad"> ✗</span>') : ''; return `<li><span class="tier" aria-label="${o.tier} stars">${o.tier === 2 ? '★★' : '★★★'}</span>${objText(o)}${m}</li>`; }).join('');
-  $('brief').innerHTML = `<h2>${state.levelIdx + 1}. ${L.title}</h2><div class="tag">${L.scenario}</div>
-    <ul>${L.objectives.primary.map((o, i) => `<li>${mark(i)}${objText(o)}</li>`).join('')}</ul>
+  const mk = (i) => (ev ? (ev.primary[i].passed ? 'ok' : 'bad') : '');
+  $('goals').innerHTML = `<span class="g">${L.objectives.primary.map((o, i) => `<span class="${mk(i)}">${ev ? (ev.primary[i].passed ? '✓ ' : '✗ ') : ''}${goalShort(o)}</span>`).join(' · ')}</span><span class="c">${used}/${budget} ⚙</span>`;
+  $('goals').setAttribute('aria-label', `Goals: ${L.objectives.primary.map(objText).join('; ')}. Changes used ${used} of ${budget}. Tap for the briefing.`);
+  const sec = L.objectives.secondary.map((o) => `<li><span class="tier" aria-label="${o.tier} stars">${o.tier === 2 ? '★★' : '★★★'}</span>${objText(o)}</li>`).join('');
+  $('briefBody').innerHTML = `<div class="tag">Level ${state.levelIdx + 1}</div><h2>${L.title}</h2><div class="tag">${L.scenario}</div>
+    <ul>${L.objectives.primary.map((o) => `<li><span class="mark">•</span>${objText(o)}</li>`).join('')}</ul>
     <div class="tag" style="margin-top:6px">Bonus stars</div><ul>${sec}</ul>
-    <div style="margin-top:8px"><b>Changes: ${used} / ${budget}</b></div>`;
-  $('vehicles').innerHTML = '';
-  for (const v of L.vehicles) { const b = document.createElement('button'); b.className = 'chip' + (state.routeFocus === v.id ? ' sel' : ''); b.textContent = `${v.id} ${TYPE_LABEL[v.type]} ${v.origin}→${v.destination}`; b.setAttribute('aria-pressed', state.routeFocus === v.id); b.onclick = () => { state.routeFocus = state.routeFocus === v.id ? null : v.id; renderBrief(ev); draw(); }; $('vehicles').appendChild(b); }
-  renderTargets();
+    <div style="margin-top:8px"><b>You can make up to ${budget} change${budget > 1 ? 's' : ''}.</b></div>`;
+  if (!state.selected) inspect();
 }
-function renderTargets() {
-  const L = level(), box = $('targetChips'); box.innerHTML = '';
-  const add = (label, sel) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = label; b.onclick = () => select(sel); box.appendChild(b); };
-  for (const n of L.nodes) if (n.kind === 'intersection' && L.interventions.available.some((a) => (a.type === 'priority' || a.type === 'signal') && a.targets.includes(n.id))) add(`Junction ${n.id}`, { ix: n.id });
-  for (const s of L.segments) if (L.interventions.available.some((a) => a.type === 'one_way' && a.targets.includes(s.id))) add(`Road ${s.a}–${s.b}`, { seg: s.id });
-}
-function say(m) { $('msg').textContent = m || ''; }
-function select(sel) { state.selected = sel; if (sel && sel.ix) tutEvent('select-ix', sel.ix); inspect(); draw(); }
+function say(m) { $('msg').textContent = m || ''; resize(); }
 const otherEnd = (seg, node) => (seg.a === node ? seg.b : seg.a);
 function axisOf(ixId, segIds) {
   const [cx, cy] = level().layout[ixId], seg = level().segments.find((x) => x.id === segIds[0]), [ox, oy] = level().layout[otherEnd(seg, ixId)];
   return Math.abs(oy - cy) >= Math.abs(ox - cx) ? 'vertical' : 'horizontal';
 }
 function chipBtn(parent, label, selected, fn) { const b = document.createElement('button'); b.className = 'chip' + (selected ? ' sel' : ''); b.textContent = label; b.setAttribute('aria-pressed', !!selected); b.onclick = () => { Sfx.click(); fn(); }; parent.appendChild(b); return b; }
+function select(sel) { state.selected = sel; if (sel && sel.ix) tutEvent('select-ix', sel.ix); inspect(); resize(); }
+function scrollHint() { const e = $('inspector'); e.classList.toggle('more', e.scrollHeight > e.clientHeight + 4 && e.scrollTop + e.clientHeight < e.scrollHeight - 4); }
+$('inspector').addEventListener('scroll', scrollHint);
+
+// ---------- inspector: default = vehicles + lists; selected = the rule panel ----------
+function defaultPanel(box) {
+  const L = level();
+  box.innerHTML = '<span class="tag">Tap a junction (square) or a road on the map to change a rule. Tap a start circle to preview a route.</span><div class="chips" id="vchips"></div><details id="targets"><summary>All junctions and roads (list)</summary><div class="chips" id="targetChips"></div></details>';
+  for (const v of L.vehicles) { const b = document.createElement('button'); b.className = 'chip' + (state.routeFocus === v.id ? ' sel' : ''); b.textContent = `${v.id} ${TYPE_LABEL[v.type]} ${v.origin}→${v.destination}`; b.setAttribute('aria-pressed', state.routeFocus === v.id); b.onclick = () => { state.routeFocus = state.routeFocus === v.id ? null : v.id; inspect(); draw(); }; $('vchips').appendChild(b); }
+  const tc = $('targetChips');
+  const add = (label, sel) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = label; b.onclick = () => select(sel); tc.appendChild(b); };
+  for (const n of L.nodes) if (n.kind === 'intersection' && L.interventions.available.some((a) => (a.type === 'priority' || a.type === 'signal') && a.targets.includes(n.id))) add(`Junction ${n.id}`, { ix: n.id });
+  for (const s of L.segments) if (L.interventions.available.some((a) => a.type === 'one_way' && a.targets.includes(s.id))) add(`Road ${s.a}–${s.b}`, { seg: s.id });
+}
+function doneBtn(box) { const b = document.createElement('button'); b.className = 'chip'; b.style.marginTop = '8px'; b.textContent = 'Done'; b.onclick = () => { Sfx.click(); select(null); }; box.appendChild(b); }
 function signalPanel(box, ix, id) {
   const cur = state.ivs.find((i) => i.type === 'signal' && i.target === id), ax = ix.signalGroups.map((g) => axisOf(id, g));
   const wrap = document.createElement('div');
-  wrap.innerHTML = `<b>Junction ${id} — traffic signal</b><div class="tag">Roads take turns. Each phase lasts the chosen number of steps; a vehicle on red waits even if the junction is empty.</div><div class="tag" style="margin-top:6px">Phase length</div><div class="chips" id="sigP"></div><div class="tag" style="margin-top:6px">Green first</div><div class="chips" id="sigF"></div>`;
+  wrap.innerHTML = `<b>Junction ${id} — signal</b> <span class="tag">roads take turns; red waits even if empty</span><div class="tag" style="margin-top:2px">Steps per phase</div><div class="chips seg" id="sigP"></div><div class="tag" style="margin-top:2px">Green first</div><div class="chips seg" id="sigF"></div>`;
   box.appendChild(wrap);
-  for (const p of [0, 1, 2, 3, 4]) chipBtn(wrap.querySelector('#sigP'), p ? `${p} step${p > 1 ? 's' : ''}` : 'Off', (cur ? cur.params.period : 0) === p, () => setIv('signal', id, p ? { period: p, first: cur ? cur.params.first : 0 } : null));
+  for (const p of [0, 1, 2, 3, 4]) { const bt = chipBtn(wrap.querySelector('#sigP'), p ? String(p) : 'Off', (cur ? cur.params.period : 0) === p, () => setIv('signal', id, p ? { period: p, first: cur ? cur.params.first : 0 } : null)); bt.setAttribute('aria-label', p ? `${p} step${p > 1 ? 's' : ''} per phase` : 'Signal off'); }
   [0, 1].forEach((f) => chipBtn(wrap.querySelector('#sigF'), `${ax[f]} roads`, cur && cur.params.first === f, () => setIv('signal', id, { period: cur ? cur.params.period : 2, first: f })));
 }
 function inspect() {
   const L = level(), sel = state.selected, box = $('inspector');
-  if (!sel) { box.innerHTML = '<span class="tag">Tap a junction (square) to change who goes first or set its signal, or a road to make it one-way. Tap a vehicle chip to see its route.</span>'; return; }
+  if (!sel) { defaultPanel(box); scrollHint(); return; }
   box.innerHTML = '';
   if (sel.ix) {
     const ix = L.intersections.find((i) => i.id === sel.ix), cur = state.ivs.find((i) => i.type === 'priority' && i.target === sel.ix);
     const canSignal = ix.signalGroups && L.interventions.available.some((a) => a.type === 'signal' && a.targets.includes(sel.ix));
     const hasPrio = L.interventions.available.some((a) => a.type === 'priority' && a.targets.includes(sel.ix));
-    if (!canSignal && !hasPrio) { box.innerHTML = `<b>Junction ${sel.ix}</b><div class="tag">No changes are available here in this level.</div>`; return; }
+    if (!canSignal && !hasPrio) { box.innerHTML = `<b>Junction ${sel.ix}</b><div class="tag">No changes are available here in this level.</div>`; doneBtn(box); return; }
     if (canSignal) signalPanel(box, ix, sel.ix);
-    if (canSignal && hasPrio) box.insertAdjacentHTML('beforeend', '<hr style="border:0;border-top:1px solid var(--line);margin:10px 0">');
+    if (canSignal && hasPrio) box.insertAdjacentHTML('beforeend', '<hr style="border:0;border-top:1px solid var(--line);margin:8px 0">');
     if (hasPrio) {
       const wrap = document.createElement('div');
-      wrap.innerHTML = `<b>Junction ${sel.ix} — who goes first?</b><div class="tag">Priority beats vehicle class when movements conflict. Without it: ambulance, then bus, then longer-waiting, then ID.</div><div class="chips" id="opts"></div>`;
+      wrap.innerHTML = `<b>Junction ${sel.ix} — who goes first?</b> <span class="tag">beats vehicle class</span><div class="chips seg" id="opts"></div>`;
       box.appendChild(wrap); const opts = wrap.querySelector('#opts');
       chipBtn(opts, 'Default', !cur, () => setIv('priority', sel.ix, null));
       for (const ap of [...new Set(ix.movements.map((m) => m.from))].sort()) chipBtn(opts, `★ from ${otherEnd(L.segments.find((s) => s.id === ap), sel.ix)}`, cur && cur.params.approach === ap, () => setIv('priority', sel.ix, { approach: ap }));
     }
   } else {
     const seg = L.segments.find((s) => s.id === sel.seg), cur = state.ivs.find((i) => i.type === 'one_way' && i.target === seg.id);
-    if (!L.interventions.available.some((a) => a.type === 'one_way' && a.targets.includes(seg.id))) { box.innerHTML = `<b>Road ${seg.a}–${seg.b}</b><div class="tag">This road can't be changed in this level.</div>`; return; }
-    box.innerHTML = `<b>Road ${seg.a}–${seg.b}</b><div class="tag">One-way closes the other direction. Traffic that used it re-routes (or fails if there is no other way).</div><div class="chips" id="opts"></div>`;
+    if (!L.interventions.available.some((a) => a.type === 'one_way' && a.targets.includes(seg.id))) { box.innerHTML = `<b>Road ${seg.a}–${seg.b}</b><div class="tag">This road can't be changed in this level.</div>`; doneBtn(box); return; }
+    box.innerHTML = `<b>Road ${seg.a}–${seg.b}</b><div class="tag">One-way closes the other direction; traffic re-routes (or fails if there is no other way).</div><div class="chips" id="opts"></div>`;
     for (const [lab, dir] of [['Two-way', null], [`${seg.a}→${seg.b} only`, 'ab'], [`${seg.b}→${seg.a} only`, 'ba']]) chipBtn(box.querySelector('#opts'), lab, (cur ? cur.params.direction : null) === dir, () => setIv('one_way', seg.id, dir ? { direction: dir } : null));
   }
+  doneBtn(box);
+  scrollHint();
 }
 function setIv(type, target, params) {
   stopAnim();
@@ -932,29 +984,37 @@ function setIv(type, target, params) {
   if (next.length > level().interventions.budget) { say(`No slots left (${level().interventions.budget}). Remove a change first.`); buzz(40); return; }
   const check = applyInterventions(level(), next);
   if (check.errors.length) { say(check.errors[0]); return; }
-  state.ivs = next; state.result = null; $('result').style.display = 'none'; say(''); if (params) { Sfx.place(); buzz(15); }
+  state.ivs = next; state.result = null; hideResult(); say(''); if (params) { Sfx.place(); buzz(15); }
   renderBrief(); inspect(); draw(); tutEvent('iv-set', { type, target, params });
 }
 canvas.addEventListener('click', (ev) => {
   if (state.anim && state.anim.playing) return;
   const rc = canvas.getBoundingClientRect(), x = (ev.clientX - rc.left) * (W / rc.width), y = (ev.clientY - rc.top) * (W / rc.height), L = level(), k = W / 360;
-  for (const n of L.nodes) if (n.kind === 'intersection') { const [nx, ny] = P(n.id); if (Math.abs(x - nx) < 26 * k && Math.abs(y - ny) < 26 * k) { Sfx.click(); select({ ix: n.id }); return; } }
-  let best = null, bd = 18 * k;
+  for (const n of L.nodes) if (n.kind === 'intersection') { const [nx, ny] = P(n.id); if (Math.abs(x - nx) < 30 * k && Math.abs(y - ny) < 30 * k) { Sfx.click(); select({ ix: n.id }); return; } }
+  for (const n of L.nodes) if (n.kind === 'terminal') {
+    const [nx, ny] = P(n.id);
+    if (Math.hypot(x - nx, y - ny) < 22 * k) {
+      const vs = L.vehicles.filter((v) => v.origin === n.id);
+      if (vs.length) { const i = vs.findIndex((v) => v.id === state.routeFocus); state.routeFocus = i === vs.length - 1 ? null : vs[i + 1].id; Sfx.click(); state.selected = null; inspect(); draw(); return; }
+    }
+  }
+  let best = null, bd = 24 * k;
   for (const s of L.segments) { const d = distToSeg(x, y, P(s.a), P(s.b)); if (d < bd) { bd = d; best = s; } }
   select(best ? { seg: best.id } : null);
 });
 
 // ---------- run / playback ----------
+function setBar(playing) { $('controls').style.display = playing ? 'none' : 'flex'; $('playback').style.display = playing ? 'flex' : 'none'; resize(); }
 function run() {
   const r = rules(); if (r.errors.length) { say(r.errors[0]); return; }
-  Sfx.unlock(); Sfx.click();
+  Sfx.unlock(); Sfx.click(); closeSheets();
   state.result = simulate(level(), state.ivs);
   state.anim = { t: 0.0, playing: !REDUCED, speed: 1, tracks: buildTracks(state.result), last: performance.now(), soundedStep: 0 };
-  $('playback').style.display = 'flex'; $('result').style.display = 'none'; $('pause').textContent = REDUCED ? 'Play' : 'Pause'; $('speed').textContent = '1×';
+  setBar(true); $('pause').textContent = REDUCED ? 'Play' : 'Pause'; $('speed').textContent = '1×';
   state.selected = null; inspect(); say(''); document.querySelectorAll('.glow').forEach((b) => b.classList.remove('glow'));
   if (REDUCED) { say('Reduced motion: use Step to advance one step at a time.'); caption(); draw(); } else requestAnimationFrame(tick);
 }
-function stopAnim() { state.anim = null; $('playback').style.display = 'none'; $('caption').textContent = ''; draw(); }
+function stopAnim() { state.anim = null; setBar(false); $('caption').textContent = ''; draw(); }
 function stepSounds(a) {
   const s = Math.floor(a.t);
   while (a.soundedStep < s && a.soundedStep < state.result.steps) {
@@ -976,7 +1036,7 @@ function describeWait(e) { const r = e.reason; return r.type === 'red' ? `${e.ve
 function caption() {
   const a = state.anim; if (!a) return; const s = Math.floor(a.t);
   const evs = state.result.events.filter((e) => e.step === s && ['wait', 'arrive', 'deadlock', 'no_route'].includes(e.type));
-  $('caption').innerHTML = `<b>Step ${s}</b> · ` + (evs.map((e) => (e.type === 'wait' ? describeWait(e) : e.type === 'arrive' ? `${e.vehicle} arrives` : e.type === 'deadlock' ? 'DEADLOCK' : '')).filter(Boolean).slice(0, 4).join(' · ') || 'moving');
+  $('caption').innerHTML = `<b>Step ${s}</b> · ` + (evs.map((e) => (e.type === 'wait' ? describeWait(e) : e.type === 'arrive' ? `${e.vehicle} arrives` : e.type === 'deadlock' ? 'DEADLOCK' : '')).filter(Boolean).slice(0, 3).join(' · ') || 'moving');
 }
 function finish() {
   const L = level(), res = state.result, ev = evaluateObjectives(L, res), prev = state.progress.best[L.id];
@@ -987,46 +1047,49 @@ function finish() {
   saveProgress(); renderLevels();
   const groups = {};
   for (const e of res.events) if (e.type === 'wait') { const k = `${e.vehicle}|${e.node}|${e.reason.type}|${e.reason.with || e.reason.edge || e.reason.approach}`; (groups[k] = groups[k] || { e, n: 0 }).n++; }
-  const why = Object.values(groups).sort((x, y) => y.n - x.n).slice(0, 5).map((g) => `<li>${describeWait(g.e)} <span class="tag">(${g.n} step${g.n > 1 ? 's' : ''})</span></li>`).join('');
+  const why = Object.values(groups).sort((x, y) => y.n - x.n).slice(0, 4).map((g) => `<li>${describeWait(g.e)} <span class="tag">(${g.n} step${g.n > 1 ? 's' : ''})</span></li>`).join('');
   const lines = (ev.valid ? ev.primary.concat(ev.secondary) : ev.primary).map((o) => `<li><span class="mark ${o.passed ? 'ok' : 'bad'}">${o.passed ? '✓' : '✗'}</span>${o.detail}</li>`).join('');
   const headline = ev.valid ? `<span class="big stars pop">${'★'.repeat(ev.stars)}${'☆'.repeat(3 - ev.stars)}</span> Solved${improved ? ' <span class="tag">· new best</span>' : ''}` : '<span class="big bad">Not yet</span>';
   const noRoute = res.vehicles.filter((v) => v.failReason === 'no_route').map((v) => `${v.id} has no legal route`).join(', ');
-  const next = state.levelIdx + 1 < LEVELS.length ? state.levelIdx + 1 : null;
-  const tries = state.progress.attempts[L.id] || 0;
+  const next = state.levelIdx + 1 < LEVELS.length ? state.levelIdx + 1 : null, tries = state.progress.attempts[L.id] || 0;
   let foot = '';
   if (ev.valid && next !== null) foot = `<div class="row" style="margin-top:10px">${ev.stars < 3 ? '<button id="retryBtn">Try for more stars</button>' : ''}<button id="nextBtn" class="primary">Next level →</button></div>`;
-  else if (ev.valid) foot = `<div class="tag" style="margin-top:8px">That's every level. Replay any of them for 3★ with fewer changes.</div>`;
-  else if (next !== null && tries >= 3 && !isSolved(L.id)) foot = `<div class="tag" style="margin-top:8px">Stuck? Level ${next + 1} is unlocked - you can come back to this one.</div>`;
-  $('result').style.display = 'block';
-  $('result').innerHTML = `${headline}<div class="tag">${res.outcome === 'completed' ? `Finished in ${res.steps} steps` : `Run ended: ${res.outcome}`} · ${state.ivs.length} change(s) · total waiting ${res.metrics.totalDelay}</div>
+  else if (ev.valid) foot = `<div class="tag" style="margin-top:8px">That's every level. Replay any of them for 3★ with fewer changes.</div><div class="row" style="margin-top:8px"><button id="retryBtn">Close</button></div>`;
+  else foot = `${next !== null && tries >= 3 && !isSolved(L.id) ? `<div class="tag" style="margin-top:8px">Stuck? Level ${next + 1} is unlocked - you can come back to this one.</div>` : ''}<div class="row" style="margin-top:10px"><button id="retryBtn" class="primary">Adjust rules</button></div>`;
+  $('resultBody').innerHTML = `${headline}<div class="tag">${res.outcome === 'completed' ? `Finished in ${res.steps} steps` : `Run ended: ${res.outcome}`} · ${state.ivs.length} change(s) · total waiting ${res.metrics.totalDelay}</div>
     <ul>${lines}</ul>${ev.valid ? '' : '<div class="tag">Bonus stars are judged once the main goals are met.</div>'}${noRoute ? `<div class="bad">${noRoute}</div>` : ''}<div class="tag" style="margin-top:8px">Why traffic waited</div><ul>${why || '<li>Nobody waited.</li>'}</ul>${ev.valid ? '' : `<div class="hint">Hint: ${L.hint}</div>`}${foot}`;
+  openSheet('result'); $('resultBody').scrollTop = 0;
   if (ev.valid) { Sfx.win(ev.stars); buzz([30, 60, 30]); } else { Sfx.fail(); buzz(60); }
-  const nb = $('nextBtn'); if (nb) nb.onclick = () => { Sfx.click(); loadLevel(next); window.scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' }); };
-  const rb = $('retryBtn'); if (rb) rb.onclick = () => { Sfx.click(); stopAnim(); $('result').style.display = 'none'; renderBrief(); window.scrollTo({ top: 0 }); };
+  const nb = $('nextBtn'); if (nb) nb.onclick = () => { Sfx.click(); hideResult(); loadLevel(next, true); };
+  const rb = $('retryBtn'); if (rb) rb.onclick = () => { Sfx.click(); hideResult(); stopAnim(); renderBrief(); };
   tutEvent('run-finished', { valid: ev.valid });
 }
 $('run').onclick = run;
-$('undo').onclick = () => { stopAnim(); state.ivs.pop(); state.result = null; $('result').style.display = 'none'; say(''); renderBrief(); inspect(); draw(); };
-$('reset').onclick = () => { stopAnim(); state.ivs = []; state.selected = null; state.result = null; $('result').style.display = 'none'; say(''); renderBrief(); inspect(); draw(); };
-$('pause').onclick = () => { const a = state.anim; if (!a) return; if (a.t >= state.result.steps + 0.6) { a.t = 0; a.soundedStep = 0; a.playing = true; a.last = performance.now(); $('pause').textContent = 'Pause'; requestAnimationFrame(tick); return; } a.playing = !a.playing; $('pause').textContent = a.playing ? 'Pause' : 'Play'; if (a.playing) { a.last = performance.now(); requestAnimationFrame(tick); } };
+$('undo').onclick = () => { stopAnim(); state.ivs.pop(); state.result = null; hideResult(); say(''); renderBrief(); inspect(); draw(); };
+$('reset').onclick = () => { stopAnim(); state.ivs = []; state.selected = null; state.result = null; hideResult(); say(''); renderBrief(); inspect(); draw(); };
+$('pause').onclick = () => { const a = state.anim; if (!a) return; if (a.t >= state.result.steps + 0.6) { hideResult(); a.t = 0; a.soundedStep = 0; a.playing = true; a.last = performance.now(); $('pause').textContent = 'Pause'; requestAnimationFrame(tick); return; } a.playing = !a.playing; $('pause').textContent = a.playing ? 'Pause' : 'Play'; if (a.playing) { a.last = performance.now(); requestAnimationFrame(tick); } };
 $('step').onclick = () => { const a = state.anim; if (!a) return; a.playing = false; $('pause').textContent = 'Play'; a.t = Math.min(state.result.steps + 0.6, Math.floor(a.t) + 1); stepSounds(a); caption(); draw(); if (a.t >= state.result.steps + 0.6) finish(); };
 $('speed').onclick = () => { const a = state.anim; if (!a) return; a.speed = a.speed === 1 ? 2 : a.speed === 2 ? 4 : 1; $('speed').textContent = a.speed + '×'; };
 $('skip').onclick = () => { const a = state.anim; if (!a) return; a.t = state.result.steps + 0.6; a.playing = false; caption(); draw(); finish(); };
 document.addEventListener('visibilitychange', () => { const a = state.anim; if (document.hidden && a && a.playing) { a.playing = false; $('pause').textContent = 'Play'; } });
 
-// ---------- settings ----------
+// ---------- level picker / briefing / settings ----------
+$('levelBtn').onclick = () => { Sfx.unlock(); Sfx.click(); renderLevels(); openSheet('levelSheet'); };
+$('closeLevels').onclick = () => closeSheet('levelSheet');
+$('goals').onclick = () => { if (state.anim && state.anim.playing) return; Sfx.click(); openSheet('briefing'); };
+$('startBtn').onclick = () => { Sfx.click(); closeSheet('briefing'); };
 function renderSettings() {
   const set = (id, on, label) => { const b = $(id); b.textContent = on ? `${label}: On` : `${label}: Off`; b.setAttribute('aria-pressed', on); };
   set('optSound', settings.sound, 'Sound'); set('optHaptics', settings.haptics, 'Vibration');
   $('about').textContent = `Simulation engine v${SIM_VERSION} · ${LEVELS.length} levels · progress is stored only on this device.`;
 }
-function openSettings() { renderSettings(); $('settings').style.display = 'flex'; $('closeSettings').focus(); }
-function closeSettings() { $('settings').style.display = 'none'; $('optReset').textContent = 'Reset…'; resetArmed = false; $('settingsBtn').focus(); }
 let resetArmed = false;
+function openSettings() { renderSettings(); openSheet('settings'); $('closeSettings').focus(); }
+function closeSettings() { closeSheet('settings'); $('optReset').textContent = 'Reset…'; resetArmed = false; $('settingsBtn').focus(); }
 $('settingsBtn').onclick = () => { Sfx.unlock(); openSettings(); };
 $('closeSettings').onclick = closeSettings;
-$('settings').addEventListener('click', (e) => { if (e.target === $('settings')) closeSettings(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').style.display === 'flex') closeSettings(); });
+for (const id of sheets) $(id).addEventListener('click', (e) => { if (e.target === $(id) && id !== 'result') (id === 'settings' ? closeSettings() : closeSheet(id)); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const o = sheetOpen(); if (o === 'settings') closeSettings(); else if (o) closeSheet(o); } });
 $('optSound').onclick = () => { settings.sound = !settings.sound; saveSettings(); Sfx.unlock(); Sfx.click(); renderSettings(); };
 $('optHaptics').onclick = () => { settings.haptics = !settings.haptics; saveSettings(); buzz(20); renderSettings(); };
 $('optTutorial').onclick = () => { closeSettings(); tutStart(); };
@@ -1038,32 +1101,34 @@ $('optReset').onclick = () => {
 
 function howTo() {
   const box = $('howto'); if (readJSON(TUT_KEY) === 'done') { box.style.display = 'none'; return false; }
-  box.style.display = 'block';
-  box.innerHTML = '<b>How to play</b><ul><li><b>1.</b> Read the goals. Vehicles (▶ start, ⚑ destination) drive on their own.</li><li><b>2.</b> Change one or two rules: who goes first, one-way roads, signals.</li><li><b>3.</b> Press Run. Red rings mark waiting vehicles; the list afterwards says why.</li></ul><button id="gotit" class="primary" style="margin-top:6px;width:100%">Got it - guide me through level 1</button>';
+  box.style.display = 'flex';
+  box.firstElementChild.innerHTML = '<b>How to play</b><ul><li><b>1.</b> Read the goals. Vehicles (▶ start, ⚑ destination) drive on their own.</li><li><b>2.</b> Change one or two rules: who goes first, one-way roads, signals.</li><li><b>3.</b> Press Run. Red rings mark waiting vehicles; afterwards the list says why.</li></ul><button id="gotit" class="primary" style="margin-top:10px;width:100%">Got it - guide me through level 1</button>';
   $('gotit').onclick = () => { box.style.display = 'none'; tutStart(); };
   return true;
 }
 
-function loadLevel(i) {
+function loadLevel(i, showBriefing) {
   stopAnim(); if (i !== 0 && tut.active) { tut.active = false; tutShow(); }
   state.levelIdx = i; state.ivs = []; state.selected = null; state.result = null; state.routeFocus = null;
-  graph = buildGraph(level()); $('result').style.display = 'none'; say('');
+  graph = buildGraph(level()); hideResult(); say('');
   canvas.setAttribute('aria-label', `Road network for ${level().title}: ${level().nodes.filter((n) => n.kind === 'intersection').length} junction(s) and ${level().vehicles.length} vehicles. Use the lists below the map to change rules without touching the map.`);
   renderLevels(); renderBrief(); inspect(); resize();
+  if (showBriefing && !tut.active) openSheet('briefing');
 }
-window.addEventListener('resize', resize);
-window.addEventListener('orientationchange', () => setTimeout(resize, 150));
+function sizeSoon() { resize(); setTimeout(resize, 150); }
+window.addEventListener('resize', sizeSoon);
+window.addEventListener('orientationchange', sizeSoon);
 // Android back button: close the top-most overlay / stop playback first; returning false lets the app exit.
 window.__rowBack = () => {
-  if ($('settings').style.display === 'flex') { closeSettings(); return true; }
+  const o = sheetOpen(); if (o === 'settings') { closeSettings(); return true; } if (o) { closeSheet(o); return true; }
+  if ($('howto').style.display === 'flex') return false;
   if (state.anim) { stopAnim(); return true; }
   if (tut.active) { tutEnd(); return true; }
   return false;
 };
 window.__row = { state, loadLevel, run, setIv, tut, get level() { return level(); }, settings };
 const showWelcome = howTo();
-loadLevel(0);
-if (!showWelcome && false) tutShow();
+loadLevel(0, !showWelcome);
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 </script>

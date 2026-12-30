@@ -28,6 +28,9 @@
 - Solution search is exhaustive and will not scale beyond small budgets/levels.
 
 ## Prototype UI
+- The map can shrink to 220px when a tall rule panel (signal) is open on a short phone (<=640px high); tested for legibility by screenshot only, not by people with real fingers.
+- System font-size scaling (accessibility) was not tested: layout uses fixed px text, so very large system fonts inside the Android WebView may wrap or crowd the rule panel (it scrolls, the buttons stay reachable).
+- Touch behaviour is verified with emulated touch in Chromium (taps, hit areas), not on a physical screen; gesture feel, haptic strength and sound loudness are unverified.
 - Audio is synthesised and was only checked for "does not throw" in headless Chromium; loudness/taste/mixing have never been heard by a person.
 - Colour-blind simulation and screen-reader (TalkBack) runs were not performed; accessibility is by construction (shapes + labels, list alternative, aria), not by test with assistive tech.
 - Layouts checked in headless Chromium at 320x568, 360x740, 390x844, 768x1024, 844x390 and 1280x720; no real low-end device or browser other than Chromium.

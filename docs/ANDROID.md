@@ -18,7 +18,7 @@ Every download is SHA-1 verified against Central. Each build ends with an automa
 3. Launch "Right of Way". Progress and settings are stored on the device only. The app has no internet permission.
 
 ## What the build checks (every run)
-VIBRATE is the only permission (no INTERNET) - version name/code from `package.json` (0.5.0 -> code 500) - minSdk 24 / targetSdk 34 - launcher activity declared -
+VIBRATE is the only permission (no INTERNET) - version name/code from `package.json` (e.g. 0.6.0 -> code 600) - minSdk 24 / targetSdk 34 - launcher activity declared -
 zip integrity - bundled `assets/index.html` is byte-identical to the browser-tested `web/index.html` - dex checksums valid and contains `MainActivity` + the `RowNative` bridge -
 stored entries 4-byte aligned (required to load `resources.arsc` on Android 11+) - APK signature verifies (v2).
 `npm test` additionally guards the sources (manifest permissions, WebView lock-down, bridge surface, no Java 8 language features) and `tools/e2e-web.cjs` exercises the

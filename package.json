@@ -1,6 +1,6 @@
 {
   "name": "right-of-way",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "RIGHT OF WAY - deterministic traffic-rule puzzle. Engine-independent simulation core.",
   "type": "module",
   "private": true,
