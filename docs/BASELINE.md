@@ -1,0 +1,49 @@
+# Phase 0 baseline and audit traceability
+
+**Branch:** `quality/pre-playtest-9-plus` · **Base commit:** `814b4b05f0895e5f50f50c1cb6cb37f87be5c38e` (main, 2026-12-31)
+**Runtimes:** Node v22.24.0 · Python 3.13.18 · OpenJDK 21.0.13.1 · Chromium (Playwright, headless) · no npm dependencies (devDependencies: none).
+**Reproduce:** `npm run test:report -- --e2e` (unit/integration + browser) · `npm run validate:levels` · `npm run build:web` · `npm run build:apk`.
+
+## Reconciled evidence (all numbers produced by the command shown)
+| Claim in audit | Actual at baseline | Command |
+|---|---|---|
+| 50 unit tests | **54** (audit and `docs/TEST_REPORT.md` were stale) | `npm run test:report` |
+| 152 browser checks | 152 pass, 0 fail | `npm run test:report -- --e2e` |
+| 700 stress scenarios | **1,000** seeded random scenarios: 300 junction (`simulation.test.js`) + 400 grid (`grid.test.js`) + 100 route-stability (`grid.test.js`) + 200 signal (`signal.test.js`) | seeds in those tests |
+| 7 validated levels | 7 levels, all validate | `npm run validate:levels` |
+| Artifacts | `web/index.html` 115,146 B; `android/build/right-of-way-debug.apk` 60,152 B (debug-signed, v2) | `npm run build:apk` |
+| Android application ID | `app.rightofway.game` (**placeholder**), minSdk 24, targetSdk 34 | `android/app/src/main/AndroidManifest.xml` |
+
+Smoke-only (not behavioural) checks identified: the `Sfx`/audio path is only exercised for "does not throw"; PWA offline check is manual (not in CI); `android_static.test.js` is source-text inspection, not a runtime test.
+Duplicated rule constants found: signal period range lives in three places (`rules.js` validate 1-4, `validator.js` candidates `[1,2,3]`, `web/app.js` UI 0-4); vehicle priority classes in `simulation.js` only but described again in UI text; `DEFAULT_MAX_STEPS` vs per-level `maxSteps`; visual `CROSS` is presentation-only (OK).
+
+## Audit findings verified against the code (before any fix)
+| ID | Finding | Verified? | Evidence |
+|---|---|---|---|
+| R01 | Exact-name market collision | **Cannot verify here** (no store access); treat as true | Phase 1 record |
+| R02 | Level 1 contradicts emergency narrative | **True** | baseline V1(emergency)@5, with reference @6; scenario says "without delaying the ambulance"; tutorial tells player to out-prioritise the ambulance |
+| R03 | Validator searches signal periods 1-3 only | **True** | `validator.js` `[1,2,3]` vs `rules.js` 1-4 and UI 0-4. Impact today: no shipped level has a winning period-4 solution (L004 period 4 fails), so no current solution set is wrong - the *guarantee* was missing |
+| R04 | Malformed level data escapes validation | **True** | unknown fields, layout `[5,-2]`, objective `step: -3` all produced zero errors |
+| R05 | Campaign too short | True (7 levels) | `data/levels` |
+| R06 | UI prototype-like | Judgement; Phase 4 | - |
+| R07 | Accessibility gaps | Partly verified: no focus trap/restore in sheets, `pulse` loop ignores reduced motion | `web/app.js` (`setInterval` pulse, no trap) |
+| R08 | Android production unknown | True | placeholder ID, debug key, APK only, never on a device |
+| R11 | Test report not reproducible | **True** (and now fixed) | stale counts; fixed by `tools/test-report.mjs` |
+| R12 | PWA orientation mismatch | **True** | manifest `"orientation": "portrait"` while landscape layout exists |
+| - | README said six levels | **True** (fixed in this phase) | README line 9, `docs/ARCHITECTURE.md` |
+
+## Traceability: audit finding -> work item
+| Finding | Location | Fix | Test / acceptance | Phase |
+|---|---|---|---|---|
+| R02 | `data/levels/level-001.json`, `tools/build-levels.mjs`, `web/app.js` TUT, `simulation.js` priority | Emergency policy decided + canonical rules doc; Level 1 redesigned | regression: ambulance never delayed by priority intervention; L001 solutions re-verified | 1 |
+| R03 | `validator.js`, `rules.js`, `web/app.js` | Single canonical intervention definition (`SIGNAL_PERIODS`) used by engine, validator and UI | enumeration test proves every legal intervention is generated; no level solution changes unexplained | 2 |
+| R04 | `validator.js` | Strict versioned schema + semantic validation with path/value/message | negative fixture per rejected class | 2 |
+| search honesty | `validator.js` `findSolutions` | Report `complete` / `budget_exhausted`; never call exhaustion "unsolvable" | test with tiny budget | 2 |
+| Replay | `replay.js` | Shape validation, truncated/corrupt/old/unsupported files return `ok:false` | replay negative tests | 2 |
+| Invariants/matrix | `tests/` | Property tests + junction fixture matrix | all invariants pass | 2 |
+| R05/Level design | `docs/LEVEL_DESIGN_STANDARD.md` (new) | Design records, audit of 7 levels, chapter-by-chapter campaign | per-level regression IDs | 3 |
+| R06 | `web/` | Design system + screen inventory | visual-regression baselines | 4 |
+| R07 | `web/app.js` | Focus trap/restore, announcements, reduced-motion in JS | automated a11y + manual review | 5 |
+| R12/R08 | `web/manifest`, `android/` | Orientation policy, production ID, AAB, release signing | clean-checkout build | 8 |
+| R11 | CI | GitHub Actions | green from clean checkout | 10 |
+| R01 | docs | Name shortlist + screening record (blocked on legal review) | decision record | 1 |

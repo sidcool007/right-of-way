@@ -9,6 +9,7 @@
     "build:levels": "node tools/build-levels.mjs",
     "build:web": "node tools/build-web.mjs",
     "validate:levels": "node tools/validate-levels.mjs",
+    "test:report": "node tools/test-report.mjs",
     "build:apk": "python3 -I android/build_apk.py"
   }
 }

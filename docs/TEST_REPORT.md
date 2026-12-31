@@ -2,7 +2,7 @@
 
 All results below were produced by running the commands shown; nothing is claimed beyond that.
 
-## Automated: `npm test` -> 50 tests, 50 pass
+## Automated: `npm run test:report` (counts are printed by that command, not copied here)
 | Area | Coverage |
 |---|---|
 | Determinism | identical hash on repeat runs; bundle (vm) vs module hash parity on all 7 levels x {baseline, reference} |
@@ -23,7 +23,7 @@ Scripted run: load -> tap junction -> choose priority -> Run -> animate -> Skip 
 switch to L4 -> failing run shows objective detail and "why traffic waited". No console errors. Two defects found by
 inspecting screenshots and fixed: overlapping bonus-star labels; waiting vehicles overlapping at junction centre (now stop lines).
 
-## Browser end-to-end (`tools/e2e-web.cjs`, headless Chromium; strict pass/fail, 152 checks, last run: ALL PASSED)
+## Browser end-to-end (`tools/e2e-web.cjs`, headless Chromium; strict pass/fail; run `npm run test:report -- --e2e` for the current count)
 Mobile-first: at 320x568 / 360x640 / 360x740 / 412x915 / 768x1024 / 844x390 / 1280x720 on three levels each: whole game fits one screen (no page scroll), Run fully on screen, whole map visible, buttons >= 44px; sheets fit the viewport; signal panel fully visible at 360x640.
 Also covers: tutorial via real taps, locking and 3-try unlock, settings persistence, two-tap reset, corrupt save tolerance, accessible-list path, reduced motion, and layout at 320x568 / 360x740 / 768x1024 / 844x390 / 1280x720 (no horizontal scroll, full map visible in landscape, all buttons >= 44px).
 Older summary (390x844):
