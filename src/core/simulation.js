@@ -7,8 +7,9 @@
 // 10 commit atomically       11 waiting/delay counters               12 arrivals
 // 13 deadlock / step limit / completion                              14 record events
 //
-// Priority hierarchy per intersection (GDD §8.4), highest first:
-//   explicit level priority (priority intervention) > vehicle priorityClass > longer waitDuration > vehicle id.
+// Priority hierarchy per intersection (GDD §8.4; canonical in ruleset.js / docs/GAMEPLAY_RULES.md), highest first:
+//   emergency vehicle > explicit priority intervention > vehicle priorityClass > longer waitDuration > vehicle id.
+// Emergency vehicles also ignore signal phases. Neither exception overrides collision/capacity safety.
 // Safety (conflicts, capacity, permissions) is checked before priority and is never overridden by it.
 //
 // Documented simplifications (Milestone 1):
@@ -19,17 +20,13 @@
 
 import { buildGraph, findMovement, movementsConflict, signalGreen } from './roadGraph.js';
 import { applyInterventions } from './rules.js';
+import { RULES, isEmergency } from './ruleset.js';
 import { planRoute } from './routePlanner.js';
 
-export const SIM_VERSION = '1.0.0';
-export const DEFAULT_MAX_STEPS = 200;
+export const SIM_VERSION = RULES.version;
+export const DEFAULT_MAX_STEPS = RULES.defaultMaxSteps;
 
-export const VEHICLE_TYPES = {
-  car: { priorityClass: 0 },
-  bus: { priorityClass: 1 },
-  emergency: { priorityClass: 2 },
-  heavy: { priorityClass: 0 },
-};
+export const VEHICLE_TYPES = RULES.vehicleTypes;
 
 const TRANSITIONS = {
   PENDING: ['WAITING', 'FAILED'],
@@ -137,11 +134,12 @@ export function simulate(level, interventions = [], opts = {}) {
     const reserved = new Map();
     const accepted = [];
     const denied = [];
+    const emergency = (r) => (RULES.emergency.beatsExplicitPriority && isEmergency(r.v.type) ? 1 : 0);
     const favoured = (r) => (r.inEdge && rules.priority.get(r.node) === r.inEdge.segId ? 1 : 0);
     for (const node of [...byNode.keys()].sort()) {
       const ix = graph.intersections.get(node);
       const reqs = byNode.get(node).sort((a, b) =>
-        favoured(b) - favoured(a) || b.v.priorityClass - a.v.priorityClass || b.v.waitDuration - a.v.waitDuration || (a.v.id < b.v.id ? -1 : a.v.id > b.v.id ? 1 : 0));
+        emergency(b) - emergency(a) || favoured(b) - favoured(a) || b.v.priorityClass - a.v.priorityClass || b.v.waitDuration - a.v.waitDuration || (a.v.id < b.v.id ? -1 : a.v.id > b.v.id ? 1 : 0));
       const taken = [];
       for (const r of reqs) {
         const out = r.outEdge;
@@ -149,7 +147,7 @@ export function simulate(level, interventions = [], opts = {}) {
         let reason = null;
         if (!rules.allowedDirs.get(out.segId).has(out.dir) || (r.inEdge && !movement)) {
           reason = { type: 'forbidden', edge: out.id };
-        } else if (r.inEdge && rules.signals.has(r.node) && !signalGreen(ix, rules.signals.get(r.node), r.inEdge.segId, step)) {
+        } else if (r.inEdge && rules.signals.has(r.node) && !(RULES.emergency.ignoresSignals && isEmergency(r.v.type)) && !signalGreen(ix, rules.signals.get(r.node), r.inEdge.segId, step)) {
           reason = { type: 'red', approach: r.inEdge.segId };
         } else if (edgeQueues.get(out.id).length + (reserved.get(out.id) ?? 0) >= out.capacity) {
           reason = { type: 'capacity', edge: out.id };

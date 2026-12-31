@@ -5,6 +5,7 @@
 // once per type; to change it, undo and reassign (undo-before-run is a UI concern, see KNOWN_ISSUES).
 
 import { segmentDirs } from './roadGraph.js';
+import { RULES } from './ruleset.js';
 
 export const INTERVENTION_DEFS = {
   one_way: {
@@ -31,14 +32,15 @@ export const INTERVENTION_DEFS = {
     slots: 1,
     duration: 'permanent',
     undoableBeforeRun: true,
-    // params: { period: 1..4 (steps per phase), first: 0|1 (which signal group is green first) }
+    // params: { period: one of RULES.signal.periods (steps per phase), first: 0|1 (which signal group is green first) }
     validate(level, iv) {
       const ix = (level.intersections ?? []).find((i) => i.id === iv.target);
       if (!ix) return `Unknown intersection "${iv.target}".`;
       if (!ix.signalGroups) return `Intersection "${iv.target}" has no signal.`;
       const { period, first } = iv.params ?? {};
-      if (!Number.isInteger(period) || period < 1 || period > 4) return 'Signal period must be a whole number of steps from 1 to 4.';
-      if (first !== 0 && first !== 1) return 'Signal "first" must be 0 or 1.';
+      const ps = RULES.signal.periods;
+      if (!ps.includes(period)) return `Signal period must be a whole number of steps from ${ps[0]} to ${ps[ps.length - 1]}.`;
+      if (!RULES.signal.firstValues.includes(first)) return 'Signal "first" must be 0 or 1.';
       return null;
     },
     apply(level, iv, state) {

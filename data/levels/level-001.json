@@ -2,8 +2,8 @@
   "id": "L001",
   "chapter": "C1",
   "title": "First Junction",
-  "scenario": "An ambulance and two buses reach a crossing at the same moment. The bus line must stay on time without delaying the ambulance.",
-  "learningOutcome": "Priority decides who goes first when movements conflict.",
+  "scenario": "Two buses win every crossing against the commuter cars, so the commuters always arrive late. Give the commuters the way through - the buses can spare a step.",
+  "learningOutcome": "When paths cross only one vehicle goes. Buses win by default; a priority change overrides that.",
   "difficulty": 1,
   "nodes": [
     {
@@ -277,7 +277,7 @@
   "vehicles": [
     {
       "id": "V1",
-      "type": "emergency",
+      "type": "car",
       "origin": "E",
       "destination": "W"
     },
@@ -319,23 +319,28 @@
       {
         "type": "vehicle_arrives_by",
         "vehicle": "V1",
-        "step": 6
+        "step": 5
+      },
+      {
+        "type": "vehicle_arrives_by",
+        "vehicle": "V4",
+        "step": 5
       },
       {
         "type": "vehicle_arrives_by",
         "vehicle": "V2",
-        "step": 5
+        "step": 6
       },
       {
         "type": "vehicle_arrives_by",
         "vehicle": "V3",
-        "step": 5
+        "step": 6
       }
     ],
     "secondary": [
       {
         "type": "max_total_delay",
-        "value": 3,
+        "value": 2,
         "tier": 2
       },
       {
@@ -351,9 +356,9 @@
       "type": "priority",
       "target": "C",
       "params": {
-        "approach": "sN"
+        "approach": "sE"
       }
     }
   ],
-  "hint": "When two vehicles want to cross each other's path, only one goes. Vehicle type decides by default - priority overrides it."
+  "hint": "When two vehicles want to cross each other's path, only one goes. Buses beat cars by default - a priority change overrides that."
 }

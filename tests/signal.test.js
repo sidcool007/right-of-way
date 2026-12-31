@@ -72,8 +72,9 @@ test('stress: random grid traffic with signals never moves a vehicle against a r
     assert.deepEqual(checkInvariants(level, r), [], `seed ${seed}`);
     assert.equal(simulate(level, ivs).hash, r.hash);
     const graph = buildGraph(level); const rules = applyInterventions(level, ivs);
+    const typeOf = Object.fromEntries(vehicles.map((x) => [x.id, x.type]));
     for (const e of r.events) if (e.type === 'move' && e.from) {
-      const sg = rules.signals.get(e.node); if (!sg) continue;
+      const sg = rules.signals.get(e.node); if (!sg || typeOf[e.vehicle] === 'emergency') continue; // emergency vehicles ignore signals (tests/emergency.test.js)
       const seg = graph.edges.get(e.from).segId;
       assert.ok(signalGreen(graph.intersections.get(e.node), sg, seg, e.step), `seed ${seed}: ${e.vehicle} moved on red at ${e.node} step ${e.step}`);
     }

@@ -2,6 +2,7 @@
 // alternative solutions, and a trivial-solution check. Level data is validated before any simulation.
 
 import { VEHICLE_TYPES, simulate } from './simulation.js';
+import { RULES } from './ruleset.js';
 import { evaluateObjectives, OBJECTIVE_TYPES } from './objectives.js';
 import { INTERVENTION_DEFS } from './rules.js';
 
@@ -77,7 +78,7 @@ export function candidateInterventions(level) {
       if (a.type === 'one_way') {
         for (const direction of ['ab', 'ba']) out.push({ type: 'one_way', target, params: { direction } });
       } else if (a.type === 'signal') {
-        for (const period of [1, 2, 3]) for (const first of [0, 1]) out.push({ type: 'signal', target, params: { period, first } });
+        for (const period of RULES.signal.periods) for (const first of RULES.signal.firstValues) out.push({ type: 'signal', target, params: { period, first } });
       } else if (a.type === 'priority') {
         const ix = level.intersections.find((i) => i.id === target);
         for (const approach of [...new Set(ix.movements.map((m) => m.from))].sort()) out.push({ type: 'priority', target, params: { approach } });

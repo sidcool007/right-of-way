@@ -4,7 +4,7 @@ import { fnv1a } from '../src/core/simulation.js';
 const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
 const strip = (src) => src.replace(/^import .*;\s*$/gm, '').replace(/^export (function|const|class|let) /gm, '$1 ');
-const core = ['roadGraph', 'rules', 'routePlanner', 'simulation', 'objectives'].map((n) => `// ---- ${n}.js\n${strip(read(`src/core/${n}.js`))}`).join('\n');
+const core = ['ruleset', 'roadGraph', 'rules', 'routePlanner', 'simulation', 'objectives'].map((n) => `// ---- ${n}.js\n${strip(read(`src/core/${n}.js`))}`).join('\n');
 const levels = readdirSync(new URL('data/levels/', root)).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(read(`data/levels/${f}`)));
 export const coreBundle = `${core}\nconst LEVELS = ${JSON.stringify(levels)};`;
 const bundle = `${coreBundle}\n${read('web/app.js')}`;

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 (branch quality/pre-playtest-9-plus) - Phases 0-1 of CLAUDE_EXECUTION_PLAN.md
+- **Rules contract:** `docs/GAMEPLAY_RULES.md` is now the canonical rules document, machine-checked against the new single-source `src/core/ruleset.js`
+  (`tests/rules_doc.test.js`). Ruleset/simulation version **1.1.0** (old replays are refused).
+- **Emergency protection (behaviour change):** an ambulance wins every conflict against ordinary traffic even over an explicit priority, and ignores red signals;
+  it still obeys capacity, queue order and conflicts with other emergency vehicles. Fixes the Level 1 contradiction (audit R02).
+- **Level 1 redesigned** around ordinary traffic (buses beat commuter cars by default; priority overrides). Tutorial, hints, objectives, reference solution and tests updated.
+  Level 7 states the ambulance rule in its briefing. All seven levels re-validated.
+- Signal period constants now come from one place (`RULES.signal.periods`, 1-4) for engine, validator and UI (audit R03 groundwork).
+- `docs/BASELINE.md` (reproducible baseline + audit traceability), `docs/NAMING.md` (name collision record; decision BLOCKED on screening/legal review),
+  `npm run test:report` as the only authoritative source of test counts; doc drift fixed.
+
 ## 0.6.0 - Mobile-first redesign
 Designed for one hand on a phone (checked at 320x568, 360x640, 360x740, 412x915; tablet/landscape also supported).
 - **The whole game is one screen in portrait** - no page scrolling. Goals in a one-line bar, map, a rule panel directly above the thumb-zone bar

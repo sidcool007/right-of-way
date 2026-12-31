@@ -2,7 +2,7 @@
   "id": "L007",
   "chapter": "C8",
   "title": "Crisis",
-  "scenario": "An ambulance must cross town while the network is jammed. You have three changes - the best answers use two.",
+  "scenario": "An ambulance must cross town while the network is jammed. Ambulances always go first and ignore signals, but still queue behind traffic on a road. You have three changes - the best answers use two.",
   "learningOutcome": "Multiple objectives under a limited intervention budget; mastery is solving it with fewer changes.",
   "difficulty": 5,
   "nodes": [

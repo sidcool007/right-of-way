@@ -10,7 +10,7 @@ test('level 001 validates: reference solution passes, no trivial solution, alter
   const { errors, solutions } = validateLevel(level001());
   assert.deepEqual(errors, []);
   const approaches = solutions.map((s) => s.interventions[0]?.params.approach).sort();
-  assert.deepEqual(approaches, ['sN', 'sS']); // multiple legitimate solutions are accepted
+  assert.deepEqual(approaches, ['sE', 'sW']); // multiple legitimate solutions are accepted
 });
 
 test('validator rejects broken levels with specific messages', () => {
@@ -37,10 +37,10 @@ test('scoring: mandatory failure gives 0 stars regardless of optional performanc
   const fail = evaluateObjectives(level, simulate(level, []));
   assert.equal(fail.valid, false);
   assert.equal(fail.stars, 0);
-  const win = evaluateObjectives(level, simulate(level, priorityOn('sN')));
+  const win = evaluateObjectives(level, simulate(level, priorityOn('sE')));
   assert.equal(win.stars, 3);
   level.objectives.secondary[0].value = 0; // tier-2 target now unreachable
-  assert.equal(evaluateObjectives(level, simulate(level, priorityOn('sN'))).stars, 1);
+  assert.equal(evaluateObjectives(level, simulate(level, priorityOn('sE'))).stars, 1);
 });
 
 test('findSolutions respects budget 0 and enumerates deterministically', () => {
@@ -51,8 +51,8 @@ test('findSolutions respects budget 0 and enumerates deterministically', () => {
 
 test('replay round-trips through JSON and detects tampering, version and level changes', () => {
   const level = level001();
-  const result = simulate(level, priorityOn('sN'));
-  const replay = JSON.parse(JSON.stringify(recordReplay(level, priorityOn('sN'), result)));
+  const result = simulate(level, priorityOn('sE'));
+  const replay = JSON.parse(JSON.stringify(recordReplay(level, priorityOn('sE'), result)));
   assert.deepEqual(verifyReplay(level, replay), { ok: true });
   const tampered = structuredClone(replay);
   tampered.events[3].vehicle = 'V9';

@@ -25,9 +25,9 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   await p.click('#retryBtn');
   ok(/Tap junction C/.test(await p.locator('#coach').innerText()), 'coach step 2 points at junction C');
   await tapMap(p, 0.5, 0.5);
-  ok(/from N/.test(await p.locator('#coach').innerText()), 'tapping C advances the coach');
-  await p.getByRole('button', { name: /★ from N/ }).click();
-  ok(/Run.*again/.test(await p.locator('#coach').innerText()), 'choosing N advances the coach to "Run again"');
+  ok(/from E/.test(await p.locator('#coach').innerText()), 'tapping C advances the coach');
+  await p.getByRole('button', { name: /★ from E/ }).click();
+  ok(/Run.*again/.test(await p.locator('#coach').innerText()), 'choosing E advances the coach to "Run again"');
   await p.click('#run'); await p.click('#skip');
   ok(/Solved/.test(await p.locator('#result').innerText()), 'tutorial path solves level 1');
   ok(await p.locator('#nextBtn').isVisible(), 'Next level button is offered');

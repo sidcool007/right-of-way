@@ -8,7 +8,7 @@ const outDir = process.argv[2] ? new URL(`file://${process.argv[2]}/`) : new URL
 mkdirSync(outDir, { recursive: true });
 // Nudges shown after a failed run: they point at the mechanic, never at the answer.
 const HINTS = {
-  L001: 'When two vehicles want to cross each other\'s path, only one goes. Vehicle type decides by default - priority overrides it.',
+  L001: 'When two vehicles want to cross each other\'s path, only one goes. Buses beat cars by default - a priority change overrides that.',
   L002: 'Vehicles always take the quickest road. If you close a road in one direction, everyone who used it must find another way.',
   L003: 'Look at the "why traffic waited" list: the junction where your vehicle waited is the one to change.',
   L004: 'A change at one junction shifts when vehicles reach the next one. Try fixing the first delay and re-run.',
@@ -27,25 +27,27 @@ const ALL_INTERNAL = ['AB', 'CD', 'AC', 'BD'];
 const arrBy = (vehicle, step, tier) => ({ type: 'vehicle_arrives_by', vehicle, step, ...(tier ? { tier } : {}) });
 
 // ---- L001 First Junction: priority -----------------------------------------------------------
+// Rule taught: when paths cross only one vehicle goes; buses beat cars by default; a priority change overrides that for ordinary traffic.
+// (Emergency vehicles are protected and are introduced later, so this level deliberately has none.)
 {
   const arms = { N: 'sN', E: 'sE', S: 'sS', W: 'sW' };
   write('level-001.json', {
     id: 'L001', chapter: 'C1', title: 'First Junction',
-    scenario: 'An ambulance and two buses reach a crossing at the same moment. The bus line must stay on time without delaying the ambulance.',
-    learningOutcome: 'Priority decides who goes first when movements conflict.',
+    scenario: 'Two buses win every crossing against the commuter cars, so the commuters always arrive late. Give the commuters the way through - the buses can spare a step.',
+    learningOutcome: 'When paths cross only one vehicle goes. Buses win by default; a priority change overrides that.',
     difficulty: 1,
     nodes: [...['N', 'E', 'S', 'W'].map((id) => ({ id, kind: 'terminal' })), { id: 'C', kind: 'intersection' }],
     segments: ['N', 'E', 'S', 'W'].map((a) => ({ id: `s${a}`, a, b: 'C', capacity: 3, duration: 2, allowed: 'both' })),
     intersections: [junction('C', arms)],
     layout: { C: [0.5, 0.5], N: [0.5, 0.1], E: [0.9, 0.5], S: [0.5, 0.9], W: [0.1, 0.5] },
-    vehicles: [v('V1', 'emergency', 'E', 'W'), v('V2', 'bus', 'N', 'S'), v('V3', 'bus', 'S', 'N'), v('V4', 'car', 'W', 'E')],
+    vehicles: [v('V1', 'car', 'E', 'W'), v('V2', 'bus', 'N', 'S'), v('V3', 'bus', 'S', 'N'), v('V4', 'car', 'W', 'E')],
     interventions: { budget: 1, available: [{ type: 'priority', targets: ['C'] }] },
     objectives: {
-      primary: [{ type: 'all_arrive' }, arrBy('V1', 6), arrBy('V2', 5), arrBy('V3', 5)],
-      secondary: [{ type: 'max_total_delay', value: 3, tier: 2 }, { type: 'interventions_at_most', value: 1, tier: 3 }],
+      primary: [{ type: 'all_arrive' }, arrBy('V1', 5), arrBy('V4', 5), arrBy('V2', 6), arrBy('V3', 6)],
+      secondary: [{ type: 'max_total_delay', value: 2, tier: 2 }, { type: 'interventions_at_most', value: 1, tier: 3 }],
     },
     maxSteps: 40,
-    referenceSolution: [{ type: 'priority', target: 'C', params: { approach: 'sN' } }],
+    referenceSolution: [{ type: 'priority', target: 'C', params: { approach: 'sE' } }],
   });
 }
 
@@ -102,7 +104,7 @@ write('level-005.json', base('L005', 'C3', 'Rush Hour', 'Two bottleneck roads cl
   }));
 
 // ---- L006 Crisis: emergency + deadline, three slots ---------------------------------------------
-write('level-006.json', base('L006', 'C8', 'Crisis', 'An ambulance must cross town while the network is jammed. You have three changes - the best answers use two.',
+write('level-006.json', base('L006', 'C8', 'Crisis', 'An ambulance must cross town while the network is jammed. Ambulances always go first and ignore signals, but still queue behind traffic on a road. You have three changes - the best answers use two.',
   'Multiple objectives under a limited intervention budget; mastery is solving it with fewer changes.', 5, {
     grid: { capacities: { AB: 1 } },
     body: {

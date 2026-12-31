@@ -207,10 +207,10 @@ function drawVehicle(p, v) {
 const tut = { active: false, step: 0 };
 const TUT = [
   { html: '<b>Welcome.</b> Vehicles drive on their own. Press <b>Run</b> to watch what happens.', btn: 'run' },
-  { html: 'The buses (orange) were late. At junction <b>C</b> the ambulance wins by default. <b>Tap junction C</b>.', pulse: 'C' },
-  { html: 'Choose <b>★ from N</b>: traffic from the north now goes first, even ahead of the ambulance.' },
+  { html: 'The commuter cars (blue) were late: the buses (orange) win at junction <b>C</b> by default. <b>Tap junction C</b>.', pulse: 'C' },
+  { html: 'Choose <b>★ from E</b> (or W): that road now goes first, even ahead of the buses.' },
   { html: 'Now press <b>Run</b> again.', btn: 'run' },
-  { html: '<b>Solved!</b> Priority overrides vehicle type. Later levels add one-way roads and signals.' },
+  { html: '<b>Solved!</b> Priority overrides vehicle type for ordinary traffic. Later levels add one-way roads, signals and ambulances.' },
 ];
 function tutShow() {
   const box = $('coach'), st = TUT[tut.step];
@@ -227,7 +227,7 @@ function tutEvent(name, data) {
   if (!tut.active) return;
   if (name === 'run-finished') { if (tut.step === 0 && !data.valid) tut.step = 1; else if (tut.step === 3) tut.step = data.valid ? 4 : 1; else if (tut.step === 1 && data.valid) tut.step = 4; if (tut.step === 4) writeJSON(TUT_KEY, 'done'); }
   else if (name === 'select-ix' && data === 'C' && tut.step === 1) tut.step = 2;
-  else if (name === 'iv-set' && tut.step === 2 && data.type === 'priority' && data.target === 'C') { if (data.params && data.params.approach === 'sN') tut.step = 3; else say('Try the north road: ★ from N.'); }
+  else if (name === 'iv-set' && tut.step === 2 && data.type === 'priority' && data.target === 'C') { if (data.params && (data.params.approach === 'sE' || data.params.approach === 'sW')) tut.step = 3; else say('Try the east or west road: ★ from E / ★ from W.'); }
   tutShow();
 }
 setInterval(() => { if (state.pulse && !state.anim) draw(); }, 90);
@@ -296,7 +296,7 @@ function signalPanel(box, ix, id) {
   const wrap = document.createElement('div');
   wrap.innerHTML = `<b>Junction ${id} — signal</b> <span class="tag">roads take turns; red waits even if empty</span><div class="tag" style="margin-top:2px">Steps per phase</div><div class="chips seg" id="sigP"></div><div class="tag" style="margin-top:2px">Green first</div><div class="chips seg" id="sigF"></div>`;
   box.appendChild(wrap);
-  for (const p of [0, 1, 2, 3, 4]) { const bt = chipBtn(wrap.querySelector('#sigP'), p ? String(p) : 'Off', (cur ? cur.params.period : 0) === p, () => setIv('signal', id, p ? { period: p, first: cur ? cur.params.first : 0 } : null)); bt.setAttribute('aria-label', p ? `${p} step${p > 1 ? 's' : ''} per phase` : 'Signal off'); }
+  for (const p of [0, ...RULES.signal.periods]) { const bt = chipBtn(wrap.querySelector('#sigP'), p ? String(p) : 'Off', (cur ? cur.params.period : 0) === p, () => setIv('signal', id, p ? { period: p, first: cur ? cur.params.first : 0 } : null)); bt.setAttribute('aria-label', p ? `${p} step${p > 1 ? 's' : ''} per phase` : 'Signal off'); }
   [0, 1].forEach((f) => chipBtn(wrap.querySelector('#sigF'), `${ax[f]} roads`, cur && cur.params.first === f, () => setIv('signal', id, { period: cur ? cur.params.period : 2, first: f })));
 }
 function inspect() {

@@ -10,8 +10,8 @@ const moves = (r) => r.events.filter((e) => e.type === 'move');
 
 test('identical inputs produce identical events and hash (determinism)', () => {
   const level = level001();
-  const a = simulate(level, priorityOn('sN'));
-  const b = simulate(level, priorityOn('sN'));
+  const a = simulate(level, priorityOn('sE'));
+  const b = simulate(level, priorityOn('sE'));
   assert.deepEqual(a.events, b.events);
   assert.equal(a.hash, b.hash);
   assert.notEqual(simulate(level, []).hash, a.hash);
@@ -30,19 +30,20 @@ test('Milestone 1 level: 4 vehicles all arrive, state stays consistent, run term
 test('conflicting movements are never committed in the same step; non-conflicting ones are', () => {
   const r = simulate(level001(), []);
   const at3 = moves(r).filter((e) => e.step === 3 && e.node === 'C').map((e) => e.movement).sort();
-  assert.deepEqual(at3, ['C:E>W', 'C:W>E']); // opposing straights are compatible
+  assert.deepEqual(at3, ['C:N>S', 'C:S>N']); // the buses go first by class; opposing straights are compatible
   const waits = r.events.filter((e) => e.type === 'wait');
   assert.ok(waits.length > 0);
-  assert.ok(waits.every((w) => w.reason.type === 'conflict' && ['V1', 'V4'].includes(w.reason.with)));
+  assert.ok(waits.every((w) => w.reason.type === 'conflict' && ['V2', 'V3'].includes(w.reason.with)));
 });
 
-test('priority: explicit priority beats vehicle class, and class beats id (emergency first by default)', () => {
+test('priority: buses beat cars by default; an explicit priority overrides vehicle class for ordinary traffic (L001)', () => {
   const level = level001();
   const base = simulate(level, []);
-  assert.equal(base.vehicles.find((v) => v.id === 'V1').arrivedStep, 5); // emergency wins by class
-  const prio = simulate(level, priorityOn('sN'));
-  assert.equal(prio.vehicles.find((v) => v.id === 'V1').arrivedStep, 6); // explicit priority overrides class
-  assert.equal(prio.vehicles.find((v) => v.id === 'V2').arrivedStep, 5);
+  const arr = (r, id) => r.vehicles.find((v) => v.id === id).arrivedStep;
+  assert.deepEqual(['V1', 'V4', 'V2', 'V3'].map((id) => arr(base, id)), [6, 6, 5, 5]); // buses first by class
+  const prio = simulate(level, priorityOn('sE'));
+  assert.deepEqual(['V1', 'V4', 'V2', 'V3'].map((id) => arr(prio, id)), [5, 5, 6, 6]); // priority hands the way to the cars
+  for (const wrong of ['sN', 'sS']) assert.deepEqual(['V1', 'V4'].map((id) => arr(simulate(level, priorityOn(wrong)), id)), [6, 6]);
 });
 
 test('ties are broken by waitDuration then vehicle id, deterministically', () => {
