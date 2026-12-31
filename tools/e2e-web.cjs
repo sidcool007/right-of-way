@@ -19,7 +19,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   ok(/Run/.test(await p.locator('#coach').innerText()), 'coach step 1 asks to press Run');
   ok(await p.locator('#run.glow').count() === 1, 'Run button is highlighted');
   ok(!(await p.locator('#briefing').isVisible()), 'no briefing sheet on top of the guided first level');
-  ok((await disabledLevels(p)) === 6, 'only level 1 is unlocked on a fresh install');
+  ok((await disabledLevels(p)) === 9, 'only level 1 is unlocked on a fresh install');
   await p.click('#run'); await p.click('#skip');
   ok(/Not yet/.test(await p.locator('#result').innerText()), 'baseline run fails as designed (result sheet)');
   await p.click('#retryBtn');
@@ -36,10 +36,10 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   ok(await p.locator('#briefing').isVisible() && /Detour/.test(await p.locator('#briefing').innerText()), 'Next level opens the level 2 briefing');
   await p.click('#startBtn');
   ok(await p.evaluate(() => __row.state.levelIdx) === 1, 'level 2 is loaded');
-  ok((await disabledLevels(p)) === 5, 'solving level 1 unlocked level 2 only');
+  ok((await disabledLevels(p)) === 8, 'solving level 1 unlocked level 2 only');
   // ---- three failed tries unlock the next level ----
   for (let i = 0; i < 3; i++) { await p.click('#run'); await p.click('#skip'); await p.click('#retryBtn'); }
-  ok((await disabledLevels(p)) === 4, 'three failed attempts unlock the next level');
+  ok((await disabledLevels(p)) === 7, 'three failed attempts unlock the next level');
   // ---- level picker + briefing with real taps ----
   await p.click('#levelBtn'); await p.getByRole('button', { name: /Level 3/ }).click();
   ok(await p.locator('#briefing').isVisible() && /Crossroads/.test(await p.locator('#briefing').innerText()), 'picking a level shows its briefing');
@@ -65,6 +65,12 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   ok(inBrowser.version === golden.simVersion, `browser engine version ${inBrowser.version} matches golden ${golden.simVersion}`);
   ok(JSON.stringify(inBrowser.hashes) === JSON.stringify(golden.levels), 'browser (Chromium) event hashes equal Node golden hashes for every level (baseline + reference)');
 
+  // ---- hint ladder escalates with each failed attempt (and stays on the last rung) ----
+  p = await fresh();
+  const rungs = [];
+  for (let i = 0; i < 4; i++) { await p.click('#run'); await p.click('#skip'); rungs.push((await p.locator('#result .hint').innerText()).match(/Hint (\d) of 3/)[1]); await p.click('#retryBtn'); }
+  ok(JSON.stringify(rungs) === '["1","2","3","3"]', `hint ladder escalates 1 -> 2 -> 3 and holds (${rungs})`);
+
   // ---- every level: failing run shows hint; reference solution gets 3 stars; result sheet fits the screen ----
   p = await fresh();
   const N = await p.evaluate(() => LEVELS.length);
@@ -76,7 +82,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
     await p.click('#run'); await p.click('#skip');
     const t = (await p.locator('#result').innerText()).split('\n')[0];
     const fit = await p.evaluate(() => { const r = document.getElementById('resultBody').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; });
-    ok(/Hint:/.test(f) && /Not yet/.test(f) && /★★★ Solved/.test(t) && fit, `level ${i + 1}: failing run shows hint, reference solution earns 3 stars, result sheet fits the screen`);
+    ok(/Hint 1 of 3:/.test(f) && /Not yet/.test(f) && /★★★ Solved/.test(t) && fit, `level ${i + 1}: failing run shows hint, reference solution earns 3 stars, result sheet fits the screen`);
     await p.evaluate(() => document.getElementById('retryBtn') ? document.getElementById('retryBtn').click() : document.getElementById('result').style.setProperty('display', 'none'));
   }
   // accessible-list path (no canvas tapping)
@@ -121,7 +127,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   // ---- mobile layouts: the whole game is ONE screen in portrait; map beside the panel in landscape ----
   for (const [name, w, h] of [['320x568', 320, 568], ['360x640', 360, 640], ['360x740', 360, 740], ['412x915', 412, 915], ['768x1024', 768, 1024], ['844x390 landscape', 844, 390], ['1280x720', 1280, 720]]) {
     p = await fresh({ viewport: { width: w, height: h } });
-    for (const lvl of [0, 3, 6]) {
+    for (const lvl of [0, 4, 9]) {
       await p.evaluate((k) => __row.loadLevel(k), lvl);
       const m = await p.evaluate(() => { const g = (id) => document.getElementById(id).getBoundingClientRect(); const r = g('map'), run = g('run'); return { hs: document.documentElement.scrollWidth > innerWidth, vs: document.documentElement.scrollHeight > innerHeight + 1, mapW: r.width, mapTop: r.top, mapBottom: r.bottom, runBottom: run.bottom, runTop: run.top, ih: innerHeight, insp: g('inspector').height, small: [...document.querySelectorAll('button')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 0 && q.height < 43.5; }).length }; });
       const wide = w >= 820 || (w > h && h <= 560);
@@ -134,10 +140,10 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   }
   // the signal panel (tallest rule panel) must be fully usable without scrolling on a 360x640 phone
   p = await fresh({ viewport: { width: 360, height: 640 } });
-  await p.evaluate(() => __row.loadLevel(3)); await tapMap(p, 0.3, 0.3);
+  await p.evaluate(() => __row.loadLevel(4)); await tapMap(p, 0.3, 0.3); // level 5 = Fair Share (signal)
   const vis = await p.evaluate(() => { const i = document.getElementById('inspector').getBoundingClientRect(), last = [...document.querySelectorAll('#sigF button')].pop().getBoundingClientRect(), first = document.querySelector('#sigP button').getBoundingClientRect(), mapW = document.getElementById('map').getBoundingClientRect().width; return { lastIn: last.bottom <= i.bottom + 1 && last.top >= i.top, firstIn: first.top >= i.top, mapW }; });
-  ok(vis.lastIn && vis.firstIn, '360x640 L4: signal panel (phase length + green-first) fully visible without scrolling');
-  ok(vis.mapW >= 220, `360x640 L4: map still >= 220px with the signal panel open (${Math.round(vis.mapW)})`);
+  ok(vis.lastIn && vis.firstIn, '360x640 L5: signal panel (phase length + green-first) fully visible without scrolling');
+  ok(vis.mapW >= 220, `360x640 L5: map still >= 220px with the signal panel open (${Math.round(vis.mapW)})`);
   // sheets fit small screens and can scroll
   p = await fresh({ viewport: { width: 320, height: 568 } });
   await p.click('#levelBtn'); const sh = await p.evaluate(() => { const r = document.querySelector('#levelSheet .box').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; });

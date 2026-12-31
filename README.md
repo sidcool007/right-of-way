@@ -4,9 +4,9 @@ A deterministic, single-player traffic-rule puzzle: inspect a small road network
 changes, run the simulation, and see whether the network behaves as intended.
 Design: [docs/GDD.md](docs/GDD.md) - Architecture, decisions, risks: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - Evidence: [docs/TEST_REPORT.md](docs/TEST_REPORT.md)
 
-## Status: Milestones 1-3 implemented (core, rule interaction, seven levels) + mobile-first game (browser + Android APK)
+## Status: Milestones 1-3 implemented (core, rule interaction, ten levels) + mobile-first game (browser + Android APK)
 - Engine-independent simulation core with unit/integration tests and a mobile end-to-end suite. Current counts: run `npm run test:report -- --e2e` (the only authoritative source).
-- Seven handcrafted levels (priority, one-way, signal timing, combined, multi-objective) with a smooth difficulty ramp, each machine-verified.
+- Ten handcrafted levels forming Chapter 1 'Foundations' (priority, one-way, signal timing, combined, multi-objective) with a smooth difficulty ramp, each machine-verified.
 - **Playable browser prototype:** open `web/index.html` (single file, no server, works offline, works in Android Chrome).
 - **Android APK:** buildable and statically verified; not yet run on a device.
 - **Not done:** human playtests (the key unproven claim), on-device Android testing, engine decision (Godot spike), store release.

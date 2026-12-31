@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0 (branch quality/pre-playtest-9-plus) - Phase 3: Chapter 1 complete (10 levels), hint ladders, design records
+- **Three new levels** closing audit gaps: *Sirens* (emergency rule, queues), *Long Green* (signal phase length; only periods 3-4 win), *Two Steps* (two coordinated changes, bridge to the ripple exam). Campaign is now 10 levels in teaching order.
+- **Hint ladders:** every level has three escalating hints (schema field `hints`); one rung is revealed per failed attempt (UI + browser check).
+- **Docs generated from data:** `docs/LEVEL_RECORDS.md` (design record per level, freshness-tested), `docs/LEVEL_AUDIT.md`, `docs/LEVEL_DESIGN_STANDARD.md`, `docs/SCORING.md`.
+- **Fixes:** a run could be "finished" twice (Skip racing the animation frame), double-counting failed attempts (skipped a hint rung, unlocked levels early); Sirens text/hint corrected after the generated record showed the ambulance itself re-routes;
+  search tool bug (evaluated levels differed from printed ones). Long Green's reference solution is now the 3-star path.
+- Tests/e2e updated for the reordered campaign; mutation set unchanged. Run `npm run test:report -- --e2e` for counts.
+
 ## 0.8.1 (branch quality/pre-playtest-9-plus) - Phase 3 started: level audit
 - `docs/LEVEL_AUDIT.md` + `tools/audit-levels.mjs` + `tests/level_audit.test.js`: independent audit using the full legal intervention space (no trivial wins, no clone solutions,
   >= 2 distinct minimal solutions, tight thresholds, complete searches). Gaps recorded: emergency rule untaught before L007; L004 -> L005 combinatorial cliff; signal periods 3-4 never needed.

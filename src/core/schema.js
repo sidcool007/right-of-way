@@ -15,7 +15,7 @@ const isId = (x) => typeof x === 'string' && /^[A-Za-z0-9_.:-]{1,48}$/.test(x);
 const isMoveId = (x) => typeof x === 'string' && /^[A-Za-z0-9_.:>-]{1,64}$/.test(x); // movement ids look like "C:N>E"
 
 const KEYS = {
-  level: ['schemaVersion', 'id', 'chapter', 'title', 'scenario', 'learningOutcome', 'difficulty', 'hint', 'nodes', 'segments', 'intersections', 'layout', 'vehicles', 'interventions', 'objectives', 'maxSteps', 'referenceSolution', 'requiresIntervention', 'starvationLimit'],
+  level: ['schemaVersion', 'id', 'chapter', 'title', 'scenario', 'learningOutcome', 'difficulty', 'hints', 'nodes', 'segments', 'intersections', 'layout', 'vehicles', 'interventions', 'objectives', 'maxSteps', 'referenceSolution', 'requiresIntervention', 'starvationLimit'],
   node: ['id', 'kind'],
   segment: ['id', 'a', 'b', 'capacity', 'duration', 'allowed'],
   intersection: ['id', 'movements', 'conflicts', 'signalGroups'],
@@ -40,7 +40,8 @@ export function schemaIssues(level) {
   unknownKeys(level, KEYS.level, '');
   if (level.schemaVersion !== SCHEMA_VERSION) bad('/schemaVersion', level.schemaVersion, `Unsupported or missing schemaVersion; this build reads version ${SCHEMA_VERSION}.`);
   if (!isId(level.id)) bad('/id', level.id, 'Level id must be a short identifier (letters, digits, _ . : -).');
-  for (const f of ['title', 'scenario', 'learningOutcome', 'hint', 'chapter']) if (!isStr(level[f])) bad(`/${f}`, level[f], `"${f}" must be a non-empty string.`);
+  for (const f of ['title', 'scenario', 'learningOutcome', 'chapter']) if (!isStr(level[f])) bad(`/${f}`, level[f], `"${f}" must be a non-empty string.`);
+  if (!Array.isArray(level.hints) || level.hints.length !== 3 || !level.hints.every(isStr)) bad('/hints', level.hints, 'hints must be a ladder of exactly three non-empty strings (general principle, where to look, near-explicit approach).');
   if (!isInt(level.difficulty) || level.difficulty < 1 || level.difficulty > 10) bad('/difficulty', level.difficulty, 'difficulty must be an integer 1-10.');
   if (!isInt(level.maxSteps) || level.maxSteps < 1 || level.maxSteps > 10000) bad('/maxSteps', level.maxSteps, 'maxSteps must be an integer 1-10000 (every level needs a defined terminal outcome).');
   if (level.starvationLimit !== undefined && (!isInt(level.starvationLimit) || level.starvationLimit < 1)) bad('/starvationLimit', level.starvationLimit, 'starvationLimit must be an integer >= 1.');

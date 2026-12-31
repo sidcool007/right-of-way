@@ -8,7 +8,7 @@ import { lcg } from './helpers.js';
 const dir = new URL('../data/levels/', import.meta.url);
 const files = readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
 const load = (f) => JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
-const grid = () => load('level-004.json'); // grid with signals + priority + objectives with tiers
+const grid = () => load('level-005.json'); // Fair Share: grid with signals + priority + objectives with tiers
 const cross = () => load('level-001.json');
 const del = (o, k) => { delete o[k]; };
 

@@ -8,7 +8,7 @@ import { evaluateObjectives } from '../src/core/objectives.js';
 const dir = new URL('../data/levels/', import.meta.url);
 const levels = readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(new URL(f, dir), 'utf8')));
 // Deadlines that are intentionally looser than the optimum because a second valid solution must be admitted (see docs/LEVEL_AUDIT.md).
-const INTENTIONAL_SLACK = { 'L001:V2': 1, 'L001:V3': 1, 'L002:done': 4, 'L005:P1': 1 };
+const INTENTIONAL_SLACK = { 'L001:V2': 1, 'L001:V3': 1, 'L002:done': 4, 'L008:P1': 1 };
 
 for (const l of levels) {
   test(`${l.id} audit: complete search, no trivial win, distinct (non-clone) minimal solutions, tight thresholds`, () => {
@@ -45,6 +45,6 @@ test('mechanic prerequisites: every intervention type a level needs was introduc
     if (l.vehicles.some((v) => v.type === 'emergency')) types.add('emergency-rule');
     for (const t of types) { if (!taught.has(t)) { firstUse[t] = l.id; taught.add(t); } }
   }
-  assert.deepEqual(firstUse, { priority: 'L001', one_way: 'L002', signal: 'L004', 'emergency-rule': 'L007' });
-  // KNOWN GAP A1 (docs/LEVEL_AUDIT.md): the emergency rule is first used in L007. When the campaign adds an introduction level this assertion must change to the new level id.
+  assert.deepEqual(firstUse, { priority: 'L001', one_way: 'L002', 'emergency-rule': 'L004', signal: 'L005' });
+  // Audit gap A1 closed: the emergency rule is introduced by L004 'Sirens', long before the L010 finale that depends on it.
 });

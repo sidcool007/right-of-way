@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "L006",
-  "chapter": "C3",
-  "title": "Rush Hour",
-  "scenario": "Two bottleneck roads clog at rush hour. Re-route some traffic, then settle the junction fight that creates.",
-  "learningOutcome": "Combine a reroute with a priority change: fixing one problem can create another.",
+  "chapter": "C1",
+  "title": "Long Green",
+  "scenario": "Two streams share the southern crossing. Switching the signal every step or two keeps cutting both streams short - a longer green lets each platoon clear in one go.",
+  "learningOutcome": "Phase length matters: a long green lets a platoon clear; short phases fragment it.",
   "difficulty": 4,
   "nodes": [
     {
@@ -117,14 +117,14 @@
       "id": "AB",
       "a": "A",
       "b": "B",
-      "capacity": 1,
+      "capacity": 2,
       "duration": 2
     },
     {
       "id": "CD",
       "a": "C",
       "b": "D",
-      "capacity": 1,
+      "capacity": 2,
       "duration": 2
     },
     {
@@ -959,52 +959,52 @@
     },
     {
       "id": "V2",
-      "type": "bus",
-      "origin": "DE",
-      "destination": "AN",
-      "spawnStep": 2
+      "type": "car",
+      "origin": "DS",
+      "destination": "BE"
     },
     {
       "id": "V3",
       "type": "car",
-      "origin": "BE",
-      "destination": "DE"
+      "origin": "CS",
+      "destination": "AW"
     },
     {
       "id": "V4",
-      "type": "car",
-      "origin": "AN",
-      "destination": "BN",
-      "spawnStep": 2
-    },
-    {
-      "id": "V5",
       "type": "car",
       "origin": "CW",
       "destination": "BN"
     },
     {
-      "id": "V6",
+      "id": "V5",
       "type": "bus",
-      "origin": "AW",
-      "destination": "DS",
-      "spawnStep": 3
+      "origin": "DS",
+      "destination": "AW"
+    },
+    {
+      "id": "V6",
+      "type": "car",
+      "origin": "BN",
+      "destination": "BE"
+    },
+    {
+      "id": "V7",
+      "type": "bus",
+      "origin": "DE",
+      "destination": "CS"
+    },
+    {
+      "id": "V8",
+      "type": "bus",
+      "origin": "CW",
+      "destination": "CS"
     }
   ],
   "interventions": {
-    "budget": 2,
+    "budget": 1,
     "available": [
       {
-        "type": "one_way",
-        "targets": [
-          "AB",
-          "CD",
-          "AC",
-          "BD"
-        ]
-      },
-      {
-        "type": "priority",
+        "type": "signal",
         "targets": [
           "A",
           "B",
@@ -1021,38 +1021,36 @@
       },
       {
         "type": "completes_by",
-        "step": 11
+        "step": 8
       }
     ],
     "secondary": [
       {
         "type": "max_total_delay",
-        "value": 6,
+        "value": 10,
         "tier": 2
       },
       {
         "type": "max_total_delay",
-        "value": 5,
+        "value": 8,
         "tier": 3
       }
     ]
   },
-  "maxSteps": 80,
+  "maxSteps": 60,
   "referenceSolution": [
     {
-      "type": "one_way",
-      "target": "AB",
-      "params": {
-        "direction": "ba"
-      }
-    },
-    {
-      "type": "priority",
+      "type": "signal",
       "target": "D",
       "params": {
-        "approach": "CD"
+        "period": 4,
+        "first": 0
       }
     }
   ],
-  "hint": "Fixing a jam can create a new fight further on. Use the vehicle chips to compare routes before and after."
+  "hints": [
+    "A signal can make things worse if it switches too often.",
+    "Look at the southern crossing: each stream is a platoon that needs several steps to clear.",
+    "Put a signal at junction D with a long phase (3 or 4 steps), vertical roads green first."
+  ]
 }

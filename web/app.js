@@ -388,6 +388,8 @@ function caption() {
   $('caption').innerHTML = `<b>Step ${s}</b> · ` + (evs.map((e) => (e.type === 'wait' ? describeWait(e) : e.type === 'arrive' ? `${e.vehicle} arrives` : e.type === 'deadlock' ? 'DEADLOCK' : '')).filter(Boolean).slice(0, 3).join(' · ') || 'moving');
 }
 function finish() {
+  const a0 = state.anim; if (!a0 || a0.finished) return; // idempotent: Skip/Step/animation end can all reach here for one run
+  a0.finished = true;
   const L = level(), res = state.result, ev = evaluateObjectives(L, res), prev = state.progress.best[L.id];
   renderBrief(ev); $('pause').textContent = 'Replay';
   let improved = false;
@@ -406,7 +408,7 @@ function finish() {
   else if (ev.valid) foot = `<div class="tag" style="margin-top:8px">That's every level. Replay any of them for 3★ with fewer changes.</div><div class="row" style="margin-top:8px"><button id="retryBtn">Close</button></div>`;
   else foot = `${next !== null && tries >= 3 && !isSolved(L.id) ? `<div class="tag" style="margin-top:8px">Stuck? Level ${next + 1} is unlocked - you can come back to this one.</div>` : ''}<div class="row" style="margin-top:10px"><button id="retryBtn" class="primary">Adjust rules</button></div>`;
   $('resultBody').innerHTML = `${headline}<div class="tag">${res.outcome === 'completed' ? `Finished in ${res.steps} steps` : `Run ended: ${res.outcome}`} · ${state.ivs.length} change(s) · total waiting ${res.metrics.totalDelay}</div>
-    <ul>${lines}</ul>${ev.valid ? '' : '<div class="tag">Bonus stars are judged once the main goals are met.</div>'}${noRoute ? `<div class="bad">${noRoute}</div>` : ''}<div class="tag" style="margin-top:8px">Why traffic waited</div><ul>${why || '<li>Nobody waited.</li>'}</ul>${ev.valid ? '' : `<div class="hint">Hint: ${L.hint}</div>`}${foot}`;
+    <ul>${lines}</ul>${ev.valid ? '' : '<div class="tag">Bonus stars are judged once the main goals are met.</div>'}${noRoute ? `<div class="bad">${noRoute}</div>` : ''}<div class="tag" style="margin-top:8px">Why traffic waited</div><ul>${why || '<li>Nobody waited.</li>'}</ul>${ev.valid ? '' : `<div class="hint">Hint ${Math.min(tries, 3)} of 3: ${L.hints[Math.min(tries, 3) - 1]}</div>`}${foot}`;
   openSheet('result'); $('resultBody').scrollTop = 0;
   if (ev.valid) { Sfx.win(ev.stars); buzz([30, 60, 30]); } else { Sfx.fail(); buzz(60); }
   const nb = $('nextBtn'); if (nb) nb.onclick = () => { Sfx.click(); hideResult(); loadLevel(next, true); };
@@ -416,7 +418,7 @@ function finish() {
 $('run').onclick = run;
 $('undo').onclick = () => { stopAnim(); state.ivs.pop(); state.result = null; hideResult(); say(''); renderBrief(); inspect(); draw(); };
 $('reset').onclick = () => { stopAnim(); state.ivs = []; state.selected = null; state.result = null; hideResult(); say(''); renderBrief(); inspect(); draw(); };
-$('pause').onclick = () => { const a = state.anim; if (!a) return; if (a.t >= state.result.steps + 0.6) { hideResult(); a.t = 0; a.soundedStep = 0; a.playing = true; a.last = performance.now(); $('pause').textContent = 'Pause'; requestAnimationFrame(tick); return; } a.playing = !a.playing; $('pause').textContent = a.playing ? 'Pause' : 'Play'; if (a.playing) { a.last = performance.now(); requestAnimationFrame(tick); } };
+$('pause').onclick = () => { const a = state.anim; if (!a) return; if (a.t >= state.result.steps + 0.6) { hideResult(); a.t = 0; a.soundedStep = 0; a.finished = false; a.playing = true; a.last = performance.now(); $('pause').textContent = 'Pause'; requestAnimationFrame(tick); return; } a.playing = !a.playing; $('pause').textContent = a.playing ? 'Pause' : 'Play'; if (a.playing) { a.last = performance.now(); requestAnimationFrame(tick); } };
 $('step').onclick = () => { const a = state.anim; if (!a) return; a.playing = false; $('pause').textContent = 'Play'; a.t = Math.min(state.result.steps + 0.6, Math.floor(a.t) + 1); stepSounds(a); caption(); draw(); if (a.t >= state.result.steps + 0.6) finish(); };
 $('speed').onclick = () => { const a = state.anim; if (!a) return; a.speed = a.speed === 1 ? 2 : a.speed === 2 ? 4 : 1; $('speed').textContent = a.speed + '×'; };
 $('skip').onclick = () => { const a = state.anim; if (!a) return; a.t = state.result.steps + 0.6; a.playing = false; caption(); draw(); finish(); };

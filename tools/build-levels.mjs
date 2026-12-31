@@ -8,19 +8,22 @@ const outDir = process.argv[2] ? new URL(`file://${process.argv[2]}/`) : new URL
 mkdirSync(outDir, { recursive: true });
 // Nudges shown after a failed run: they point at the mechanic, never at the answer.
 const HINTS = {
-  L001: 'When two vehicles want to cross each other\'s path, only one goes. Buses beat cars by default - a priority change overrides that.',
-  L002: 'Vehicles always take the quickest road. If you close a road in one direction, everyone who used it must find another way.',
-  L003: 'Look at the "why traffic waited" list: the junction where your vehicle waited is the one to change.',
-  L004: 'A change at one junction shifts when vehicles reach the next one. Try fixing the first delay and re-run.',
-  L005: 'Fixing a jam can create a new fight further on. Use the vehicle chips to compare routes before and after.',
-  L007: 'Priority only decides who waits - it never makes the waiting fair. Think about taking turns.',
-  L006: 'Several answers work. Fewer changes earn more stars - try to solve it with two.',
+  L001: ['When two vehicles want to cross each other\'s path, only one goes.', 'Buses beat cars by default - so which vehicles are being held back?', 'Give priority to the road the late commuter cars come from (east or west).'],
+  L002: ['Vehicles always take the quickest road.', 'Closing a road in one direction forces everyone who used it to find another way - and the vans share one narrow road with the taxis.', 'Two roads work: A-C toward C (sends the vans round the back) or A-B toward A.'],
+  L003: ['Look at the "why traffic waited" list: the junction where your car waited is the one to change.', 'Your car keeps losing at junction B. Which road does it arrive on, and who beats it?', 'At junction B, try giving priority to the road from A or the road from D.'],
+  L008: ['Ambulances always win junctions - read the wait reasons: what is actually holding the ambulance up?', 'It is queuing behind other traffic on a narrow road, and ambulances cannot overtake. Look for an emptier way round.', 'Its route runs D to B to A. Close one road on it in the direction it needs (B to A on road A-B, or D to B on road B-D) so it plans round the west side.'],
+  L007: ['Priority only decides who waits - it never makes the waiting fair.', 'Think about taking turns: a signal alternates the two streams.', 'Put a signal at junction A with a short phase (1 or 2 steps).'],
+  L010: ['A signal can make things worse if it switches too often.', 'Look at the southern crossing: each stream is a platoon that needs several steps to clear.', 'Put a signal at junction D with a long phase (3 or 4 steps), vertical roads green first.'],
+  L009: ['A single change can shift a conflict to the next junction.', 'Fix the first junction where a vehicle waits, run again, and look for the new wait.', 'Junction D must give priority to its east road; the other change is at A (from the north) or B (from the south).'],
+  L004: ['A change at one junction shifts when vehicles reach the next one.', 'Fix the first delay and re-run: the second wait may appear somewhere new.', 'Start with junction A (priority to the road from the west); the second change is at B or D.'],
+  L005: ['Fixing a jam can create a new fight further on.', 'Use the vehicle chips to compare routes before and after a change.', 'Both answers re-route one stream with a one-way road and settle the junction fight that creates with a priority (at D or B).'],
+  L006: ['Ambulances always go first but still queue behind traffic.', 'Several answers work; fewer changes earn more stars.', 'A one-way on A-B or B-D plus priority from the west at A: two changes are enough.'],
 };
 // Working ids (used while authoring) are mapped to the final teaching order: new mechanics first, finale last.
-const FINAL = { L001: ['L001', 'C1', 1], L002: ['L002', 'C1', 2], L003: ['L003', 'C2', 2], L007: ['L004', 'C2', 3], L004: ['L005', 'C2', 3], L005: ['L006', 'C3', 4], L006: ['L007', 'C8', 5] };
+const FINAL = { L001: ['L001', 'C1', 1], L002: ['L002', 'C1', 2], L003: ['L003', 'C1', 2], L008: ['L004', 'C1', 3], L007: ['L005', 'C1', 3], L010: ['L006', 'C1', 4], L009: ['L007', 'C1', 4], L004: ['L008', 'C1', 5], L005: ['L009', 'C1', 5], L006: ['L010', 'C1', 6] };
 const write = (_name, level) => {
   const [id, chapter, difficulty] = FINAL[level.id];
-  writeFileSync(new URL(`level-${id.slice(1)}.json`, outDir), JSON.stringify({ schemaVersion: 1, ...level, id, chapter, difficulty, hint: HINTS[level.id] }, null, 2) + '\n');
+  writeFileSync(new URL(`level-${id.slice(1)}.json`, outDir), JSON.stringify({ schemaVersion: 1, ...level, id, chapter, difficulty, hints: HINTS[level.id] }, null, 2) + '\n');
 };
 const v = (id, type, origin, destination, spawnStep = 1) => ({ id, type, origin, destination, ...(spawnStep !== 1 ? { spawnStep } : {}) });
 const ALL_INTERNAL = ['AB', 'CD', 'AC', 'BD'];
@@ -123,5 +126,40 @@ write('level-007.json', base('L007', 'C4', 'Fair Share', 'Buses and commuters st
       interventions: { budget: 1, available: [{ type: 'signal', targets: ['A'] }, { type: 'priority', targets: ['A'] }] },
       objectives: { primary: [{ type: 'all_arrive' }, { type: 'max_wait', value: 7 }], secondary: [{ type: 'completes_by', step: 16, tier: 2 }, arrBy('B6', 15, 3)] },
       maxSteps: 60, referenceSolution: [{ type: 'signal', target: 'A', params: { period: 1, first: 1 } }],
+    },
+  }));
+
+// ---- Sirens: emergency rule (new) --------------------------------------------------------------
+// Taught: an ambulance wins every junction conflict, but it still queues behind traffic on a road. The fix is to clear the road it needs.
+write('level-008.json', base('L008', 'C1', 'Sirens', 'An ambulance must reach the north terminal, but a bus queue is holding it up on a narrow road. Ambulances always win at junctions - they just cannot overtake. Send it round another way.',
+  'Emergency vehicles go first at junctions and ignore signals, but still wait in a queue. Close a road so their route avoids the queue.', 3, {
+    grid: { capacities: { AB: 1 } },
+    body: {
+      vehicles: [v('V1', 'emergency', 'DS', 'AN', 3), v('V2', 'car', 'DE', 'AN'), v('V3', 'car', 'AW', 'CW', 3), v('V4', 'bus', 'BE', 'CW', 4), v('V5', 'bus', 'AN', 'CW', 3)],
+      interventions: { budget: 1, available: [{ type: 'one_way', targets: ALL_INTERNAL }] },
+      objectives: { primary: [{ type: 'all_arrive' }, arrBy('V1', 9)], secondary: [{ type: 'completes_by', step: 10, tier: 2 }, { type: 'max_wait', value: 1, tier: 3 }] },
+      maxSteps: 60, referenceSolution: [{ type: 'one_way', target: 'AB', params: { direction: 'ab' } }],
+    },
+  }));
+
+// ---- Two Steps: bridge to the ripple exam (two coordinated changes) -------------------------------
+write('level-009.json', base('L009', 'C1', 'Two Steps', 'Buses and cars fight over two junctions on the east side. One change is not enough: fix the first fight, then deal with the one it leaves behind.',
+  'A single change can move a conflict downstream. Plan two changes together.', 4, {
+    body: {
+      vehicles: [v('V1', 'bus', 'DE', 'BE'), v('V2', 'car', 'AN', 'BN'), v('V3', 'bus', 'DS', 'BE'), v('V4', 'car', 'DE', 'AW'), v('V5', 'bus', 'AW', 'AN')],
+      interventions: { budget: 2, available: [{ type: 'priority', targets: ['A', 'B', 'C', 'D'] }] },
+      objectives: { primary: [{ type: 'all_arrive' }, { type: 'completes_by', step: 8 }], secondary: [{ type: 'max_total_delay', value: 6, tier: 2 }, { type: 'max_total_delay', value: 5, tier: 3 }] },
+      maxSteps: 60, referenceSolution: [{ type: 'priority', target: 'A', params: { approach: 'tAN' } }, { type: 'priority', target: 'D', params: { approach: 'tDE' } }],
+    },
+  }));
+
+// ---- Long Green: long signal phases (new) ---------------------------------------------------------
+write('level-010.json', base('L010', 'C1', 'Long Green', 'Two streams share the southern crossing. Switching the signal every step or two keeps cutting both streams short - a longer green lets each platoon clear in one go.',
+  'Phase length matters: a long green lets a platoon clear; short phases fragment it.', 4, {
+    body: {
+      vehicles: [v('V1', 'car', 'BN', 'DS'), v('V2', 'car', 'DS', 'BE'), v('V3', 'car', 'CS', 'AW'), v('V4', 'car', 'CW', 'BN'), v('V5', 'bus', 'DS', 'AW'), v('V6', 'car', 'BN', 'BE'), v('V7', 'bus', 'DE', 'CS'), v('V8', 'bus', 'CW', 'CS')],
+      interventions: { budget: 1, available: [{ type: 'signal', targets: ['A', 'B', 'C', 'D'] }] },
+      objectives: { primary: [{ type: 'all_arrive' }, { type: 'completes_by', step: 8 }], secondary: [{ type: 'max_total_delay', value: 10, tier: 2 }, { type: 'max_total_delay', value: 8, tier: 3 }] },
+      maxSteps: 60, referenceSolution: [{ type: 'signal', target: 'D', params: { period: 4, first: 0 } }],
     },
   }));

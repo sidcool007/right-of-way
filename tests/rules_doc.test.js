@@ -24,7 +24,7 @@ test('level text does not contradict the emergency policy: no shipped level lets
   const dir = new URL('../data/levels/', import.meta.url);
   for (const f of readdirSync(dir)) {
     const l = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
-    if (l.id === 'L001') assert.ok(!l.vehicles.some((v) => v.type === 'emergency') && !/ambulance/i.test(l.scenario + l.hint), 'L001 must not mention or contain an ambulance');
+    if (l.id === 'L001') assert.ok(!l.vehicles.some((v) => v.type === 'emergency') && !/ambulance/i.test(l.scenario + l.hints.join(' ')), 'L001 must not mention or contain an ambulance');
     const ems = l.vehicles.filter((v) => v.type === 'emergency').map((v) => v.id);
     if (!ems.length) continue;
     const base = simulate(l, []);

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "L004",
-  "chapter": "C2",
-  "title": "Fair Share",
-  "scenario": "Buses and commuters stream through the same crossing. Buses win by default, so commuters pile up - and giving commuters priority just starves the buses. Nobody should wait more than 7 steps in a row.",
-  "learningOutcome": "A signal makes flows take turns; no one waits too long.",
+  "chapter": "C1",
+  "title": "Sirens",
+  "scenario": "An ambulance must reach the north terminal, but a bus queue is holding it up on a narrow road. Ambulances always win at junctions - they just cannot overtake. Send it round another way.",
+  "learningOutcome": "Emergency vehicles go first at junctions and ignore signals, but still wait in a queue. Close a road so their route avoids the queue.",
   "difficulty": 3,
   "nodes": [
     {
@@ -117,7 +117,7 @@
       "id": "AB",
       "a": "A",
       "b": "B",
-      "capacity": 2,
+      "capacity": 1,
       "duration": 2
     },
     {
@@ -952,91 +952,50 @@
   },
   "vehicles": [
     {
-      "id": "B1",
-      "type": "bus",
-      "origin": "AN",
-      "destination": "CS"
+      "id": "V1",
+      "type": "emergency",
+      "origin": "DS",
+      "destination": "AN",
+      "spawnStep": 3
     },
     {
-      "id": "B2",
-      "type": "bus",
-      "origin": "AN",
-      "destination": "CS"
+      "id": "V2",
+      "type": "car",
+      "origin": "DE",
+      "destination": "AN"
     },
     {
-      "id": "B3",
-      "type": "bus",
-      "origin": "AN",
-      "destination": "CS"
-    },
-    {
-      "id": "B4",
-      "type": "bus",
-      "origin": "AN",
-      "destination": "CS"
-    },
-    {
-      "id": "B5",
-      "type": "bus",
-      "origin": "AN",
-      "destination": "CS"
-    },
-    {
-      "id": "B6",
-      "type": "bus",
-      "origin": "AN",
-      "destination": "CS"
-    },
-    {
-      "id": "C1",
+      "id": "V3",
       "type": "car",
       "origin": "AW",
-      "destination": "BE"
+      "destination": "CW",
+      "spawnStep": 3
     },
     {
-      "id": "C2",
-      "type": "car",
-      "origin": "AW",
-      "destination": "BE"
+      "id": "V4",
+      "type": "bus",
+      "origin": "BE",
+      "destination": "CW",
+      "spawnStep": 4
     },
     {
-      "id": "C3",
-      "type": "car",
-      "origin": "AW",
-      "destination": "BE"
-    },
-    {
-      "id": "C4",
-      "type": "car",
-      "origin": "AW",
-      "destination": "BE"
-    },
-    {
-      "id": "C5",
-      "type": "car",
-      "origin": "AW",
-      "destination": "BE"
-    },
-    {
-      "id": "C6",
-      "type": "car",
-      "origin": "AW",
-      "destination": "BE"
+      "id": "V5",
+      "type": "bus",
+      "origin": "AN",
+      "destination": "CW",
+      "spawnStep": 3
     }
   ],
   "interventions": {
     "budget": 1,
     "available": [
       {
-        "type": "signal",
+        "type": "one_way",
         "targets": [
-          "A"
-        ]
-      },
-      {
-        "type": "priority",
-        "targets": [
-          "A"
+          "AB",
+          "CD",
+          "AC",
+          "BD"
         ]
       }
     ]
@@ -1047,20 +1006,20 @@
         "type": "all_arrive"
       },
       {
-        "type": "max_wait",
-        "value": 7
+        "type": "vehicle_arrives_by",
+        "vehicle": "V1",
+        "step": 9
       }
     ],
     "secondary": [
       {
         "type": "completes_by",
-        "step": 16,
+        "step": 10,
         "tier": 2
       },
       {
-        "type": "vehicle_arrives_by",
-        "vehicle": "B6",
-        "step": 15,
+        "type": "max_wait",
+        "value": 1,
         "tier": 3
       }
     ]
@@ -1068,13 +1027,16 @@
   "maxSteps": 60,
   "referenceSolution": [
     {
-      "type": "signal",
-      "target": "A",
+      "type": "one_way",
+      "target": "AB",
       "params": {
-        "period": 1,
-        "first": 1
+        "direction": "ab"
       }
     }
   ],
-  "hint": "Priority only decides who waits - it never makes the waiting fair. Think about taking turns."
+  "hints": [
+    "Ambulances always win junctions - read the wait reasons: what is actually holding the ambulance up?",
+    "It is queuing behind other traffic on a narrow road, and ambulances cannot overtake. Look for an emptier way round.",
+    "Its route runs D to B to A. Close one road on it in the direction it needs (B to A on road A-B, or D to B on road B-D) so it plans round the west side."
+  ]
 }

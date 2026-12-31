@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "L003",
-  "chapter": "C2",
+  "chapter": "C1",
   "title": "Crossroads",
   "scenario": "Your commuter car meets two buses at the same junction. One change gives it the way through.",
   "learningOutcome": "Priority at a single junction on a larger map: find which junction matters.",
@@ -1026,5 +1026,9 @@
       }
     }
   ],
-  "hint": "Look at the \"why traffic waited\" list: the junction where your vehicle waited is the one to change."
+  "hints": [
+    "Look at the \"why traffic waited\" list: the junction where your car waited is the one to change.",
+    "Your car keeps losing at junction B. Which road does it arrive on, and who beats it?",
+    "At junction B, try giving priority to the road from A or the road from D."
+  ]
 }

@@ -60,7 +60,9 @@ Duplicated rule constants found: signal period range lives in three places (`rul
 | R01 name | **Blocked** (needs store/trademark/legal) | `docs/NAMING.md` |
 | R05-R08, R12 | Open (Phases 3-8) | - |
 
-## Phase 3 progress (started; gate NOT yet passed)
-- Done: independent audit of all 7 levels (`docs/LEVEL_AUDIT.md`, `tools/audit-levels.mjs`, `tests/level_audit.test.js`). Findings A1-A6 recorded; A1 (emergency rule untaught before L007) and A2 (L004->L005 cliff) are the evidence-backed gaps.
-- Not done: `docs/LEVEL_DESIGN_STANDARD.md`, per-level design records, hint ladders, scoring/mastery spec, the chapter-by-chapter campaign (target ~50, quality-gated), personal best/replay compare.
+## Phase 3 progress (Chapter 1 complete; gate NOT yet passed)
+- Done: independent audit (`docs/LEVEL_AUDIT.md`), `docs/LEVEL_DESIGN_STANDARD.md`, generated per-level design records (`docs/LEVEL_RECORDS.md`, freshness-tested), `docs/SCORING.md`,
+  three-rung hint ladders, three new levels closing audit gaps A1/A2/A4 -> **Chapter 1 'Foundations' = 10 levels**, all with complete searches, >= 2 distinct minimal solutions and reference = 3-star path.
+- Bugs found and fixed by the new checks: double-counted attempts (finish ran twice), Sirens text/hint describing the wrong mechanism, search-tool bug (printed vehicles differed from simulated ones).
+- Not done: Chapters 2-5 (levels 11-50; quality-gated, may ship fewer), personal-best replay storage and replay comparison (Phase 6), board-readability review (Phase 4).
 - Phases 4-11 not started.

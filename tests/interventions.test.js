@@ -56,7 +56,7 @@ for (const level of levels) {
 }
 
 test('signal periods: engine, validator and canonical ruleset agree on 1-4 (audit R03)', () => {
-  const l4 = levels.find((l) => l.id === 'L004');
+  const l4 = levels.find((l) => l.id === 'L005'); // Fair Share: signals + priority
   const periods = new Set(candidateInterventions(l4).filter((c) => c.type === 'signal').map((c) => c.params.period));
   assert.deepEqual([...periods].sort(), [...RULES.signal.periods].sort());
   assert.deepEqual([...periods].sort(), [1, 2, 3, 4]);
@@ -70,14 +70,14 @@ test('excluded interventions are excluded for a stated reason (already one-way /
   assert.deepEqual(INTERVENTION_DEFS.one_way.enumerate(l2, 'AC'), []);
   assert.equal(INTERVENTION_DEFS.one_way.enumerate(l2, 'AB').length, 2);
   assert.deepEqual(INTERVENTION_DEFS.one_way.enumerate(l2, 'NOPE'), []);
-  const l4 = JSON.parse(JSON.stringify(levels.find((l) => l.id === 'L004')));
+  const l4 = JSON.parse(JSON.stringify(levels.find((l) => l.id === 'L005')));
   delete l4.intersections.find((i) => i.id === 'A').signalGroups;
   assert.deepEqual(INTERVENTION_DEFS.signal.enumerate(l4, 'A'), []);
   assert.match(applyInterventions(l4, [{ type: 'signal', target: 'A', params: { period: 2, first: 0 } }]).errors.join(' '), /no signal/);
 });
 
 test('search honesty: budget exhaustion is reported as inconclusive, never as unsolvable; completion with no winners is a proof', () => {
-  const l7 = levels.find((l) => l.id === 'L007');
+  const l7 = levels.find((l) => l.id === 'L010'); // Crisis (largest search space)
   const cut = findSolutions(l7, { maxEvaluations: 40 });
   assert.equal(cut.status, 'budget_exhausted');
   assert.equal(cut.evaluated, 40);
@@ -91,8 +91,8 @@ test('search honesty: budget exhaustion is reported as inconclusive, never as un
   assert.equal(findSolutions(l).solutions.length, 0);
 });
 
-test('minimalSolutions drops supersets (L007 has many winning sets but few distinct approaches)', () => {
-  const v = validateLevel(levels.find((l) => l.id === 'L007'));
+test('minimalSolutions drops supersets (L010 Crisis has many winning sets but few distinct approaches)', () => {
+  const v = validateLevel(levels.find((l) => l.id === 'L010'));
   assert.ok(v.solutions.length > 10);
   const min = minimalSolutions(v.solutions);
   assert.ok(min.length >= 2 && min.length < v.solutions.length);

@@ -1041,5 +1041,9 @@
       }
     }
   ],
-  "hint": "Vehicles always take the quickest road. If you close a road in one direction, everyone who used it must find another way."
+  "hints": [
+    "Vehicles always take the quickest road.",
+    "Closing a road in one direction forces everyone who used it to find another way - and the vans share one narrow road with the taxis.",
+    "Two roads work: A-C toward C (sends the vans round the back) or A-B toward A."
+  ]
 }

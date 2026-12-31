@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "id": "L007",
-  "chapter": "C8",
-  "title": "Crisis",
-  "scenario": "An ambulance must cross town while the network is jammed. Ambulances always go first and ignore signals, but still queue behind traffic on a road. You have three changes - the best answers use two.",
-  "learningOutcome": "Multiple objectives under a limited intervention budget; mastery is solving it with fewer changes.",
-  "difficulty": 5,
+  "chapter": "C1",
+  "title": "Two Steps",
+  "scenario": "Buses and cars fight over two junctions on the east side. One change is not enough: fix the first fight, then deal with the one it leaves behind.",
+  "learningOutcome": "A single change can move a conflict downstream. Plan two changes together.",
+  "difficulty": 4,
   "nodes": [
     {
       "id": "AN",
@@ -117,7 +117,7 @@
       "id": "AB",
       "a": "A",
       "b": "B",
-      "capacity": 1,
+      "capacity": 2,
       "duration": 2
     },
     {
@@ -952,63 +952,39 @@
   },
   "vehicles": [
     {
-      "id": "EM",
-      "type": "emergency",
+      "id": "V1",
+      "type": "bus",
       "origin": "DE",
-      "destination": "AN"
+      "destination": "BE"
     },
     {
       "id": "V2",
-      "type": "bus",
+      "type": "car",
       "origin": "AN",
-      "destination": "CS",
-      "spawnStep": 4
+      "destination": "BN"
     },
     {
       "id": "V3",
       "type": "bus",
-      "origin": "AW",
-      "destination": "CS"
+      "origin": "DS",
+      "destination": "BE"
     },
     {
       "id": "V4",
       "type": "car",
       "origin": "DE",
-      "destination": "AN",
-      "spawnStep": 4
+      "destination": "AW"
     },
     {
       "id": "V5",
-      "type": "car",
+      "type": "bus",
       "origin": "AW",
-      "destination": "DE",
-      "spawnStep": 4
-    },
-    {
-      "id": "V6",
-      "type": "car",
-      "origin": "BE",
-      "destination": "CS"
-    },
-    {
-      "id": "V7",
-      "type": "car",
-      "origin": "CS",
-      "destination": "CW"
+      "destination": "AN"
     }
   ],
   "interventions": {
-    "budget": 3,
+    "budget": 2,
     "available": [
-      {
-        "type": "one_way",
-        "targets": [
-          "AB",
-          "CD",
-          "AC",
-          "BD"
-        ]
-      },
       {
         "type": "priority",
         "targets": [
@@ -1026,44 +1002,43 @@
         "type": "all_arrive"
       },
       {
-        "type": "vehicle_arrives_by",
-        "vehicle": "EM",
-        "step": 7
-      },
-      {
         "type": "completes_by",
-        "step": 10
+        "step": 8
       }
     ],
     "secondary": [
       {
-        "type": "interventions_at_most",
-        "value": 2,
+        "type": "max_total_delay",
+        "value": 6,
         "tier": 2
       },
       {
         "type": "max_total_delay",
-        "value": 1,
+        "value": 5,
         "tier": 3
       }
     ]
   },
-  "maxSteps": 80,
+  "maxSteps": 60,
   "referenceSolution": [
-    {
-      "type": "one_way",
-      "target": "AB",
-      "params": {
-        "direction": "ab"
-      }
-    },
     {
       "type": "priority",
       "target": "A",
       "params": {
-        "approach": "tAW"
+        "approach": "tAN"
+      }
+    },
+    {
+      "type": "priority",
+      "target": "D",
+      "params": {
+        "approach": "tDE"
       }
     }
   ],
-  "hint": "Several answers work. Fewer changes earn more stars - try to solve it with two."
+  "hints": [
+    "A single change can shift a conflict to the next junction.",
+    "Fix the first junction where a vehicle waits, run again, and look for the new wait.",
+    "Junction D must give priority to its east road; the other change is at A (from the north) or B (from the south)."
+  ]
 }

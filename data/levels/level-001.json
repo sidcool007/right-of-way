@@ -361,5 +361,9 @@
       }
     }
   ],
-  "hint": "When two vehicles want to cross each other's path, only one goes. Buses beat cars by default - a priority change overrides that."
+  "hints": [
+    "When two vehicles want to cross each other's path, only one goes.",
+    "Buses beat cars by default - so which vehicles are being held back?",
+    "Give priority to the road the late commuter cars come from (east or west)."
+  ]
 }
