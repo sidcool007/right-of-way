@@ -43,3 +43,11 @@ test('PWA: manifest is valid, icons exist with the declared sizes, service worke
   }
   assert.ok(html.includes('rel="manifest"'));
 });
+
+test('PWA policy: orientation "any" (layout supports both), standalone, icons declared "any" only (unpadded art is not maskable)', () => {
+  const m = JSON.parse(readFileSync(new URL('../web/manifest.webmanifest', import.meta.url), 'utf8'));
+  assert.equal(m.orientation, 'any');
+  assert.equal(m.display, 'standalone');
+  assert.ok(m.icons.every((i) => i.purpose === 'any'));
+  assert.equal(m.theme_color, '#14181f');
+});

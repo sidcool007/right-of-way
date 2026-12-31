@@ -66,3 +66,14 @@ Duplicated rule constants found: signal period range lives in three places (`rul
 - Bugs found and fixed by the new checks: double-counted attempts (finish ran twice), Sirens text/hint describing the wrong mechanism, search-tool bug (printed vehicles differed from simulated ones).
 - Not done: Chapters 2-5 (levels 11-50; quality-gated, may ship fewer), personal-best replay storage and replay comparison (Phase 6), board-readability review (Phase 4).
 - Phases 4-11 not started.
+
+## Status after Phases 5, 8 (PWA part) and 10 (CI) - this branch
+| Item | Status | Evidence |
+|---|---|---|
+| Accessibility: serious axe violations (label-in-name x2), landmarks, h1 | **Fixed** | `node tools/a11y-check.cjs`: 0 violations of any severity on 12 states |
+| Dialog focus trap/restore, inert background, announcements, JS reduced motion | **Fixed** | `tools/e2e-web.cjs` accessibility section (focus, Tab trap, Escape, live region, static pulse) |
+| Manual screen-reader review (TalkBack + desktop), font scaling, colour-blind simulation | **Open** | `docs/ACCESSIBILITY.md` |
+| R12 PWA orientation mismatch | **Fixed** (policy: `any`); icons no longer claim maskable | manifest + `tests/web_bundle.test.js` |
+| PWA offline / update / recovery | **Verified in Chromium** (scripted, real HTTP server) | `tools/pwa-check.cjs` |
+| CI pipeline | **Written, not yet executed on GitHub**; every command was run locally | `.github/workflows/ci.yml` |
+| R08 Android production (AAB, release signing, real device, adaptive icon, final application id) | **Open** | blocked on name decision and a device |

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0 (branch quality/pre-playtest-9-plus) - Phase 5 accessibility, PWA verification, CI
+- **Accessibility (axe-core 4.14.1, WCAG 2.2 AA tags, 12 states): 2 serious + moderate violations found -> 0 of any severity.** Visible text is now part of the accessible name of the level selector and goals bar
+  (voice control); one `main` landmark and one level-one heading.
+- **Dialog behaviour:** focus moves into sheets, Tab/Shift+Tab are trapped, Escape closes (result sheet = "Adjust rules"), focus returns to the opener, the page behind is `inert`/`aria-hidden`; the welcome overlay is a modal too.
+- **Announcements:** a polite live region announces level load, selection, each rule change in words, run start and the result (stars, or the failed goals and the hint rung).
+- **Reduced motion:** the JS-drawn tutorial pulse is a static ring and its redraw timer is not started.
+- **PWA:** manifest `orientation: "any"` (audit R12); icons declared `any` (the art is not maskable-safe); `tools/pwa-check.cjs` verifies install caching, offline first/repeat launch, update handover (old cache deleted, no mixed versions) and recovery from a wiped cache.
+- **CI:** `.github/workflows/ci.yml` (unit, level validation, reproducible generated artefacts, browser e2e, axe audit, PWA check, Android build + audit). Not yet run on GitHub.
+- New tooling: `tools/a11y-check.cjs`, `tools/pwa-check.cjs`; docs: `docs/ACCESSIBILITY.md`.
+
 ## 0.9.0 (branch quality/pre-playtest-9-plus) - Phase 3: Chapter 1 complete (10 levels), hint ladders, design records
 - **Three new levels** closing audit gaps: *Sirens* (emergency rule, queues), *Long Green* (signal phase length; only periods 3-4 win), *Two Steps* (two coordinated changes, bridge to the ripple exam). Campaign is now 10 levels in teaching order.
 - **Hint ladders:** every level has three escalating hints (schema field `hints`); one rung is revealed per failed attempt (UI + browser check).

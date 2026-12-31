@@ -56,6 +56,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Mobile end-to-end suite (node tools/e2e-web.cjs)
         run: NODE_PATH="$PWD/node_modules" node tools/e2e-web.cjs | tee e2e.log
+      - name: PWA offline / update / recovery behaviour (node tools/pwa-check.cjs)
+        run: NODE_PATH="$PWD/node_modules" node tools/pwa-check.cjs | tee pwa.log
       - name: WCAG 2.2 AA automated audit of every screen (node tools/a11y-check.cjs)
         run: NODE_PATH="$PWD/node_modules" node tools/a11y-check.cjs | tee a11y.log
       - name: Keep logs
@@ -65,6 +67,7 @@ jobs:
           name: browser-logs
           path: |
             e2e.log
+            pwa.log
             a11y.log
           retention-days: 14
 
