@@ -1,6 +1,6 @@
 // Offline-first cache. VERSION is the content hash of index.html (written by tools/build-web.mjs), so every
 // content change installs a new cache and the old one is deleted.
-const VERSION = '1d5703f6';
+const VERSION = '82fe3835';
 const CACHE = `row-${VERSION}`;
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });

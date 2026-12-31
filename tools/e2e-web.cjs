@@ -83,7 +83,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
     const t = (await p.locator('#result').innerText()).split('\n')[0];
     const fit = await p.evaluate(() => { const r = document.getElementById('resultBody').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; });
     ok(/Hint 1 of 3:/.test(f) && /Not yet/.test(f) && /★★★ Solved/.test(t) && fit, `level ${i + 1}: failing run shows hint, reference solution earns 3 stars, result sheet fits the screen`);
-    await p.evaluate(() => document.getElementById('retryBtn') ? document.getElementById('retryBtn').click() : document.getElementById('result').style.setProperty('display', 'none'));
+    await p.keyboard.press('Escape'); // the real user path to dismiss the result sheet
   }
   // accessible-list path (no canvas tapping)
   await p.evaluate(() => __row.loadLevel(1)); await p.locator('#targets summary').click();
@@ -91,14 +91,14 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   ok(/Road A–C/.test(await p.locator('#inspector').innerText()), 'roads can be selected from the accessible list');
   await p.getByRole('button', { name: 'A→C only' }).click();
   ok(await p.evaluate(() => JSON.stringify(__row.state.ivs)) === '[{"type":"one_way","target":"AC","params":{"direction":"ab"}}]', 'one-way set via list');
-  await p.getByRole('button', { name: 'Done' }).click(); ok(await p.locator('#targets').count() === 1, 'Done returns to the overview');
+  await p.getByRole('button', { name: 'Done', exact: true }).click(); ok(await p.locator('#targets').count() === 1, 'Done returns to the overview');
   await p.evaluate(() => __row.setIv('one_way', 'BD', { direction: 'ab' }));
   ok(/No slots left/.test(await p.locator('#msg').innerText()), 'over-budget change is refused with an explanation');
   // real touch on the map: junction vs road vs terminal route preview
   await p.evaluate(() => __row.loadLevel(1));
   await tapMap(p, 0.3, 0.3); ok(/Junction A/.test(await p.locator('#inspector').innerText()), 'tap on a junction selects it');
   await tapMap(p, 0.3, 0.5); ok(/Road A–C/.test(await p.locator('#inspector').innerText()), 'tap on a road selects it');
-  await p.getByRole('button', { name: 'Done' }).click();
+  await p.getByRole('button', { name: 'Done', exact: true }).click();
   await tapMap(p, 0.07, 0.7); ok(await p.evaluate(() => __row.state.routeFocus) === 'K1', 'tap on a start circle previews that vehicle route');
   // ---- corrupted save data is tolerated ----
   await p.evaluate(() => { localStorage.setItem('rowProgress', '{"v":2,"best":{"L001":{"stars":"x"},"L002":5},"attempts":{"L001":"y"}}'); localStorage.setItem('rowSettings', 'not json'); });
@@ -119,10 +119,47 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
     await q.click('#settingsBtn'); ok(await q.evaluate(() => window.__rowBack()) === true && !(await q.locator('#settings').isVisible()), 'Back closes the settings sheet first');
     await q.click('#run'); ok(await q.evaluate(() => window.__rowBack()) === true && await q.evaluate(() => __row.state.anim) === null, 'Back stops playback first'); }
 
+  // ---- accessibility behaviour (what automated axe checks cannot see) ----
+  p = await fresh();
+  const ann = async () => { await p.waitForTimeout(150); return p.locator('#announce').textContent(); }; // announcements are deliberately delayed ~40ms so repeats are re-read
+  const focusId = () => p.evaluate(() => document.activeElement && (document.activeElement.id || document.activeElement.className || document.activeElement.tagName));
+  await p.focus('#levelBtn'); await p.keyboard.press('Enter');
+  ok(await p.locator('#levelSheet').isVisible(), 'a keyboard user can open the level picker with Enter');
+  ok(await p.evaluate(() => document.getElementById('levelSheet').contains(document.activeElement)), 'focus moves INTO the opened dialog');
+  ok(await p.evaluate(() => document.getElementById('app').hasAttribute('inert') && document.getElementById('app').getAttribute('aria-hidden') === 'true'), 'the page behind a dialog is inert and hidden from screen readers');
+  const seen = new Set(); for (let i = 0; i < 14; i++) { await p.keyboard.press('Tab'); seen.add(await p.evaluate(() => document.getElementById('levelSheet').contains(document.activeElement))); }
+  ok(seen.size === 1 && seen.has(true), 'Tab stays trapped inside the dialog (14 presses)');
+  await p.keyboard.press('Shift+Tab'); ok(await p.evaluate(() => document.getElementById('levelSheet').contains(document.activeElement)), 'Shift+Tab also stays inside');
+  await p.keyboard.press('Escape');
+  ok(!(await p.locator('#levelSheet').isVisible()) && !(await p.evaluate(() => document.getElementById('app').hasAttribute('inert'))), 'Escape closes the dialog and un-inerts the page');
+  ok(await focusId() === 'levelBtn', 'focus returns to the control that opened the dialog (' + await focusId() + ')');
+  await p.focus('#settingsBtn'); await p.keyboard.press('Enter'); await p.keyboard.press('Escape');
+  ok(await focusId() === 'settingsBtn', 'focus returns to the settings button after closing settings');
+  // result sheet: focus management + announcements
+  await p.click('#run'); await p.click('#skip');
+  ok(await p.evaluate(() => document.getElementById('result').contains(document.activeElement)), 'focus moves into the result dialog');
+  ok(/Not yet\./.test(await ann()) && /Hint 1 of 3/.test(await ann()), 'screen-reader live region announces the failed result and the hint');
+  await p.keyboard.press('Escape'); ok(!(await p.locator('#result').isVisible()), 'Escape closes the result dialog (Adjust rules)');
+  await p.evaluate(() => { __row.state.ivs = []; for (const iv of __row.level.referenceSolution) __row.setIv(iv.type, iv.target, iv.params); });
+  ok(/Priority set at junction C/.test(await ann()), 'changing a rule is announced in words');
+  await p.click('#run'); await p.click('#skip'); ok(/Solved with 3 of 3 stars/.test(await ann()), 'success is announced');
+  await p.keyboard.press('Escape');
+  ok(await p.locator('main h1').count() === 1 && await p.locator('main').count() === 1, 'one main landmark with one level-one heading');
+  ok(await p.evaluate(() => { const b = document.getElementById('levelBtn'); const t = b.innerText.replace(/[^A-Za-z0-9 .]/g, ''); return t.includes(String(__row.state.levelIdx + 1)) ; }), 'level button visible text is part of its accessible name');
+  // welcome overlay is a modal too
+  const wf = await mk(); await wf.goto(URL_);
+  ok(await wf.evaluate(() => document.getElementById('howto').contains(document.activeElement)) && await wf.evaluate(() => document.getElementById('app').hasAttribute('inert')), 'welcome overlay takes focus and makes the page inert');
+  await wf.click('#gotit'); ok(!(await wf.evaluate(() => document.getElementById('app').hasAttribute('inert'))), 'page is interactive again after the welcome overlay');
+
   // ---- reduced motion ----
   p = await fresh({ reducedMotion: 'reduce' });
   await p.click('#run'); await p.waitForTimeout(700);
   ok(await p.evaluate(() => __row.state.anim.t) === 0, 'reduced motion: run starts paused');
+  const rm = await mk({ reducedMotion: 'reduce' }); await rm.addInitScript(() => localStorage.removeItem('rowTutorial')); await rm.goto(URL_); await rm.click('#gotit'); await rm.waitForTimeout(400);
+  const a1 = await rm.evaluate(() => { const c = document.getElementById('map'); return c.toDataURL().length + ':' + [...document.getElementById('map').getContext('2d').getImageData(0, 0, 40, 40).data].join('').length; });
+  await rm.waitForTimeout(700); const a2 = await rm.evaluate(() => { const c = document.getElementById('map'); return c.toDataURL().length + ':' + [...document.getElementById('map').getContext('2d').getImageData(0, 0, 40, 40).data].join('').length; });
+  ok(a1 === a2, 'reduced motion: the tutorial highlight ring is static (canvas unchanged over time)');
+  ok(await rm.evaluate(() => getComputedStyle(document.getElementById('run')).animationName === 'none'), 'reduced motion: the glowing Run button animation is off');
 
   // ---- mobile layouts: the whole game is ONE screen in portrait; map beside the panel in landscape ----
   for (const [name, w, h] of [['320x568', 320, 568], ['360x640', 360, 640], ['360x740', 360, 740], ['412x915', 412, 915], ['768x1024', 768, 1024], ['844x390 landscape', 844, 390], ['1280x720', 1280, 720]]) {

@@ -133,7 +133,7 @@ function draw() {
     }
   }
   if (state.anim) { drawLights(state.anim.t); drawVehicles(state.anim.t); }
-  if (state.pulse && state.pulse.ix) { const [x, y] = P(state.pulse.ix), ph = (Date.now() % 1000) / 1000; ctx.strokeStyle = `rgba(255,200,61,${1 - ph})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (24 + ph * 18) * k, 0, 7); ctx.stroke(); }
+  if (state.pulse && state.pulse.ix) { const [x, y] = P(state.pulse.ix), ph = REDUCED ? 0.35 : (Date.now() % 1000) / 1000; /* static ring under reduced motion */ ctx.strokeStyle = `rgba(255,200,61,${1 - ph})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (24 + ph * 18) * k, 0, 7); ctx.stroke(); }
 }
 const clampX = (x) => Math.max(W * 0.1, Math.min(W * 0.9, x));
 function arrow(a, b, color) { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, k = W / 360; ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(mx + ux * 11 * k, my + uy * 11 * k); ctx.lineTo(mx - ux * 6 * k - uy * 8 * k, my - uy * 6 * k + ux * 8 * k); ctx.lineTo(mx - ux * 6 * k + uy * 8 * k, my - uy * 6 * k - ux * 8 * k); ctx.closePath(); ctx.fill(); }
@@ -230,14 +230,36 @@ function tutEvent(name, data) {
   else if (name === 'iv-set' && tut.step === 2 && data.type === 'priority' && data.target === 'C') { if (data.params && (data.params.approach === 'sE' || data.params.approach === 'sW')) tut.step = 3; else say('Try the east or west road: ★ from E / ★ from W.'); }
   tutShow();
 }
-setInterval(() => { if (state.pulse && !state.anim) draw(); }, 90);
+if (!REDUCED) setInterval(() => { if (state.pulse && !state.anim) draw(); }, 90);
 
 // ---------- sheets ----------
 const sheets = ['levelSheet', 'briefing', 'result', 'settings'];
-const openSheet = (id) => { $(id).style.display = 'flex'; };
-const closeSheet = (id) => { $(id).style.display = 'none'; };
-const closeSheets = () => sheets.forEach(closeSheet);
+const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+let lastFocus = null;
 const sheetOpen = () => sheets.find((id) => $(id).style.display === 'flex');
+function setBackgroundInert(on) { for (const id of ['app', 'howto']) { const e = $(id); if (!e || id === 'howto') continue; if (on) { e.setAttribute('inert', ''); e.setAttribute('aria-hidden', 'true'); } else { e.removeAttribute('inert'); e.removeAttribute('aria-hidden'); } } }
+function openSheet(id) {
+  if (!sheetOpen() && document.activeElement && document.activeElement !== document.body) lastFocus = document.activeElement;
+  $(id).style.display = 'flex'; setBackgroundInert(true);
+  const box = $(id).querySelector('.box'); if (box) box.focus({ preventScroll: true }); // SR reads the dialog name; Tab then reaches its buttons
+}
+function closeSheet(id) {
+  if ($(id).style.display !== 'flex') return;
+  $(id).style.display = 'none';
+  if (!sheetOpen()) { setBackgroundInert(false); const t = lastFocus && document.contains(lastFocus) && lastFocus.offsetParent !== null ? lastFocus : $('levelBtn'); lastFocus = null; try { t.focus({ preventScroll: true }); } catch (e) {} }
+}
+const closeSheets = () => sheets.forEach(closeSheet);
+// keep Tab inside the open dialog (and inside the welcome overlay)
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const open = sheetOpen(), root = open ? $(open) : ($('howto').style.display === 'flex' ? $('howto') : null); if (!root) return;
+  const items = [...root.querySelectorAll(FOCUSABLE)].filter((x) => x.offsetParent !== null);
+  if (!items.length) { e.preventDefault(); return; }
+  const first = items[0], last = items[items.length - 1], active = document.activeElement;
+  if (!root.contains(active) || (e.shiftKey && (active === first || active === root.querySelector('.box'))) ) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+});
+function announce(m) { const el = $('announce'); el.textContent = ''; setTimeout(() => { el.textContent = m; }, 40); }
 function hideResult() { closeSheet('result'); }
 
 // ---------- level chrome ----------
@@ -256,12 +278,12 @@ function renderLevels() {
   const best = state.progress.best[level().id], n = best ? best.stars : 0;
   $('levelName').textContent = `${state.levelIdx + 1}. ${level().title}`;
   $('levelStars').textContent = '★'.repeat(n) + '☆'.repeat(3 - n);
+  $('levelSr').textContent = `, ${n} of 3 stars. Choose a level`;
 }
 function renderBrief(ev) {
   const L = level(), used = state.ivs.length, budget = L.interventions.budget;
   const mk = (i) => (ev ? (ev.primary[i].passed ? 'ok' : 'bad') : '');
-  $('goals').innerHTML = `<span class="g">${L.objectives.primary.map((o, i) => `<span class="${mk(i)}">${ev ? (ev.primary[i].passed ? '✓ ' : '✗ ') : ''}${goalShort(o)}</span>`).join(' · ')}</span><span class="c">${used}/${budget} ⚙</span>`;
-  $('goals').setAttribute('aria-label', `Goals: ${L.objectives.primary.map(objText).join('; ')}. Changes used ${used} of ${budget}. Tap for the briefing.`);
+  $('goals').innerHTML = `<span class="g">${L.objectives.primary.map((o, i) => `<span class="${mk(i)}">${ev ? (ev.primary[i].passed ? '✓ ' : '✗ ') : ''}${goalShort(o)}</span>`).join(' · ')}</span><span class="c" aria-hidden="true">${used}/${budget} ⚙</span><span class="sr">. Goals in full: ${L.objectives.primary.map(objText).join('; ')}. Changes used ${used} of ${budget}. Opens the briefing.</span>`;
   const sec = L.objectives.secondary.map((o) => `<li><span class="tier" aria-label="${o.tier} stars">${o.tier === 2 ? '★★' : '★★★'}</span>${objText(o)}</li>`).join('');
   $('briefBody').innerHTML = `<div class="tag">Level ${state.levelIdx + 1}</div><h2>${L.title}</h2><div class="tag">${L.scenario}</div>
     <ul>${L.objectives.primary.map((o) => `<li><span class="mark">•</span>${objText(o)}</li>`).join('')}</ul>
@@ -276,7 +298,8 @@ function axisOf(ixId, segIds) {
   return Math.abs(oy - cy) >= Math.abs(ox - cx) ? 'vertical' : 'horizontal';
 }
 function chipBtn(parent, label, selected, fn) { const b = document.createElement('button'); b.className = 'chip' + (selected ? ' sel' : ''); b.textContent = label; b.setAttribute('aria-pressed', !!selected); b.onclick = () => { Sfx.click(); fn(); }; parent.appendChild(b); return b; }
-function select(sel) { state.selected = sel; if (sel && sel.ix) tutEvent('select-ix', sel.ix); inspect(); resize(); }
+function describeIv(iv) { const L = level(); if (iv.type === 'priority') { const seg = L.segments.find((x) => x.id === iv.params.approach); return `Priority set at junction ${iv.target}: the road from ${otherEnd(seg, iv.target)} goes first.`; } if (iv.type === 'signal') return `Signal set at junction ${iv.target}: ${iv.params.period} step phases.`; return `Road ${iv.target} is now one-way.`; }
+function select(sel) { state.selected = sel; if (sel && sel.ix) tutEvent('select-ix', sel.ix); inspect(); resize(); if (sel) announce(sel.ix ? `Junction ${sel.ix} selected. Rule options are below the map.` : `Road ${level().segments.find((x) => x.id === sel.seg).a} to ${level().segments.find((x) => x.id === sel.seg).b} selected. Options are below the map.`); }
 function scrollHint() { const e = $('inspector'); e.classList.toggle('more', e.scrollHeight > e.clientHeight + 4 && e.scrollTop + e.clientHeight < e.scrollHeight - 4); }
 $('inspector').addEventListener('scroll', scrollHint);
 
@@ -334,6 +357,7 @@ function setIv(type, target, params) {
   const check = applyInterventions(level(), next);
   if (check.errors.length) { say(check.errors[0]); return; }
   state.ivs = next; state.result = null; hideResult(); say(''); if (params) { Sfx.place(); buzz(15); }
+  announce(params ? `${describeIv({ type, target, params })} Changes used ${next.length} of ${level().interventions.budget}.` : `Change removed at ${target}. Changes used ${next.length} of ${level().interventions.budget}.`);
   renderBrief(); inspect(); draw(); tutEvent('iv-set', { type, target, params });
 }
 canvas.addEventListener('click', (ev) => {
@@ -356,7 +380,7 @@ canvas.addEventListener('click', (ev) => {
 function setBar(playing) { $('controls').style.display = playing ? 'none' : 'flex'; $('playback').style.display = playing ? 'flex' : 'none'; resize(); }
 function run() {
   const r = rules(); if (r.errors.length) { say(r.errors[0]); return; }
-  Sfx.unlock(); Sfx.click(); closeSheets();
+  Sfx.unlock(); Sfx.click(); closeSheets(); announce('Simulation running.');
   state.result = simulate(level(), state.ivs);
   state.anim = { t: 0.0, playing: !REDUCED, speed: 1, tracks: buildTracks(state.result), last: performance.now(), soundedStep: 0 };
   setBar(true); $('pause').textContent = REDUCED ? 'Play' : 'Pause'; $('speed').textContent = '1×';
@@ -411,6 +435,7 @@ function finish() {
     <ul>${lines}</ul>${ev.valid ? '' : '<div class="tag">Bonus stars are judged once the main goals are met.</div>'}${noRoute ? `<div class="bad">${noRoute}</div>` : ''}<div class="tag" style="margin-top:8px">Why traffic waited</div><ul>${why || '<li>Nobody waited.</li>'}</ul>${ev.valid ? '' : `<div class="hint">Hint ${Math.min(tries, 3)} of 3: ${L.hints[Math.min(tries, 3) - 1]}</div>`}${foot}`;
   openSheet('result'); $('resultBody').scrollTop = 0;
   if (ev.valid) { Sfx.win(ev.stars); buzz([30, 60, 30]); } else { Sfx.fail(); buzz(60); }
+  announce(ev.valid ? `Solved with ${ev.stars} of 3 stars. ${res.outcome === 'completed' ? `Finished in ${res.steps} steps.` : ''}` : `Not yet. ${ev.primary.filter((o) => !o.passed).map((o) => o.detail).join(' ')} Hint ${Math.min(tries, 3)} of 3: ${L.hints[Math.min(tries, 3) - 1]}`);
   const nb = $('nextBtn'); if (nb) nb.onclick = () => { Sfx.click(); hideResult(); loadLevel(next, true); };
   const rb = $('retryBtn'); if (rb) rb.onclick = () => { Sfx.click(); hideResult(); stopAnim(); renderBrief(); };
   tutEvent('run-finished', { valid: ev.valid });
@@ -440,7 +465,7 @@ function closeSettings() { closeSheet('settings'); $('optReset').textContent = '
 $('settingsBtn').onclick = () => { Sfx.unlock(); openSettings(); };
 $('closeSettings').onclick = closeSettings;
 for (const id of sheets) $(id).addEventListener('click', (e) => { if (e.target === $(id) && id !== 'result') (id === 'settings' ? closeSettings() : closeSheet(id)); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const o = sheetOpen(); if (o === 'settings') closeSettings(); else if (o) closeSheet(o); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const o = sheetOpen(); if (o === 'settings') closeSettings(); else if (o === 'result') { const r = $('retryBtn'); if (r) r.click(); else closeSheet(o); } else if (o) closeSheet(o); } });
 $('optSound').onclick = () => { settings.sound = !settings.sound; saveSettings(); Sfx.unlock(); Sfx.click(); renderSettings(); };
 $('optHaptics').onclick = () => { settings.haptics = !settings.haptics; saveSettings(); buzz(20); renderSettings(); };
 $('optTutorial').onclick = () => { closeSettings(); tutStart(); };
@@ -452,9 +477,10 @@ $('optReset').onclick = () => {
 
 function howTo() {
   const box = $('howto'); if (readJSON(TUT_KEY) === 'done') { box.style.display = 'none'; return false; }
-  box.style.display = 'flex';
+  box.style.display = 'flex'; $('app').setAttribute('inert', ''); $('app').setAttribute('aria-hidden', 'true');
   box.firstElementChild.innerHTML = '<b>How to play</b><ul><li><b>1.</b> Read the goals. Vehicles (▶ start, ⚑ destination) drive on their own.</li><li><b>2.</b> Change one or two rules: who goes first, one-way roads, signals.</li><li><b>3.</b> Press Run. Red rings mark waiting vehicles; afterwards the list says why.</li></ul><button id="gotit" class="primary" style="margin-top:10px;width:100%">Got it - guide me through level 1</button>';
-  $('gotit').onclick = () => { box.style.display = 'none'; tutStart(); };
+  $('gotit').onclick = () => { box.style.display = 'none'; $('app').removeAttribute('inert'); $('app').removeAttribute('aria-hidden'); tutStart(); };
+  setTimeout(() => box.firstElementChild.focus({ preventScroll: true }), 0);
   return true;
 }
 
@@ -464,6 +490,7 @@ function loadLevel(i, showBriefing) {
   graph = buildGraph(level()); hideResult(); say('');
   canvas.setAttribute('aria-label', `Road network for ${level().title}: ${level().nodes.filter((n) => n.kind === 'intersection').length} junction(s) and ${level().vehicles.length} vehicles. Use the lists below the map to change rules without touching the map.`);
   renderLevels(); renderBrief(); inspect(); resize();
+  announce(`Level ${i + 1} of ${LEVELS.length}: ${level().title}. ${level().scenario} Goals: ${level().objectives.primary.map(objText).join('; ')}. You can make up to ${level().interventions.budget} change${level().interventions.budget > 1 ? 's' : ''}.`);
   if (showBriefing && !tut.active) openSheet('briefing');
 }
 function sizeSoon() { resize(); setTimeout(resize, 150); }
