@@ -40,6 +40,30 @@
     "L010": {
       "baseline": "afd74f57",
       "reference": "b6553fb1"
+    },
+    "L011": {
+      "baseline": "e0f2e610",
+      "reference": "ea54eda7"
+    },
+    "L012": {
+      "baseline": "3f75c8dc",
+      "reference": "794b280b"
+    },
+    "L013": {
+      "baseline": "9f7fce29",
+      "reference": "ad558694"
+    },
+    "L014": {
+      "baseline": "1e9b2d41",
+      "reference": "790c306f"
+    },
+    "L015": {
+      "baseline": "76183e46",
+      "reference": "daa81f60"
+    },
+    "L016": {
+      "baseline": "fc6031b0",
+      "reference": "26e9e8b0"
     }
   }
 }

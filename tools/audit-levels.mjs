@@ -34,11 +34,13 @@ for (const level of levels) {
   // threshold slack: for each vehicle deadline / completes_by, the best achievable value over ALL legal sets vs the threshold
   const clean = results.filter((x) => x.r.outcome === 'completed' && x.r.vehicles.every((v) => v.state === 'ARRIVED')); // runs where everyone arrived
   const slack = [];
-  for (const o of level.objectives.primary) {
-    if (o.type === 'vehicle_arrives_by') { const best = Math.min(...clean.map((x) => x.r.vehicles.find((v) => v.id === o.vehicle).arrivedStep)); slack.push(`${o.vehicle}≤${o.step}: best achievable ${best} (slack ${o.step - best})`); }
-    if (o.type === 'completes_by') { const best = Math.min(...clean.map((x) => x.r.steps)); slack.push(`done≤${o.step}: best achievable ${best} (slack ${o.step - best})`); }
-    if (o.type === 'max_wait') { const best = Math.min(...clean.map((x) => x.r.metrics.maxWait)); slack.push(`wait≤${o.value}: best achievable ${best} (slack ${o.value - best})`); }
-  }
+  level.objectives.primary.forEach((o, idx) => {
+    const others = { ...level, objectives: { ...level.objectives, primary: level.objectives.primary.filter((_, j) => j !== idx) } };
+    const cleanF = clean.filter((x) => evaluateObjectives(others, x.r).valid); // best run that also meets every OTHER primary goal
+    if (o.type === 'vehicle_arrives_by') { const best = Math.min(...cleanF.map((x) => x.r.vehicles.find((v) => v.id === o.vehicle).arrivedStep)); slack.push(`${o.vehicle}≤${o.step}: best achievable ${best} (slack ${o.step - best})`); }
+    if (o.type === 'completes_by') { const best = Math.min(...cleanF.map((x) => x.r.steps)); slack.push(`done≤${o.step}: best achievable ${best} (slack ${o.step - best})`); }
+    if (o.type === 'max_wait') { const best = Math.min(...cleanF.map((x) => x.r.metrics.maxWait)); slack.push(`wait≤${o.value}: best achievable ${best} (slack ${o.value - best})`); }
+  });
   const zeroSolution = wins.some((x) => x.set.length === 0);
   const mechanics = new Set(minimal.flatMap((m) => m.interventions.map((i) => i.type)));
   if (level.vehicles.some((v) => v.type === 'emergency')) mechanics.add('emergency-rule');

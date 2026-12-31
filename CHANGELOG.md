@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0 (branch quality/pre-playtest-9-plus) - Chapter 2 "Network thinking" (levels 11-16)
+- **New topology:** a 2x3 grid of six junctions (`grid2x3` in `tools/lib.mjs`) and a generic design search (`tools/search-chapter.mjs`, profiles: wide, routes, domino, wave, crosstown, exam).
+- **Six levels:** Wide Map (priority), Two Routes (one-way), Domino (two coordinated priorities), Green Wave (two signals, long + short phase), Cross-Town Run (ambulance + two reroutes), City Exam (all three levers, budget 3, mastery = the cleanest pair).
+  Each has a complete exhaustive search, >= 2 distinct minimal solutions, tight deadlines, a three-rung hint ladder, tiers from measured data and a reference solution on the 3-star path. Mechanisms were verified from recorded routes/waits before the text was written.
+- **Audit improvement:** a deadline is now judged against the best run that also meets the level's *other* primary goals (the unconstrained optimum can break another goal, e.g. an ambulance deadline).
+- **UI:** Chapters screen groups levels by chapter with per-chapter stars; Home shows stars out of all levels. Browser/e2e/axe/PWA suites updated for 16 levels.
+- Campaign is now 16 levels. Chapters 3-5 (levels 17-50) are not built.
+
 ## 0.11.0 (branch quality/pre-playtest-9-plus) - Phase 4: visual identity, full screen inventory, presentation
 - **Board redesign:** curbed asphalt roads with centre lines, zebra crossings and stop lines on every approach, gold chevrons for one-way direction and for the priority road flowing into its junction,
   signal heads with glyph + colour at each approach, gate rings for terminals, faint city-block ground. **Vehicle silhouettes:** car (body + windscreen), bus (long, window strip), truck (trailer + cab),

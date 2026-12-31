@@ -85,3 +85,8 @@ Duplicated rule constants found: signal period range lives in three places (`rul
 | Screen inventory (home, chapters, help, about, storage error) | **Done**; "pause" exists in playback; empty/loading states n/a (offline, synchronous) | e2e "new screens" section |
 | Visual regression baselines | **Open**: screenshots were reviewed by eye, no automated pixel baselines are stored yet | - |
 | Custom wordmark/store art/final icon | **Open**: blocked on the name decision (`docs/NAMING.md`) | - |
+
+## Status after Chapter 2 (this branch)
+- Campaign: **16 levels** (Chapter 1 Foundations x10, Chapter 2 Network thinking x6), all machine-validated with complete searches; records in `docs/LEVEL_RECORDS.md`.
+- R05 (campaign too short): **partially addressed** (16 of the ~50 planned; quality-gated, not a quota). Chapters 3-5 open.
+- Still unverified by humans: difficulty ramp across the C1 -> C2 boundary (L010 difficulty 6 -> L011 difficulty 4 is deliberate: a new, larger map resets complexity).

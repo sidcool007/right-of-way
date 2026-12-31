@@ -546,18 +546,24 @@ function renderHome() {
   $('homeStars').textContent = `★ ${total}/${max}`; $('homeStarsSr').textContent = `${total} of ${max} stars earned`;
   $('storageNotice').hidden = storageOk; $('aboutVersion').textContent = `Version ${APP_VERSION} · simulation ruleset ${SIM_VERSION} · ${LEVELS.length} levels`;
 }
+const CHAPTERS = { C1: ['Foundations', 'priority, one-way roads, ambulances, signals and combinations'], C2: ['Network thinking', 'a six-junction city: downstream effects, reroutes, coordinated signals, the ambulance across town'] };
 function renderChapters() {
   const total = starsTotal(), max = 3 * LEVELS.length, box = $('chapterBody'); box.innerHTML = '';
-  const card = document.createElement('div'); card.className = 'card';
-  card.innerHTML = `<h3 style="margin:0">Chapter 1 · Foundations</h3><div class="tag">${LEVELS.length} levels · <span class="stars">★ ${total}/${max}</span> · priority, one-way roads, ambulances, signals and combinations</div><div class="tiles" id="tiles"></div>`;
-  box.appendChild(card);
-  LEVELS.forEach((l, i) => {
-    const b = document.createElement('button'), best = state.progress.best[l.id], lock = !unlocked(i), n = best ? best.stars : 0; b.className = 'tile'; b.disabled = lock;
-    b.innerHTML = `<b>${lock ? '🔒' : i + 1}</b><small aria-hidden="true">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</small>`;
-    b.setAttribute('aria-label', `Level ${i + 1}, ${l.title}${lock ? ', locked: solve the previous level or try it 3 times' : `, ${n} of 3 stars`}`);
-    b.onclick = () => { Sfx.click(); showView('game'); loadLevel(i, true); }; card.querySelector('#tiles').appendChild(b);
-  });
-  const more = document.createElement('div'); more.className = 'card'; more.style.marginTop = '10px'; more.innerHTML = '<b>More chapters</b><div class="tag">Network thinking, control mastery, traffic crises and mastery puzzles are in design. They will appear here when they meet the same quality checks as Chapter 1.</div>'; box.appendChild(more);
+  const sum = document.createElement('div'); sum.className = 'tag'; sum.style.margin = '0 0 8px'; sum.innerHTML = `<span class="stars">★ ${total}/${max}</span> overall · ${LEVELS.length} levels`; box.appendChild(sum);
+  for (const ch of Object.keys(CHAPTERS)) {
+    const idxs = LEVELS.map((l, i) => i).filter((i) => LEVELS[i].chapter === ch); if (!idxs.length) continue;
+    const got = idxs.reduce((n, i) => n + ((state.progress.best[LEVELS[i].id] || { stars: 0 }).stars), 0);
+    const card = document.createElement('div'); card.className = 'card'; card.style.marginBottom = '10px';
+    card.innerHTML = `<h3 style="margin:0">Chapter ${ch.slice(1)} · ${CHAPTERS[ch][0]}</h3><div class="tag">${idxs.length} levels · <span class="stars">★ ${got}/${3 * idxs.length}</span> · ${CHAPTERS[ch][1]}</div><div class="tiles"></div>`;
+    box.appendChild(card);
+    for (const i of idxs) {
+      const l = LEVELS[i], b = document.createElement('button'), best = state.progress.best[l.id], lock = !unlocked(i), n = best ? best.stars : 0; b.className = 'tile'; b.disabled = lock;
+      b.innerHTML = `<b>${lock ? '🔒' : i + 1}</b><small aria-hidden="true">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</small>`;
+      b.setAttribute('aria-label', `Level ${i + 1}, ${l.title}${lock ? ', locked: solve the previous level or try it 3 times' : `, ${n} of 3 stars`}`);
+      b.onclick = () => { Sfx.click(); showView('game'); loadLevel(i, true); }; card.querySelector('.tiles').appendChild(b);
+    }
+  }
+  const more = document.createElement('div'); more.className = 'card'; more.innerHTML = '<b>More chapters</b><div class="tag">Control mastery, traffic crises and mastery puzzles are in design. They appear here when they meet the same quality checks as the chapters above.</div>'; box.appendChild(more);
 }
 function showView(v) {
   if (state.anim) stopAnim(); closeSheets(); document.body.dataset.view = v;

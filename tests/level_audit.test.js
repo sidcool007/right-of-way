@@ -18,19 +18,22 @@ for (const l of levels) {
     const min = minimalSolutions(s.solutions);
     assert.ok(min.length >= 2, 'at least two minimal solutions');
     assert.equal(new Set(min.map((m) => m.hash)).size, min.length, 'minimal solutions are behaviourally distinct (no clones)');
-    // thresholds: best achievable over all runs in which everyone arrives
+    // thresholds: best achievable over runs where everyone arrives AND every OTHER primary objective holds
+    // (an unconstrained optimum can violate another goal, e.g. the fastest finish may leave the ambulance late)
     const cands = candidateInterventions(l); const clean = [];
     const rec = (start, set) => { const r = simulate(l, set); if (r.outcome === 'completed' && r.vehicles.every((v) => v.state === 'ARRIVED')) clean.push(r); if (set.length >= l.interventions.budget) return; for (let i = start; i < cands.length; i++) rec(i + 1, [...set, cands[i]]); };
     rec(0, []);
-    for (const o of l.objectives.primary) {
+    l.objectives.primary.forEach((o, idx) => {
+      const others = { ...l, objectives: { ...l.objectives, primary: l.objectives.primary.filter((_, j) => j !== idx) } };
+      const feasible = clean.filter((r) => evaluateObjectives(others, r).valid);
       let best = null, name = null;
-      if (o.type === 'vehicle_arrives_by') { best = Math.min(...clean.map((r) => r.vehicles.find((v) => v.id === o.vehicle).arrivedStep)); name = o.vehicle; }
-      if (o.type === 'completes_by') { best = Math.min(...clean.map((r) => r.steps)); name = 'done'; }
-      if (best === null) continue;
+      if (o.type === 'vehicle_arrives_by') { best = Math.min(...feasible.map((r) => r.vehicles.find((v) => v.id === o.vehicle).arrivedStep)); name = o.vehicle; }
+      if (o.type === 'completes_by') { best = Math.min(...feasible.map((r) => r.steps)); name = 'done'; }
+      if (best === null) return;
       const slack = o.step - best;
       assert.ok(slack >= 0, `${l.id} ${name}: threshold ${o.step} is unreachable (best ${best})`);
-      assert.ok(slack <= (INTENTIONAL_SLACK[`${l.id}:${name}`] ?? 0), `${l.id} ${name}: threshold ${o.step} is ${slack} looser than the optimum ${best}; tighten it or document the reason in INTENTIONAL_SLACK and docs/LEVEL_AUDIT.md`);
-    }
+      assert.ok(slack <= (INTENTIONAL_SLACK[`${l.id}:${name}`] ?? 0), `${l.id} ${name}: threshold ${o.step} is ${slack} looser than the best run meeting the other goals (${best}); tighten it or document the reason in INTENTIONAL_SLACK and docs/LEVEL_AUDIT.md`);
+    });
     // a 3-star path exists for every level and each star tier is earnable
     assert.ok(s.solutions.some((x) => x.stars === 3), 'a three-star solution exists');
     assert.ok(evaluateObjectives(l, simulate(l, l.referenceSolution)).valid);

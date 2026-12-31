@@ -2,12 +2,18 @@
 // this script only derives geometry-based conflicts so they are not hand-typed.
 // usage: node tools/build-levels.mjs [outDir]
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { junction, grid2x2 } from './lib.mjs';
+import { junction, grid2x2, grid2x3 } from './lib.mjs';
 
 const outDir = process.argv[2] ? new URL(`file://${process.argv[2]}/`) : new URL('../data/levels/', import.meta.url);
 mkdirSync(outDir, { recursive: true });
 // Nudges shown after a failed run: they point at the mechanic, never at the answer.
 const HINTS = {
+  L011: ["Most junctions on a big map are quiet - the \"why traffic waited\" list names the few fights that matter.", "The last vehicle to arrive is the one being held up: follow its route and see which junction it loses at.", "Priority at A for the road from B, or at D for the road from E, reorders the fights that cost a step."],
+  L012: ["The wait list shows who loses at junction B - and everyone takes their quickest road, so crowded roads stay crowded.", "Close a road so one of the vehicles that loses at B plans a different route (you can see routes with the start-circle preview).", "Two closures work: road A-B running only A to B, or road B-E running only B to E."],
+  L013: ["More than one junction is costing steps - the wait list names them.", "Fix one fight, run again, and see which fight remains: each change can move a conflict to the next junction.", "Give priority at C to the road from F; the second change is at D (the road from the west) or at B (the road from C)."],
+  L014: ["The wait list shows full roads at B and F: queues form because vehicles arrive in a clump.", "A signal turns a clump into turns. Try a long phase at one junction and a short one at the next.", "A signal at B with 3-step phases (vertical roads first) plus one at F with 1 or 2 steps (vertical first); a 3-step signal at E (horizontal first) can replace the one at B."],
+  L015: ["Read the wait reasons: the ambulance is held up by a full road, not by another vehicle.", "Several vehicles share the narrow road A-B; close roads so some of them - including the ambulance - plan another way.", "Close B-C so it runs only C to B and A-D so it runs only A to D: the queue never forms and nobody waits."],
+  L016: ["The ambulance and several others queue on the narrow road A-B.", "Re-route the vehicles that use it, then check what the re-route leaves behind: a second lever tidies the rest.", "Close A-D so it runs only D to A; then B-E running only B to E is the cleanest second change (3 stars). A priority or a 2-step signal at B also works."],
   L001: ['When two vehicles want to cross each other\'s path, only one goes.', 'Buses beat cars by default - so which vehicles are being held back?', 'Give priority to the road the late commuter cars come from (east or west).'],
   L002: ['Vehicles always take the quickest road.', 'Closing a road in one direction forces everyone who used it to find another way - and the vans share one narrow road with the taxis.', 'Two roads work: A-C toward C (sends the vans round the back) or A-B toward A.'],
   L003: ['Look at the "why traffic waited" list: the junction where your car waited is the one to change.', 'Your car keeps losing at junction B. Which road does it arrive on, and who beats it?', 'At junction B, try giving priority to the road from A or the road from D.'],
@@ -20,7 +26,7 @@ const HINTS = {
   L006: ['Ambulances always go first but still queue behind traffic.', 'Several answers work; fewer changes earn more stars.', 'A one-way on A-B or B-D plus priority from the west at A: two changes are enough.'],
 };
 // Working ids (used while authoring) are mapped to the final teaching order: new mechanics first, finale last.
-const FINAL = { L001: ['L001', 'C1', 1], L002: ['L002', 'C1', 2], L003: ['L003', 'C1', 2], L008: ['L004', 'C1', 3], L007: ['L005', 'C1', 3], L010: ['L006', 'C1', 4], L009: ['L007', 'C1', 4], L004: ['L008', 'C1', 5], L005: ['L009', 'C1', 5], L006: ['L010', 'C1', 6] };
+const FINAL = { L001: ['L001', 'C1', 1], L002: ['L002', 'C1', 2], L003: ['L003', 'C1', 2], L008: ['L004', 'C1', 3], L007: ['L005', 'C1', 3], L010: ['L006', 'C1', 4], L009: ['L007', 'C1', 4], L004: ['L008', 'C1', 5], L005: ['L009', 'C1', 5], L006: ['L010', 'C1', 6], L011: ['L011', 'C2', 4], L012: ['L012', 'C2', 5], L013: ['L013', 'C2', 5], L014: ['L014', 'C2', 6], L015: ['L015', 'C2', 7], L016: ['L016', 'C2', 8] };
 const write = (_name, level) => {
   const [id, chapter, difficulty] = FINAL[level.id];
   writeFileSync(new URL(`level-${id.slice(1)}.json`, outDir), JSON.stringify({ schemaVersion: 1, ...level, id, chapter, difficulty, hints: HINTS[level.id] }, null, 2) + '\n');
@@ -161,5 +167,78 @@ write('level-010.json', base('L010', 'C1', 'Long Green', 'Two streams share the 
       interventions: { budget: 1, available: [{ type: 'signal', targets: ['A', 'B', 'C', 'D'] }] },
       objectives: { primary: [{ type: 'all_arrive' }, { type: 'completes_by', step: 8 }], secondary: [{ type: 'max_total_delay', value: 10, tier: 2 }, { type: 'max_total_delay', value: 8, tier: 3 }] },
       maxSteps: 60, referenceSolution: [{ type: 'signal', target: 'D', params: { period: 4, first: 0 } }],
+    },
+  }));
+
+// =====================================================================================================
+// Chapter 2 - Network thinking: a 2x3 grid of six junctions (A B C / D E F). Found with tools/search-chapter.mjs, then audited.
+// =====================================================================================================
+const base3 = (id, title, scenario, learningOutcome, difficulty, extra) => ({ id, chapter: 'C2', title, scenario, learningOutcome, difficulty, ...grid2x3(extra.grid ?? {}), ...extra.body });
+const INTERNAL3 = ['AB', 'BC', 'DE', 'EF', 'AD', 'BE', 'CF'];
+const J6 = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+write('level-011.json', base3('L011', 'Wide Map', 'The city has doubled in size. Six junctions, one fight that matters: find the junction where the bus line is losing time.',
+  'On a bigger map most junctions are fine; read the wait list to find the one that matters.', 4, {
+    grid: { capacities: { AB: 2, BC: 2, DE: 2, EF: 2 } },
+    body: {
+      vehicles: [v('V1', 'bus', 'DS', 'AN', 3), v('V2', 'car', 'DW', 'AW', 4), v('V3', 'bus', 'ES', 'DW'), v('V4', 'bus', 'CE', 'DS'), v('V5', 'bus', 'AW', 'CE', 2), v('V6', 'bus', 'FE', 'ES', 4)],
+      interventions: { budget: 1, available: [{ type: 'priority', targets: J6 }] },
+      objectives: { primary: [{ type: 'all_arrive' }, { type: 'completes_by', step: 9 }], secondary: [{ type: 'max_total_delay', value: 3, tier: 2 }, { type: 'max_total_delay', value: 2, tier: 3 }] },
+      maxSteps: 60, referenceSolution: [{ type: 'priority', target: 'D', params: { approach: 'DE' } }],
+    },
+  }));
+
+write('level-012.json', base3('L012', 'Two Routes', 'Seven vehicles cram into the same central roads. The map has other ways round - make the traffic use them.',
+  'Closing one road re-routes everyone who used it; choose the closure whose detour is empty.', 5, {
+    grid: { capacities: { BE: 1, DE: 2 } },
+    body: {
+      vehicles: [v('V1', 'car', 'DS', 'FS'), v('V2', 'car', 'ES', 'AN'), v('V3', 'car', 'DS', 'ES'), v('V4', 'car', 'DW', 'DS', 2), v('V5', 'car', 'BN', 'DS'), v('V6', 'car', 'CE', 'BN'), v('V7', 'bus', 'AW', 'BN')],
+      interventions: { budget: 1, available: [{ type: 'one_way', targets: INTERNAL3 }] },
+      objectives: { primary: [{ type: 'all_arrive' }, { type: 'completes_by', step: 7 }], secondary: [{ type: 'max_total_delay', value: 2, tier: 2 }, { type: 'max_wait', value: 1, tier: 3 }] },
+      maxSteps: 60, referenceSolution: [{ type: 'one_way', target: 'AB', params: { direction: 'ab' } }],
+    },
+  }));
+
+write('level-013.json', base3('L013', 'Domino', 'Buses from the north-east and the south-west meet at two junctions in a row. Fix one fight and the next one appears.',
+  'A priority change moves the conflict downstream; plan the pair together.', 5, {
+    grid: { capacities: { AB: 2, BC: 2, DE: 2, EF: 2 } },
+    body: {
+      vehicles: [v('V1', 'bus', 'CN', 'BN', 2), v('V2', 'bus', 'DS', 'BN'), v('V3', 'car', 'DW', 'ES'), v('V4', 'bus', 'CN', 'FS', 2), v('V5', 'bus', 'DW', 'ES', 2), v('V6', 'bus', 'FE', 'AN')],
+      interventions: { budget: 2, available: [{ type: 'priority', targets: J6 }] },
+      objectives: { primary: [{ type: 'all_arrive' }, { type: 'completes_by', step: 9 }], secondary: [{ type: 'max_total_delay', value: 5, tier: 2 }, { type: 'max_total_delay', value: 4, tier: 3 }] },
+      maxSteps: 60, referenceSolution: [{ type: 'priority', target: 'C', params: { approach: 'CF' } }, { type: 'priority', target: 'D', params: { approach: 'tDW' } }],
+    },
+  }));
+
+write('level-014.json', base3('L014', 'Green Wave', 'Cars and buses cross the east side in waves. One signal is not enough: two crossings must be timed against each other.',
+  'Signals at neighbouring junctions interact: a long phase at one and a short phase at the next can clear a platoon.', 6, {
+    grid: { capacities: { AB: 2, BC: 2, DE: 2, EF: 2 } },
+    body: {
+      vehicles: [v('V1', 'car', 'FE', 'CN'), v('V2', 'car', 'AW', 'CN'), v('V3', 'car', 'FE', 'DS'), v('V4', 'car', 'FS', 'FE', 2), v('V5', 'bus', 'FS', 'CE'), v('V6', 'car', 'ES', 'CE'), v('V7', 'bus', 'FS', 'CN'), v('V8', 'car', 'AW', 'FE', 2)],
+      interventions: { budget: 2, available: [{ type: 'signal', targets: ['B', 'E', 'C', 'F'] }] },
+      objectives: { primary: [{ type: 'all_arrive' }, { type: 'completes_by', step: 10 }], secondary: [{ type: 'max_total_delay', value: 13, tier: 2 }, { type: 'max_total_delay', value: 12, tier: 3 }] },
+      maxSteps: 60, referenceSolution: [{ type: 'signal', target: 'B', params: { period: 3, first: 0 } }, { type: 'signal', target: 'F', params: { period: 2, first: 0 } }],
+    },
+  }));
+
+write('level-015.json', base3('L015', 'Cross-Town Run', 'An ambulance crosses the city from the west to the north while buses and cars jam the middle. It will win every junction - but only if you clear a road for it.',
+  'Combine the ambulance rule with network thinking: close the roads that put its route behind a queue.', 7, {
+    grid: { capacities: { BE: 1, AB: 1 } },
+    body: {
+      vehicles: [v('V1', 'emergency', 'DW', 'BN', 2), v('V2', 'bus', 'DW', 'CN'), v('V3', 'bus', 'CN', 'CE', 2), v('V4', 'car', 'CN', 'DS', 3), v('V5', 'car', 'AW', 'CE', 3), v('V6', 'car', 'ES', 'DW'), v('V7', 'car', 'FS', 'DS')],
+      interventions: { budget: 2, available: [{ type: 'one_way', targets: INTERNAL3 }, { type: 'priority', targets: ['A', 'B', 'D', 'E'] }] },
+      objectives: { primary: [{ type: 'all_arrive' }, arrBy('V1', 8), { type: 'completes_by', step: 13 }], secondary: [{ type: 'max_total_delay', value: 1, tier: 2 }, { type: 'max_total_delay', value: 0, tier: 3 }] },
+      maxSteps: 80, referenceSolution: [{ type: 'one_way', target: 'BC', params: { direction: 'ba' } }, { type: 'one_way', target: 'AD', params: { direction: 'ab' } }],
+    },
+  }));
+
+write('level-016.json', base3('L016', 'City Exam', 'Rush hour across the whole city with an ambulance in the middle of it. Every lever is available and three changes are allowed - the best answers use two.',
+  'Chapter exam: choose a reroute, then the right second lever (road, priority or signal) for what it leaves behind.', 8, {
+    grid: { capacities: { BE: 1, AB: 1, EF: 1 } },
+    body: {
+      vehicles: [v('V1', 'emergency', 'CN', 'DW', 2), v('V2', 'bus', 'CE', 'AW'), v('V3', 'car', 'CN', 'AN', 2), v('V4', 'car', 'ES', 'AW'), v('V5', 'car', 'ES', 'DS', 4), v('V6', 'bus', 'DS', 'DW'), v('V7', 'bus', 'ES', 'FE'), v('V8', 'car', 'CN', 'DS', 3), v('V9', 'car', 'FE', 'CN', 3)],
+      interventions: { budget: 3, available: [{ type: 'one_way', targets: ['AB', 'BE', 'DE', 'AD'] }, { type: 'priority', targets: ['B', 'E', 'A'] }, { type: 'signal', targets: ['B', 'E'] }] },
+      objectives: { primary: [{ type: 'all_arrive' }, arrBy('V1', 10), { type: 'completes_by', step: 13 }], secondary: [{ type: 'max_total_delay', value: 11, tier: 2 }, { type: 'max_total_delay', value: 6, tier: 3 }] },
+      maxSteps: 80, referenceSolution: [{ type: 'one_way', target: 'BE', params: { direction: 'ab' } }, { type: 'one_way', target: 'AD', params: { direction: 'ba' } }],
     },
   }));

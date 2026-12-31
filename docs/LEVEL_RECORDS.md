@@ -5,7 +5,7 @@ Field definitions: `docs/LEVEL_DESIGN_STANDARD.md`. Measured values come from th
 
 ## L001 - First Junction
 
-- **Position:** level 1 of 10, chapter C1 (Foundations). **Difficulty estimate:** 1/10 - rationale: budget 1, 5 legal sets, 2 minimal solution(s), 4 vehicles, 1 junction(s). Blind-guess odds 40.0% (search-space diagnostic only, not player data).
+- **Position:** level 1 of 16, chapter C1 (Foundations). **Difficulty estimate:** 1/10 - rationale: budget 1, 5 legal sets, 2 minimal solution(s), 4 vehicles, 1 junction(s). Blind-guess odds 40.0% (search-space diagnostic only, not player data).
 - **Learning objective:** When paths cross only one vehicle goes. Buses win by default; a priority change overrides that.
 - **Premise (player-facing):** Two buses win every crossing against the commuter cars, so the commuters always arrive late. Give the commuters the way through - the buses can spare a step.
 - **Starting network and traffic:** 1 junction(s) (C), 4 terminals; roads: sN(cap 3, 2 steps), sE(cap 3, 2 steps), sS(cap 3, 2 steps), sW(cap 3, 2 steps). Vehicles: V1 (car) E→W; V2 (bus) N→S; V3 (bus) S→N; V4 (car) W→E.
@@ -24,7 +24,7 @@ Field definitions: `docs/LEVEL_DESIGN_STANDARD.md`. Measured values come from th
 
 ## L002 - Detour
 
-- **Position:** level 2 of 10, chapter C1 (Foundations). **Difficulty estimate:** 2/10 - rationale: budget 1, 9 legal sets, 2 minimal solution(s), 7 vehicles, 4 junction(s). Blind-guess odds 22.2% (search-space diagnostic only, not player data).
+- **Position:** level 2 of 16, chapter C1 (Foundations). **Difficulty estimate:** 2/10 - rationale: budget 1, 9 legal sets, 2 minimal solution(s), 7 vehicles, 4 junction(s). Blind-guess odds 22.2% (search-space diagnostic only, not player data).
 - **Learning objective:** One-way closes a road in one direction; traffic that used it re-routes, freeing capacity for others.
 - **Premise (player-facing):** Four vans and three cabs all want the same narrow road. Close a road so some traffic takes the long way round.
 - **Starting network and traffic:** 4 junction(s) (A, B, C, D), 8 terminals; roads: tAN(cap 3, 1 steps), tAW(cap 3, 1 steps), tBN(cap 3, 1 steps), tBE(cap 3, 1 steps), tCW(cap 3, 1 steps), tCS(cap 3, 1 steps), tDE(cap 3, 1 steps), tDS(cap 3, 1 steps), AB(cap 1, 2 steps), CD(cap 2, 2 steps), AC(cap 2, 2 steps), BD(cap 2, 2 steps). Vehicles: K1 (car) CW→BN; K2 (car) CW→BN; K3 (car) CW→BN; K4 (car) CW→BN; T1 (car) AW→BE; T2 (car) AW→BE; T3 (car) AW→BE.
@@ -43,7 +43,7 @@ Field definitions: `docs/LEVEL_DESIGN_STANDARD.md`. Measured values come from th
 
 ## L003 - Crossroads
 
-- **Position:** level 3 of 10, chapter C1 (Foundations). **Difficulty estimate:** 2/10 - rationale: budget 1, 17 legal sets, 2 minimal solution(s), 4 vehicles, 4 junction(s). Blind-guess odds 11.8% (search-space diagnostic only, not player data).
+- **Position:** level 3 of 16, chapter C1 (Foundations). **Difficulty estimate:** 2/10 - rationale: budget 1, 17 legal sets, 2 minimal solution(s), 4 vehicles, 4 junction(s). Blind-guess odds 11.8% (search-space diagnostic only, not player data).
 - **Learning objective:** Priority at a single junction on a larger map: find which junction matters.
 - **Premise (player-facing):** Your commuter car meets two buses at the same junction. One change gives it the way through.
 - **Starting network and traffic:** 4 junction(s) (A, B, C, D), 8 terminals; roads: tAN(cap 3, 1 steps), tAW(cap 3, 1 steps), tBN(cap 3, 1 steps), tBE(cap 3, 1 steps), tCW(cap 3, 1 steps), tCS(cap 3, 1 steps), tDE(cap 3, 1 steps), tDS(cap 3, 1 steps), AB(cap 2, 2 steps), CD(cap 2, 2 steps), AC(cap 2, 2 steps), BD(cap 2, 2 steps). Vehicles: V1 (car) AN→DS; V2 (bus) BE→DS from step 3; V3 (bus) DS→AW; V4 (car) BE→DE from step 4.
@@ -62,7 +62,7 @@ Field definitions: `docs/LEVEL_DESIGN_STANDARD.md`. Measured values come from th
 
 ## L004 - Sirens
 
-- **Position:** level 4 of 10, chapter C1 (Foundations). **Difficulty estimate:** 3/10 - rationale: budget 1, 9 legal sets, 2 minimal solution(s), 5 vehicles, 4 junction(s). Blind-guess odds 22.2% (search-space diagnostic only, not player data).
+- **Position:** level 4 of 16, chapter C1 (Foundations). **Difficulty estimate:** 3/10 - rationale: budget 1, 9 legal sets, 2 minimal solution(s), 5 vehicles, 4 junction(s). Blind-guess odds 22.2% (search-space diagnostic only, not player data).
 - **Learning objective:** Emergency vehicles go first at junctions and ignore signals, but still wait in a queue. Close a road so their route avoids the queue.
 - **Premise (player-facing):** An ambulance must reach the north terminal, but a bus queue is holding it up on a narrow road. Ambulances always win at junctions - they just cannot overtake. Send it round another way.
 - **Starting network and traffic:** 4 junction(s) (A, B, C, D), 8 terminals; roads: tAN(cap 3, 1 steps), tAW(cap 3, 1 steps), tBN(cap 3, 1 steps), tBE(cap 3, 1 steps), tCW(cap 3, 1 steps), tCS(cap 3, 1 steps), tDE(cap 3, 1 steps), tDS(cap 3, 1 steps), AB(cap 1, 2 steps), CD(cap 2, 2 steps), AC(cap 2, 2 steps), BD(cap 2, 2 steps). Vehicles: V1 (emergency) DS→AN from step 3; V2 (car) DE→AN; V3 (car) AW→CW from step 3; V4 (bus) BE→CW from step 4; V5 (bus) AN→CW from step 3.
@@ -81,7 +81,7 @@ Field definitions: `docs/LEVEL_DESIGN_STANDARD.md`. Measured values come from th
 
 ## L005 - Fair Share
 
-- **Position:** level 5 of 10, chapter C1 (Foundations). **Difficulty estimate:** 3/10 - rationale: budget 1, 13 legal sets, 4 minimal solution(s), 12 vehicles, 4 junction(s). Blind-guess odds 30.8% (search-space diagnostic only, not player data).
+- **Position:** level 5 of 16, chapter C1 (Foundations). **Difficulty estimate:** 3/10 - rationale: budget 1, 13 legal sets, 4 minimal solution(s), 12 vehicles, 4 junction(s). Blind-guess odds 30.8% (search-space diagnostic only, not player data).
 - **Learning objective:** A signal makes flows take turns; no one waits too long.
 - **Premise (player-facing):** Buses and commuters stream through the same crossing. Buses win by default, so commuters pile up - and giving commuters priority just starves the buses. Nobody should wait more than 7 steps in a row.
 - **Starting network and traffic:** 4 junction(s) (A, B, C, D), 8 terminals; roads: tAN(cap 3, 1 steps), tAW(cap 3, 1 steps), tBN(cap 3, 1 steps), tBE(cap 3, 1 steps), tCW(cap 3, 1 steps), tCS(cap 3, 1 steps), tDE(cap 3, 1 steps), tDS(cap 3, 1 steps), AB(cap 2, 2 steps), CD(cap 2, 2 steps), AC(cap 2, 2 steps), BD(cap 2, 2 steps). Vehicles: B1 (bus) AN→CS; B2 (bus) AN→CS; B3 (bus) AN→CS; B4 (bus) AN→CS; B5 (bus) AN→CS; B6 (bus) AN→CS; C1 (car) AW→BE; C2 (car) AW→BE; C3 (car) AW→BE; C4 (car) AW→BE; C5 (car) AW→BE; C6 (car) AW→BE.
@@ -100,7 +100,7 @@ Field definitions: `docs/LEVEL_DESIGN_STANDARD.md`. Measured values come from th
 
 ## L006 - Long Green
 
-- **Position:** level 6 of 10, chapter C1 (Foundations). **Difficulty estimate:** 4/10 - rationale: budget 1, 33 legal sets, 2 minimal solution(s), 8 vehicles, 4 junction(s). Blind-guess odds 6.1% (search-space diagnostic only, not player data).
+- **Position:** level 6 of 16, chapter C1 (Foundations). **Difficulty estimate:** 4/10 - rationale: budget 1, 33 legal sets, 2 minimal solution(s), 8 vehicles, 4 junction(s). Blind-guess odds 6.1% (search-space diagnostic only, not player data).
 - **Learning objective:** Phase length matters: a long green lets a platoon clear; short phases fragment it.
 - **Premise (player-facing):** Two streams share the southern crossing. Switching the signal every step or two keeps cutting both streams short - a longer green lets each platoon clear in one go.
 - **Starting network and traffic:** 4 junction(s) (A, B, C, D), 8 terminals; roads: tAN(cap 3, 1 steps), tAW(cap 3, 1 steps), tBN(cap 3, 1 steps), tBE(cap 3, 1 steps), tCW(cap 3, 1 steps), tCS(cap 3, 1 steps), tDE(cap 3, 1 steps), tDS(cap 3, 1 steps), AB(cap 2, 2 steps), CD(cap 2, 2 steps), AC(cap 2, 2 steps), BD(cap 2, 2 steps). Vehicles: V1 (car) BN→DS; V2 (car) DS→BE; V3 (car) CS→AW; V4 (car) CW→BN; V5 (bus) DS→AW; V6 (car) BN→BE; V7 (bus) DE→CS; V8 (bus) CW→CS.
@@ -119,7 +119,7 @@ Field definitions: `docs/LEVEL_DESIGN_STANDARD.md`. Measured values come from th
 
 ## L007 - Two Steps
 
-- **Position:** level 7 of 10, chapter C1 (Foundations). **Difficulty estimate:** 4/10 - rationale: budget 2, 137 legal sets, 2 minimal solution(s), 5 vehicles, 4 junction(s). Blind-guess odds 1.5% (search-space diagnostic only, not player data).
+- **Position:** level 7 of 16, chapter C1 (Foundations). **Difficulty estimate:** 4/10 - rationale: budget 2, 137 legal sets, 2 minimal solution(s), 5 vehicles, 4 junction(s). Blind-guess odds 1.5% (search-space diagnostic only, not player data).
 - **Learning objective:** A single change can move a conflict downstream. Plan two changes together.
 - **Premise (player-facing):** Buses and cars fight over two junctions on the east side. One change is not enough: fix the first fight, then deal with the one it leaves behind.
 - **Starting network and traffic:** 4 junction(s) (A, B, C, D), 8 terminals; roads: tAN(cap 3, 1 steps), tAW(cap 3, 1 steps), tBN(cap 3, 1 steps), tBE(cap 3, 1 steps), tCW(cap 3, 1 steps), tCS(cap 3, 1 steps), tDE(cap 3, 1 steps), tDS(cap 3, 1 steps), AB(cap 2, 2 steps), CD(cap 2, 2 steps), AC(cap 2, 2 steps), BD(cap 2, 2 steps). Vehicles: V1 (bus) DE→BE; V2 (car) AN→BN; V3 (bus) DS→BE; V4 (car) DE→AW; V5 (bus) AW→AN.
@@ -138,7 +138,7 @@ Field definitions: `docs/LEVEL_DESIGN_STANDARD.md`. Measured values come from th
 
 ## L008 - Commuters and Buses
 
-- **Position:** level 8 of 10, chapter C1 (Foundations). **Difficulty estimate:** 5/10 - rationale: budget 2, 137 legal sets, 2 minimal solution(s), 5 vehicles, 4 junction(s). Blind-guess odds 1.5% (search-space diagnostic only, not player data).
+- **Position:** level 8 of 16, chapter C1 (Foundations). **Difficulty estimate:** 5/10 - rationale: budget 2, 137 legal sets, 2 minimal solution(s), 5 vehicles, 4 junction(s). Blind-guess odds 1.5% (search-space diagnostic only, not player data).
 - **Learning objective:** Explicit priority overrides vehicle class; a change at one junction changes timing downstream.
 - **Premise (player-facing):** A bus convoy runs down the avenue and always wins right-of-way. Two commuters must still get through on time.
 - **Starting network and traffic:** 4 junction(s) (A, B, C, D), 8 terminals; roads: tAN(cap 3, 1 steps), tAW(cap 3, 1 steps), tBN(cap 3, 1 steps), tBE(cap 3, 1 steps), tCW(cap 3, 1 steps), tCS(cap 3, 1 steps), tDE(cap 3, 1 steps), tDS(cap 3, 1 steps), AB(cap 2, 2 steps), CD(cap 2, 2 steps), AC(cap 2, 2 steps), BD(cap 2, 2 steps). Vehicles: X1 (bus) AN→CS; X2 (bus) AN→CS from step 2; X3 (bus) BN→DS from step 3; P1 (car) AW→BE; P2 (car) CW→DE from step 3.
@@ -157,7 +157,7 @@ Field definitions: `docs/LEVEL_DESIGN_STANDARD.md`. Measured values come from th
 
 ## L009 - Rush Hour
 
-- **Position:** level 9 of 10, chapter C1 (Foundations). **Difficulty estimate:** 5/10 - rationale: budget 2, 301 legal sets, 2 minimal solution(s), 6 vehicles, 4 junction(s). Blind-guess odds 0.7% (search-space diagnostic only, not player data).
+- **Position:** level 9 of 16, chapter C1 (Foundations). **Difficulty estimate:** 5/10 - rationale: budget 2, 301 legal sets, 2 minimal solution(s), 6 vehicles, 4 junction(s). Blind-guess odds 0.7% (search-space diagnostic only, not player data).
 - **Learning objective:** Combine a reroute with a priority change: fixing one problem can create another.
 - **Premise (player-facing):** Two bottleneck roads clog at rush hour. Re-route some traffic, then settle the junction fight that creates.
 - **Starting network and traffic:** 4 junction(s) (A, B, C, D), 8 terminals; roads: tAN(cap 3, 1 steps), tAW(cap 3, 1 steps), tBN(cap 3, 1 steps), tBE(cap 3, 1 steps), tCW(cap 3, 1 steps), tCS(cap 3, 1 steps), tDE(cap 3, 1 steps), tDS(cap 3, 1 steps), AB(cap 1, 2 steps), CD(cap 1, 2 steps), AC(cap 2, 2 steps), BD(cap 2, 2 steps). Vehicles: V1 (car) BN→DS; V2 (bus) DE→AN from step 2; V3 (car) BE→DE; V4 (car) AN→BN from step 2; V5 (car) CW→BN; V6 (bus) AW→DS from step 3.
@@ -176,7 +176,7 @@ Field definitions: `docs/LEVEL_DESIGN_STANDARD.md`. Measured values come from th
 
 ## L010 - Crisis
 
-- **Position:** level 10 of 10, chapter C1 (Foundations). **Difficulty estimate:** 6/10 - rationale: budget 3, 2325 legal sets, 2 minimal solution(s), 7 vehicles, 4 junction(s). Blind-guess odds 1.3% (search-space diagnostic only, not player data).
+- **Position:** level 10 of 16, chapter C1 (Foundations). **Difficulty estimate:** 6/10 - rationale: budget 3, 2325 legal sets, 2 minimal solution(s), 7 vehicles, 4 junction(s). Blind-guess odds 1.3% (search-space diagnostic only, not player data).
 - **Learning objective:** Multiple objectives under a limited intervention budget; mastery is solving it with fewer changes.
 - **Premise (player-facing):** An ambulance must cross town while the network is jammed. Ambulances always go first and ignore signals, but still queue behind traffic on a road. You have three changes - the best answers use two.
 - **Starting network and traffic:** 4 junction(s) (A, B, C, D), 8 terminals; roads: tAN(cap 3, 1 steps), tAW(cap 3, 1 steps), tBN(cap 3, 1 steps), tBE(cap 3, 1 steps), tCW(cap 3, 1 steps), tCS(cap 3, 1 steps), tDE(cap 3, 1 steps), tDS(cap 3, 1 steps), AB(cap 1, 2 steps), CD(cap 2, 2 steps), AC(cap 2, 2 steps), BD(cap 2, 2 steps). Vehicles: EM (emergency) DE→AN; V2 (bus) AN→CS from step 4; V3 (bus) AW→CS; V4 (car) DE→AN from step 4; V5 (car) AW→DE from step 4; V6 (car) BE→CS; V7 (car) CS→CW.
@@ -192,3 +192,117 @@ Field definitions: `docs/LEVEL_DESIGN_STANDARD.md`. Measured values come from th
 - **Accessibility description (screen reader / text alternative):** Board with 4 junction(s) A, B, C, D and 8 terminals. Routes: EM (emergency) DE→AN; V2 (bus) AN→CS from step 4; V3 (bus) AW→CS; V4 (car) DE→AN from step 4; V5 (car) AW→DE from step 4; V6 (car) BE→CS; V7 (car) CS→CW. Rule changes can be made from the list of junctions and roads without touching the map.
 - **Validation evidence:** schema + semantic checks pass; reference solution passes; baseline fails; exhaustive search complete (2325/2325 sets), 30 winning set(s), 2 minimal.
 - **Regression test:** `tests/level_audit.test.js` ("L010 audit"), `tests/levels.test.js`, golden hash in `tests/golden/hashes.json`.
+
+## L011 - Wide Map
+
+- **Position:** level 11 of 16, chapter C2 (Foundations). **Difficulty estimate:** 4/10 - rationale: budget 1, 25 legal sets, 2 minimal solution(s), 6 vehicles, 6 junction(s). Blind-guess odds 8.0% (search-space diagnostic only, not player data).
+- **Learning objective:** On a bigger map most junctions are fine; read the wait list to find the one that matters.
+- **Premise (player-facing):** The city has doubled in size. Six junctions, one fight that matters: find the junction where the bus line is losing time.
+- **Starting network and traffic:** 6 junction(s) (A, B, C, D, E, F), 10 terminals; roads: tAN(cap 3, 1 steps), tBN(cap 3, 1 steps), tCN(cap 3, 1 steps), tDS(cap 3, 1 steps), tES(cap 3, 1 steps), tFS(cap 3, 1 steps), tAW(cap 3, 1 steps), tDW(cap 3, 1 steps), tCE(cap 3, 1 steps), tFE(cap 3, 1 steps), AB(cap 2, 2 steps), BC(cap 2, 2 steps), DE(cap 2, 2 steps), EF(cap 2, 2 steps), AD(cap 2, 2 steps), BE(cap 2, 2 steps), CF(cap 2, 2 steps). Vehicles: V1 (bus) DS→AN from step 3; V2 (car) DW→AW from step 4; V3 (bus) ES→DW; V4 (bus) CE→DS; V5 (bus) AW→CE from step 2; V6 (bus) FE→ES from step 4.
+- **Mechanics available / legal interventions:** priority on A, B, C, D, E, F; budget 1. (24 concrete interventions.)
+- **Primary objective:** every vehicle arrives; everyone arrived by step 9.
+- **Secondary (2 stars):** total waiting <= 3.
+- **Mastery (3 stars):** total waiting <= 2.
+- **Intended solution(s) (all minimal solutions found):** priority at A to the road from AB  |  priority at D to the road from DE. **Minimal intervention count:** 1. **3-star winning sets:** 1.
+- **Expected causal explanation:** On a six-junction map only a couple of junctions actually cost time. Priority at A (road from B) or at D (road from E) reorders the two or three conflicts at those junctions so the last vehicle finishes a step earlier; nobody changes route.
+- **Baseline failure (no changes):** Last vehicle arrived at step 10 (limit 9). Main waits: V2 at D: path crosses V3's (1 step); V3 at D: path crosses V1's (1 step); V4 at A: path crosses V1's (1 step).
+- **Common wrong moves and why they fail:** priority at A to the road from AD -> Last vehicle arrived at step 10 (limit 9).; priority at A to the road from tAN -> Last vehicle arrived at step 10 (limit 9).; priority at A to the road from tAW -> Last vehicle arrived at step 10 (limit 9). (+19 more).
+- **Hint ladder:** 1) Most junctions on a big map are quiet - the "why traffic waited" list names the few fights that matter. 2) The last vehicle to arrive is the one being held up: follow its route and see which junction it loses at. 3) Priority at A for the road from B, or at D for the road from E, reorders the fights that cost a step.
+- **Accessibility description (screen reader / text alternative):** Board with 6 junction(s) A, B, C, D, E, F and 10 terminals. Routes: V1 (bus) DS→AN from step 3; V2 (car) DW→AW from step 4; V3 (bus) ES→DW; V4 (bus) CE→DS; V5 (bus) AW→CE from step 2; V6 (bus) FE→ES from step 4. Rule changes can be made from the list of junctions and roads without touching the map.
+- **Validation evidence:** schema + semantic checks pass; reference solution passes; baseline fails; exhaustive search complete (25/25 sets), 2 winning set(s), 2 minimal.
+- **Regression test:** `tests/level_audit.test.js` ("L011 audit"), `tests/levels.test.js`, golden hash in `tests/golden/hashes.json`.
+
+## L012 - Two Routes
+
+- **Position:** level 12 of 16, chapter C2 (Foundations). **Difficulty estimate:** 5/10 - rationale: budget 1, 15 legal sets, 2 minimal solution(s), 7 vehicles, 6 junction(s). Blind-guess odds 13.3% (search-space diagnostic only, not player data).
+- **Learning objective:** Closing one road re-routes everyone who used it; choose the closure whose detour is empty.
+- **Premise (player-facing):** Seven vehicles cram into the same central roads. The map has other ways round - make the traffic use them.
+- **Starting network and traffic:** 6 junction(s) (A, B, C, D, E, F), 10 terminals; roads: tAN(cap 3, 1 steps), tBN(cap 3, 1 steps), tCN(cap 3, 1 steps), tDS(cap 3, 1 steps), tES(cap 3, 1 steps), tFS(cap 3, 1 steps), tAW(cap 3, 1 steps), tDW(cap 3, 1 steps), tCE(cap 3, 1 steps), tFE(cap 3, 1 steps), AB(cap 2, 2 steps), BC(cap 2, 2 steps), DE(cap 2, 2 steps), EF(cap 2, 2 steps), AD(cap 2, 2 steps), BE(cap 1, 2 steps), CF(cap 2, 2 steps). Vehicles: V1 (car) DS→FS; V2 (car) ES→AN; V3 (car) DS→ES; V4 (car) DW→DS from step 2; V5 (car) BN→DS; V6 (car) CE→BN; V7 (bus) AW→BN.
+- **Mechanics available / legal interventions:** one_way on AB, BC, DE, EF, AD, BE, CF; budget 1. (14 concrete interventions.)
+- **Primary objective:** every vehicle arrives; everyone arrived by step 7.
+- **Secondary (2 stars):** total waiting <= 2.
+- **Mastery (3 stars):** no vehicle waits more than 1 steps in a row.
+- **Intended solution(s) (all minimal solutions found):** one-way on road AB (first->second end)  |  one-way on road BE (first->second end). **Minimal intervention count:** 1. **3-star winning sets:** 2.
+- **Expected causal explanation:** Everyone takes their quickest road, so vehicles that lose the crossing at B keep losing it. Closing A-B to A->B only (V2 and V5 re-plan) or B-E to B->E only (V2 re-plans) moves the loser off that crossing, onto an emptier road.
+- **Baseline failure (no changes):** Last vehicle arrived at step 8 (limit 7). Main waits: V2 at B: path crosses V7's (1 step); V6 at B: path crosses V7's (1 step).
+- **Common wrong moves and why they fail:** one-way on road AB (second->first end) -> Last vehicle arrived at step 10 (limit 7).; one-way on road BC (first->second end) -> Last vehicle arrived at step 9 (limit 7).; one-way on road BC (second->first end) -> Last vehicle arrived at step 8 (limit 7). (+9 more).
+- **Hint ladder:** 1) The wait list shows who loses at junction B - and everyone takes their quickest road, so crowded roads stay crowded. 2) Close a road so one of the vehicles that loses at B plans a different route (you can see routes with the start-circle preview). 3) Two closures work: road A-B running only A to B, or road B-E running only B to E.
+- **Accessibility description (screen reader / text alternative):** Board with 6 junction(s) A, B, C, D, E, F and 10 terminals. Routes: V1 (car) DS→FS; V2 (car) ES→AN; V3 (car) DS→ES; V4 (car) DW→DS from step 2; V5 (car) BN→DS; V6 (car) CE→BN; V7 (bus) AW→BN. Rule changes can be made from the list of junctions and roads without touching the map.
+- **Validation evidence:** schema + semantic checks pass; reference solution passes; baseline fails; exhaustive search complete (15/15 sets), 2 winning set(s), 2 minimal.
+- **Regression test:** `tests/level_audit.test.js` ("L012 audit"), `tests/levels.test.js`, golden hash in `tests/golden/hashes.json`.
+
+## L013 - Domino
+
+- **Position:** level 13 of 16, chapter C2 (Foundations). **Difficulty estimate:** 5/10 - rationale: budget 2, 301 legal sets, 2 minimal solution(s), 6 vehicles, 6 junction(s). Blind-guess odds 0.7% (search-space diagnostic only, not player data).
+- **Learning objective:** A priority change moves the conflict downstream; plan the pair together.
+- **Premise (player-facing):** Buses from the north-east and the south-west meet at two junctions in a row. Fix one fight and the next one appears.
+- **Starting network and traffic:** 6 junction(s) (A, B, C, D, E, F), 10 terminals; roads: tAN(cap 3, 1 steps), tBN(cap 3, 1 steps), tCN(cap 3, 1 steps), tDS(cap 3, 1 steps), tES(cap 3, 1 steps), tFS(cap 3, 1 steps), tAW(cap 3, 1 steps), tDW(cap 3, 1 steps), tCE(cap 3, 1 steps), tFE(cap 3, 1 steps), AB(cap 2, 2 steps), BC(cap 2, 2 steps), DE(cap 2, 2 steps), EF(cap 2, 2 steps), AD(cap 2, 2 steps), BE(cap 2, 2 steps), CF(cap 2, 2 steps). Vehicles: V1 (bus) CN→BN from step 2; V2 (bus) DS→BN; V3 (car) DW→ES; V4 (bus) CN→FS from step 2; V5 (bus) DW→ES from step 2; V6 (bus) FE→AN.
+- **Mechanics available / legal interventions:** priority on A, B, C, D, E, F; budget 2. (24 concrete interventions.)
+- **Primary objective:** every vehicle arrives; everyone arrived by step 9.
+- **Secondary (2 stars):** total waiting <= 5.
+- **Mastery (3 stars):** total waiting <= 4.
+- **Intended solution(s) (all minimal solutions found):** priority at B to the road from BC; and priority at C to the road from CF  |  priority at C to the road from CF; and priority at D to the road from tDW. **Minimal intervention count:** 2. **3-star winning sets:** 1.
+- **Expected causal explanation:** The baseline has two separate fights, at C and at D. Priority at C (road from F) fixes the first; the second change settles the other fight at D (road from the west) or the fight the first change shifts to B - two coordinated changes.
+- **Baseline failure (no changes):** Last vehicle arrived at step 10 (limit 9). Main waits: V3 at D: path crosses V2's (1 step); V6 at C: path crosses V4's (1 step).
+- **Common wrong moves and why they fail:** priority at A to the road from AB -> Last vehicle arrived at step 10 (limit 9).; priority at A to the road from AD -> Last vehicle arrived at step 10 (limit 9).; priority at A to the road from tAN -> Last vehicle arrived at step 10 (limit 9). (+21 more).
+- **Hint ladder:** 1) More than one junction is costing steps - the wait list names them. 2) Fix one fight, run again, and see which fight remains: each change can move a conflict to the next junction. 3) Give priority at C to the road from F; the second change is at D (the road from the west) or at B (the road from C).
+- **Accessibility description (screen reader / text alternative):** Board with 6 junction(s) A, B, C, D, E, F and 10 terminals. Routes: V1 (bus) CN→BN from step 2; V2 (bus) DS→BN; V3 (car) DW→ES; V4 (bus) CN→FS from step 2; V5 (bus) DW→ES from step 2; V6 (bus) FE→AN. Rule changes can be made from the list of junctions and roads without touching the map.
+- **Validation evidence:** schema + semantic checks pass; reference solution passes; baseline fails; exhaustive search complete (301/301 sets), 2 winning set(s), 2 minimal.
+- **Regression test:** `tests/level_audit.test.js` ("L013 audit"), `tests/levels.test.js`, golden hash in `tests/golden/hashes.json`.
+
+## L014 - Green Wave
+
+- **Position:** level 14 of 16, chapter C2 (Foundations). **Difficulty estimate:** 6/10 - rationale: budget 2, 529 legal sets, 4 minimal solution(s), 8 vehicles, 6 junction(s). Blind-guess odds 0.8% (search-space diagnostic only, not player data).
+- **Learning objective:** Signals at neighbouring junctions interact: a long phase at one and a short phase at the next can clear a platoon.
+- **Premise (player-facing):** Cars and buses cross the east side in waves. One signal is not enough: two crossings must be timed against each other.
+- **Starting network and traffic:** 6 junction(s) (A, B, C, D, E, F), 10 terminals; roads: tAN(cap 3, 1 steps), tBN(cap 3, 1 steps), tCN(cap 3, 1 steps), tDS(cap 3, 1 steps), tES(cap 3, 1 steps), tFS(cap 3, 1 steps), tAW(cap 3, 1 steps), tDW(cap 3, 1 steps), tCE(cap 3, 1 steps), tFE(cap 3, 1 steps), AB(cap 2, 2 steps), BC(cap 2, 2 steps), DE(cap 2, 2 steps), EF(cap 2, 2 steps), AD(cap 2, 2 steps), BE(cap 2, 2 steps), CF(cap 2, 2 steps). Vehicles: V1 (car) FE→CN; V2 (car) AW→CN; V3 (car) FE→DS; V4 (car) FS→FE from step 2; V5 (bus) FS→CE; V6 (car) ES→CE; V7 (bus) FS→CN; V8 (car) AW→FE from step 2.
+- **Mechanics available / legal interventions:** signal on B, E, C, F; budget 2. (32 concrete interventions.)
+- **Primary objective:** every vehicle arrives; everyone arrived by step 10.
+- **Secondary (2 stars):** total waiting <= 13.
+- **Mastery (3 stars):** total waiting <= 12.
+- **Intended solution(s) (all minimal solutions found):** signal at B, 3-step phases, vertical roads green first; and signal at F, 1-step phases, vertical roads green first  |  signal at B, 3-step phases, vertical roads green first; and signal at F, 2-step phases, vertical roads green first  |  signal at E, 3-step phases, horizontal roads green first; and signal at F, 1-step phases, vertical roads green first  |  signal at E, 3-step phases, horizontal roads green first; and signal at F, 2-step phases, vertical roads green first. **Minimal intervention count:** 2. **3-star winning sets:** 1.
+- **Expected causal explanation:** The east side clumps vehicles into capacity-limited roads (full-road waits at B and F). A 3-step phase at B (or at E) and a 1-2 step phase at F turn the clumps into controlled turns: all remaining waiting is red-light waiting, and the last vehicle arrives sooner.
+- **Baseline failure (no changes):** Last vehicle arrived at step 12 (limit 10). Main waits: V1 at F: road CF full (2 steps); V8 at B: road BC full (2 steps); V1 at F: path crosses V5's (1 step).
+- **Common wrong moves and why they fail:** signal at B, 1-step phases, vertical roads green first -> Last vehicle arrived at step 13 (limit 10).; signal at B, 1-step phases, horizontal roads green first -> Last vehicle arrived at step 12 (limit 10).; signal at B, 2-step phases, vertical roads green first -> Last vehicle arrived at step 12 (limit 10). (+29 more).
+- **Hint ladder:** 1) The wait list shows full roads at B and F: queues form because vehicles arrive in a clump. 2) A signal turns a clump into turns. Try a long phase at one junction and a short one at the next. 3) A signal at B with 3-step phases (vertical roads first) plus one at F with 1 or 2 steps (vertical first); a 3-step signal at E (horizontal first) can replace the one at B.
+- **Accessibility description (screen reader / text alternative):** Board with 6 junction(s) A, B, C, D, E, F and 10 terminals. Routes: V1 (car) FE→CN; V2 (car) AW→CN; V3 (car) FE→DS; V4 (car) FS→FE from step 2; V5 (bus) FS→CE; V6 (car) ES→CE; V7 (bus) FS→CN; V8 (car) AW→FE from step 2. Rule changes can be made from the list of junctions and roads without touching the map.
+- **Validation evidence:** schema + semantic checks pass; reference solution passes; baseline fails; exhaustive search complete (529/529 sets), 4 winning set(s), 4 minimal.
+- **Regression test:** `tests/level_audit.test.js` ("L014 audit"), `tests/levels.test.js`, golden hash in `tests/golden/hashes.json`.
+
+## L015 - Cross-Town Run
+
+- **Position:** level 15 of 16, chapter C2 (Foundations). **Difficulty estimate:** 7/10 - rationale: budget 2, 466 legal sets, 3 minimal solution(s), 7 vehicles, 6 junction(s). Blind-guess odds 0.6% (search-space diagnostic only, not player data).
+- **Learning objective:** Combine the ambulance rule with network thinking: close the roads that put its route behind a queue.
+- **Premise (player-facing):** An ambulance crosses the city from the west to the north while buses and cars jam the middle. It will win every junction - but only if you clear a road for it.
+- **Starting network and traffic:** 6 junction(s) (A, B, C, D, E, F), 10 terminals; roads: tAN(cap 3, 1 steps), tBN(cap 3, 1 steps), tCN(cap 3, 1 steps), tDS(cap 3, 1 steps), tES(cap 3, 1 steps), tFS(cap 3, 1 steps), tAW(cap 3, 1 steps), tDW(cap 3, 1 steps), tCE(cap 3, 1 steps), tFE(cap 3, 1 steps), AB(cap 1, 2 steps), BC(cap 2, 2 steps), DE(cap 2, 2 steps), EF(cap 2, 2 steps), AD(cap 2, 2 steps), BE(cap 1, 2 steps), CF(cap 2, 2 steps). Vehicles: V1 (emergency) DW→BN from step 2; V2 (bus) DW→CN; V3 (bus) CN→CE from step 2; V4 (car) CN→DS from step 3; V5 (car) AW→CE from step 3; V6 (car) ES→DW; V7 (car) FS→DS.
+- **Mechanics available / legal interventions:** one_way on AB, BC, DE, EF, AD, BE, CF; priority on A, B, D, E; budget 2. (30 concrete interventions.)
+- **Primary objective:** every vehicle arrives; V1 arrives by step 8; everyone arrived by step 13.
+- **Secondary (2 stars):** total waiting <= 1.
+- **Mastery (3 stars):** total waiting <= 0.
+- **Intended solution(s) (all minimal solutions found):** one-way on road AB (second->first end); and one-way on road BC (second->first end)  |  one-way on road BC (second->first end); and one-way on road AD (first->second end)  |  one-way on road BC (second->first end); and one-way on road BE (second->first end). **Minimal intervention count:** 2. **3-star winning sets:** 1.
+- **Expected causal explanation:** The ambulance wins every junction but is held in the queue on the capacity-1 road A-B. Two closures (for example B-C to C->B only and A-D to A->D only) make the ambulance, V2 and V5 plan other roads so the queue never forms.
+- **Baseline failure (no changes):** V1 arrived at step 10 (limit 8). Last vehicle arrived at step 15 (limit 13). Main waits: V5 at A: road AB full (6 steps); V1 at A: road AB full (2 steps).
+- **Common wrong moves and why they fail:** one-way on road BC (second->first end) -> V1 arrived at step 10 (limit 8).; one-way on road AD (first->second end) -> V1 arrived at step 10 (limit 8).; priority at A to the road from tAW -> V1 arrived at step 13 (limit 8). (+27 more).
+- **Hint ladder:** 1) Read the wait reasons: the ambulance is held up by a full road, not by another vehicle. 2) Several vehicles share the narrow road A-B; close roads so some of them - including the ambulance - plan another way. 3) Close B-C so it runs only C to B and A-D so it runs only A to D: the queue never forms and nobody waits.
+- **Accessibility description (screen reader / text alternative):** Board with 6 junction(s) A, B, C, D, E, F and 10 terminals. Routes: V1 (emergency) DW→BN from step 2; V2 (bus) DW→CN; V3 (bus) CN→CE from step 2; V4 (car) CN→DS from step 3; V5 (car) AW→CE from step 3; V6 (car) ES→DW; V7 (car) FS→DS. Rule changes can be made from the list of junctions and roads without touching the map.
+- **Validation evidence:** schema + semantic checks pass; reference solution passes; baseline fails; exhaustive search complete (466/466 sets), 3 winning set(s), 3 minimal.
+- **Regression test:** `tests/level_audit.test.js` ("L015 audit"), `tests/levels.test.js`, golden hash in `tests/golden/hashes.json`.
+
+## L016 - City Exam
+
+- **Position:** level 16 of 16, chapter C2 (Foundations). **Difficulty estimate:** 8/10 - rationale: budget 3, 7807 legal sets, 4 minimal solution(s), 9 vehicles, 6 junction(s). Blind-guess odds 1.0% (search-space diagnostic only, not player data).
+- **Learning objective:** Chapter exam: choose a reroute, then the right second lever (road, priority or signal) for what it leaves behind.
+- **Premise (player-facing):** Rush hour across the whole city with an ambulance in the middle of it. Every lever is available and three changes are allowed - the best answers use two.
+- **Starting network and traffic:** 6 junction(s) (A, B, C, D, E, F), 10 terminals; roads: tAN(cap 3, 1 steps), tBN(cap 3, 1 steps), tCN(cap 3, 1 steps), tDS(cap 3, 1 steps), tES(cap 3, 1 steps), tFS(cap 3, 1 steps), tAW(cap 3, 1 steps), tDW(cap 3, 1 steps), tCE(cap 3, 1 steps), tFE(cap 3, 1 steps), AB(cap 1, 2 steps), BC(cap 2, 2 steps), DE(cap 2, 2 steps), EF(cap 1, 2 steps), AD(cap 2, 2 steps), BE(cap 1, 2 steps), CF(cap 2, 2 steps). Vehicles: V1 (emergency) CN→DW from step 2; V2 (bus) CE→AW; V3 (car) CN→AN from step 2; V4 (car) ES→AW; V5 (car) ES→DS from step 4; V6 (bus) DS→DW; V7 (bus) ES→FE; V8 (car) CN→DS from step 3; V9 (car) FE→CN from step 3.
+- **Mechanics available / legal interventions:** one_way on AB, BE, DE, AD; priority on B, E, A; signal on B, E; budget 3. (36 concrete interventions.)
+- **Primary objective:** every vehicle arrives; V1 arrives by step 10; everyone arrived by step 13.
+- **Secondary (2 stars):** total waiting <= 11.
+- **Mastery (3 stars):** total waiting <= 6.
+- **Intended solution(s) (all minimal solutions found):** one-way on road BE (first->second end); and one-way on road AD (second->first end)  |  one-way on road BE (second->first end); and one-way on road AD (second->first end)  |  one-way on road AD (second->first end); and priority at B to the road from BC  |  one-way on road AD (second->first end); and signal at B, 2-step phases, vertical roads green first. **Minimal intervention count:** 2. **3-star winning sets:** 15.
+- **Expected causal explanation:** The capacity-1 road A-B holds the ambulance and four others. Closing A-D to D->A only re-plans the ambulance and others away from it; the best second lever, B-E to B->E only, leaves only 6 steps of waiting, whereas a priority or short signal at B also passes (11 steps) - the mastery tier rewards the cleanest.
+- **Baseline failure (no changes):** V1 arrived at step 12 (limit 10). Last vehicle arrived at step 21 (limit 13). Main waits: V4 at B: road AB full (6 steps); V3 at B: road AB full (5 steps); V1 at B: road AB full (2 steps).
+- **Common wrong moves and why they fail:** one-way on road AD (second->first end) -> Last vehicle arrived at step 16 (limit 13).; one-way on road AB (first->second end) -> V1 arrived at step 12 (limit 10).; one-way on road AB (second->first end) -> V1 arrived at step 12 (limit 10). (+33 more).
+- **Hint ladder:** 1) The ambulance and several others queue on the narrow road A-B. 2) Re-route the vehicles that use it, then check what the re-route leaves behind: a second lever tidies the rest. 3) Close A-D so it runs only D to A; then B-E running only B to E is the cleanest second change (3 stars). A priority or a 2-step signal at B also works.
+- **Accessibility description (screen reader / text alternative):** Board with 6 junction(s) A, B, C, D, E, F and 10 terminals. Routes: V1 (emergency) CN→DW from step 2; V2 (bus) CE→AW; V3 (car) CN→AN from step 2; V4 (car) ES→AW; V5 (car) ES→DS from step 4; V6 (bus) DS→DW; V7 (bus) ES→FE; V8 (car) CN→DS from step 3; V9 (car) FE→CN from step 3. Rule changes can be made from the list of junctions and roads without touching the map.
+- **Validation evidence:** schema + semantic checks pass; reference solution passes; baseline fails; exhaustive search complete (7807/7807 sets), 76 winning set(s), 4 minimal.
+- **Regression test:** `tests/level_audit.test.js` ("L016 audit"), `tests/levels.test.js`, golden hash in `tests/golden/hashes.json`.

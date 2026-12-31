@@ -17,6 +17,12 @@ export const MECHANISM = {
   L007: 'The first priority change resolves the early conflict and thereby shifts arrival times, exposing a new conflict downstream at D; the second change settles it. Two coordinated changes, each shown to be necessary.',
   L008: 'Priority at A frees the first commuter but delays buses, which changes when they reach the next junction; the second priority settles the fight the first change moved downstream (the ripple effect).',
   L009: 'A one-way removes traffic from a capacity-1 road, which fixes the queue but sends the diverted stream into a second junction fight; a priority change there resolves the conflict the reroute created.',
+  L011: 'On a six-junction map only a couple of junctions actually cost time. Priority at A (road from B) or at D (road from E) reorders the two or three conflicts at those junctions so the last vehicle finishes a step earlier; nobody changes route.',
+  L012: 'Everyone takes their quickest road, so vehicles that lose the crossing at B keep losing it. Closing A-B to A->B only (V2 and V5 re-plan) or B-E to B->E only (V2 re-plans) moves the loser off that crossing, onto an emptier road.',
+  L013: 'The baseline has two separate fights, at C and at D. Priority at C (road from F) fixes the first; the second change settles the other fight at D (road from the west) or the fight the first change shifts to B - two coordinated changes.',
+  L014: 'The east side clumps vehicles into capacity-limited roads (full-road waits at B and F). A 3-step phase at B (or at E) and a 1-2 step phase at F turn the clumps into controlled turns: all remaining waiting is red-light waiting, and the last vehicle arrives sooner.',
+  L015: 'The ambulance wins every junction but is held in the queue on the capacity-1 road A-B. Two closures (for example B-C to C->B only and A-D to A->D only) make the ambulance, V2 and V5 plan other roads so the queue never forms.',
+  L016: 'The capacity-1 road A-B holds the ambulance and four others. Closing A-D to D->A only re-plans the ambulance and others away from it; the best second lever, B-E to B->E only, leaves only 6 steps of waiting, whereas a priority or short signal at B also passes (11 steps) - the mastery tier rewards the cleanest.',
   L010: 'A reroute clears the road the ambulance queues on, and one priority from the west at A settles the remaining junction fight. Three changes are available but two suffice (mastery tier).',
 };
 

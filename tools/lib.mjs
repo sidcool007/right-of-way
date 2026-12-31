@@ -47,3 +47,28 @@ export function grid2x2({ internalDuration = 2, terminalDuration = 1, internalCa
   };
   return { nodes, segments, intersections, layout };
 }
+
+/**
+ * 2 rows x 3 columns grid: junctions A B C / D E F, 10 terminals (N of the top row, S of the bottom row, W and E at the row ends).
+ * Terminal ids: AN BN CN DS ES FS AW DW CE FE. Internal roads: AB BC DE EF (horizontal), AD BE CF (vertical).
+ */
+export function grid2x3({ internalDuration = 2, terminalDuration = 1, internalCapacity = 2, terminalCapacity = 3, durations = {}, capacities = {} } = {}) {
+  const terminals = { AN: 'A', BN: 'B', CN: 'C', DS: 'D', ES: 'E', FS: 'F', AW: 'A', DW: 'D', CE: 'C', FE: 'F' };
+  const nodes = [...Object.keys(terminals).map((id) => ({ id, kind: 'terminal' })), ...['A', 'B', 'C', 'D', 'E', 'F'].map((id) => ({ id, kind: 'intersection' }))];
+  const segments = [
+    ...Object.entries(terminals).map(([t, x]) => ({ id: `t${t}`, a: t, b: x, capacity: capacities[`t${t}`] ?? terminalCapacity, duration: durations[`t${t}`] ?? terminalDuration })),
+    ...[['AB', 'A', 'B'], ['BC', 'B', 'C'], ['DE', 'D', 'E'], ['EF', 'E', 'F'], ['AD', 'A', 'D'], ['BE', 'B', 'E'], ['CF', 'C', 'F']].map(([id, a, b]) => ({ id, a, b, capacity: capacities[id] ?? internalCapacity, duration: durations[id] ?? internalDuration })),
+  ];
+  const intersections = [
+    junction('A', { N: 'tAN', W: 'tAW', E: 'AB', S: 'AD' }),
+    junction('B', { N: 'tBN', W: 'AB', E: 'BC', S: 'BE' }),
+    junction('C', { N: 'tCN', W: 'BC', E: 'tCE', S: 'CF' }),
+    junction('D', { N: 'AD', W: 'tDW', E: 'DE', S: 'tDS' }),
+    junction('E', { N: 'BE', W: 'DE', E: 'EF', S: 'tES' }),
+    junction('F', { N: 'CF', W: 'EF', E: 'tFE', S: 'tFS' }),
+  ];
+  const cx = [0.2, 0.5, 0.8], ry = [0.36, 0.64];
+  const layout = { A: [cx[0], ry[0]], B: [cx[1], ry[0]], C: [cx[2], ry[0]], D: [cx[0], ry[1]], E: [cx[1], ry[1]], F: [cx[2], ry[1]],
+    AN: [cx[0], 0.1], BN: [cx[1], 0.1], CN: [cx[2], 0.1], DS: [cx[0], 0.9], ES: [cx[1], 0.9], FS: [cx[2], 0.9], AW: [0.05, ry[0]], DW: [0.05, ry[1]], CE: [0.95, ry[0]], FE: [0.95, ry[1]] };
+  return { nodes, segments, intersections, layout };
+}

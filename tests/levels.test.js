@@ -10,7 +10,10 @@ import { junction } from '../tools/lib.mjs';
 const dir = new URL('../data/levels/', import.meta.url);
 const levels = readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(new URL(f, dir))));
 
-test('Chapter 1 (Foundations) ships ten handcrafted levels', () => assert.equal(levels.length, 10));
+test('campaign: Chapter 1 (Foundations) has 10 levels and Chapter 2 (Network thinking) has 6, in order', () => {
+  assert.deepEqual(levels.map((l) => l.chapter), [...Array(10).fill('C1'), ...Array(6).fill('C2')]);
+  assert.deepEqual(levels.map((l) => l.id), levels.map((_, i) => `L${String(i + 1).padStart(3, '0')}`));
+});
 
 for (const level of levels) {
   test(`${level.id} ${level.title}: valid, needs an intervention, reference solution works, has alternatives`, () => {
@@ -27,8 +30,9 @@ for (const level of levels) {
   });
 }
 
-test('levels: chapters/difficulty ramp is non-decreasing and each level has a learning outcome', () => {
-  levels.reduce((prev, l) => { assert.ok(l.difficulty >= prev); assert.ok(l.learningOutcome && l.scenario); return l.difficulty; }, 0);
+test('levels: difficulty is non-decreasing within each chapter and each level has a learning outcome', () => {
+  const last = {};
+  for (const l of levels) { assert.ok(l.difficulty >= (last[l.chapter] ?? 0), `${l.id} difficulty drops inside ${l.chapter}`); last[l.chapter] = l.difficulty; assert.ok(l.learningOutcome && l.scenario); }
 });
 
 test('Milestone 2: one intervention affects several vehicles across connected junctions (L008 ripple)', () => {

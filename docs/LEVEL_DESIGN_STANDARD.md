@@ -37,3 +37,6 @@ One new idea per level, then reinforce, combine, exam. Search-space size and bli
 | 9 | Rush Hour | reroute + priority interaction | combination |
 | 10 | Crisis | three-slot finale, emergency + deadlines | chapter exam; mastery = 2 changes |
 Chapters 2-5 (levels 11-50) are **not built**; they follow the plan's rule of one chapter at a time with the same acceptance rules, and ship fewer than 50 if quality requires.
+
+## 5. Chapter 2 - Network thinking (6 levels implemented on the 2x3 grid)
+See `docs/LEVEL_AUDIT.md` for the arc and `docs/LEVEL_RECORDS.md` for per-level records. Same acceptance rules; chapters 3-5 (levels 17-50) are not built.

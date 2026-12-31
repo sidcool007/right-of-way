@@ -3,6 +3,7 @@
 const { chromium } = require('playwright'); const path = require('path');
 const URL_ = 'file://' + path.resolve(__dirname, '../web/index.html');
 let failed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed++; };
+const NLEV = require('fs').readdirSync(path.resolve(__dirname, '../data/levels')).filter((f) => f.endsWith('.json')).length;
 const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } catch (e) {} };
 (async () => {
   const b = await chromium.launch();
@@ -22,7 +23,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   ok(/Run/.test(await p.locator('#coach').innerText()), 'coach step 1 asks to press Run');
   ok(await p.locator('#run.glow').count() === 1, 'Run button is highlighted');
   ok(!(await p.locator('#briefing').isVisible()), 'no briefing sheet on top of the guided first level');
-  ok((await disabledLevels(p)) === 9, 'only level 1 is unlocked on a fresh install');
+  ok((await disabledLevels(p)) === NLEV - 1, 'only level 1 is unlocked on a fresh install');
   await p.click('#run'); await p.click('#skip');
   ok(/Not yet/.test(await p.locator('#result').innerText()), 'baseline run fails as designed (result sheet)');
   await p.click('#retryBtn');
@@ -39,10 +40,10 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   ok(await p.locator('#briefing').isVisible() && /Detour/.test(await p.locator('#briefing').innerText()), 'Next level opens the level 2 briefing');
   await p.click('#startBtn');
   ok(await p.evaluate(() => __row.state.levelIdx) === 1, 'level 2 is loaded');
-  ok((await disabledLevels(p)) === 8, 'solving level 1 unlocked level 2 only');
+  ok((await disabledLevels(p)) === NLEV - 2, 'solving level 1 unlocked level 2 only');
   // ---- three failed tries unlock the next level ----
   for (let i = 0; i < 3; i++) { await p.click('#run'); await p.click('#skip'); await p.click('#retryBtn'); }
-  ok((await disabledLevels(p)) === 7, 'three failed attempts unlock the next level');
+  ok((await disabledLevels(p)) === NLEV - 3, 'three failed attempts unlock the next level');
   // ---- level picker + briefing with real taps ----
   await p.click('#levelBtn'); await p.getByRole('button', { name: /Level 3/ }).click();
   ok(await p.locator('#briefing').isVisible() && /Crossroads/.test(await p.locator('#briefing').innerText()), 'picking a level shows its briefing');
@@ -112,8 +113,8 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   { const q = await fresh(); await q.click('#homeBtn');
     ok(await q.locator('#home').isVisible(), 'the Home button returns to Home');
     ok(/Continue · 1\. First Junction/.test((await q.locator('#homePlay').innerText()).replace(/\s+/g, ' ')) || /Play/.test(await q.locator('#homePlay').innerText()), 'Home primary action names where you are');
-    await q.click('#homeLevels'); ok(await q.locator('#chapters').isVisible() && (await q.locator('#chapters .tile').count()) === 10, 'Chapters screen shows all ten level tiles');
-    ok((await q.locator('#chapters .tile:disabled').count()) === 9, 'only level 1 is unlocked on a fresh install (tiles)');
+    await q.click('#homeLevels'); ok(await q.locator('#chapters').isVisible() && (await q.locator('#chapters .tile').count()) === NLEV && (await q.locator('#chapters h3').count()) >= 2, 'Chapters screen shows every level tile grouped under its chapter');
+    ok((await q.locator('#chapters .tile:disabled').count()) === NLEV - 1, 'only level 1 is unlocked on a fresh install (tiles)');
     await q.locator('#chapters .tile').first().click(); ok(await q.locator('#briefing').isVisible() && await q.locator('#app').isVisible(), 'tapping a tile opens that level (briefing)');
     await q.click('#startBtn'); await q.click('#homeBtn'); await q.click('#homeHelp');
     ok(/Who goes first/.test(await q.locator('#help').innerText()) && /Ambulances/.test(await q.locator('#help').innerText()), 'Help screen lists the precedence rules and the ambulance rule');
@@ -122,7 +123,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
     await q.click('#aboutBack'); await q.click('#homeSettings'); ok(await q.locator('#settings').isVisible(), 'Settings opens from Home'); await q.keyboard.press('Escape'); ok(await q.evaluate(() => document.activeElement && document.activeElement.id) === 'homeSettings', 'focus returns to the Settings button on Home');
     // progress shows on Home after solving
     await q.click('#homePlay'); await dismiss(q); await q.evaluate(() => { for (const iv of __row.level.referenceSolution) __row.setIv(iv.type, iv.target, iv.params); }); await q.click('#run'); await q.click('#skip'); await q.keyboard.press('Escape'); await q.click('#homeBtn');
-    ok(/★ 3\/30/.test(await q.locator('#homeStars').innerText()), 'Home shows total stars after a 3-star solve'); ok(/Continue · 2\. Detour/.test((await q.locator('#homePlay').innerText()).replace(/\s+/g, ' ')), 'Continue points to the next unsolved level');
+    ok(new RegExp(`★ 3/${NLEV * 3}`).test(await q.locator('#homeStars').innerText()), `Home shows total stars out of ${NLEV * 3} after a 3-star solve`); ok(/Continue · 2\. Detour/.test((await q.locator('#homePlay').innerText()).replace(/\s+/g, ' ')), 'Continue points to the next unsolved level');
     const blocked = await mk(); await blocked.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; }); await blocked.goto(URL_);
     ok(await blocked.locator('#storageNotice').isVisible(), 'a blocked-storage browser sees an explicit "progress cannot be saved" notice'); await blocked.click('#homePlay'); ok(await blocked.locator('#howto').isVisible() || await blocked.locator('#briefing').isVisible(), 'the game is still playable when storage is blocked'); }
 
@@ -187,7 +188,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   // ---- mobile layouts: the whole game is ONE screen in portrait; map beside the panel in landscape ----
   for (const [name, w, h] of [['320x568', 320, 568], ['360x640', 360, 640], ['360x740', 360, 740], ['412x915', 412, 915], ['768x1024', 768, 1024], ['844x390 landscape', 844, 390], ['1280x720', 1280, 720]]) {
     p = await fresh({ viewport: { width: w, height: h } });
-    for (const lvl of [0, 4, 9]) {
+    for (const lvl of [0, 4, 9, 15]) {
       await p.evaluate((k) => __row.loadLevel(k), lvl);
       const m = await p.evaluate(() => { const g = (id) => document.getElementById(id).getBoundingClientRect(); const r = g('map'), run = g('run'); return { hs: document.documentElement.scrollWidth > innerWidth, vs: document.documentElement.scrollHeight > innerHeight + 1, mapW: r.width, mapTop: r.top, mapBottom: r.bottom, runBottom: run.bottom, runTop: run.top, ih: innerHeight, insp: g('inspector').height, small: [...document.querySelectorAll('button')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 0 && q.height < 43.5; }).length }; });
       const wide = w >= 820 || (w > h && h <= 560);
