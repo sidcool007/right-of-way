@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 (branch quality/pre-playtest-9-plus) - Phase 3 started: level audit
+- `docs/LEVEL_AUDIT.md` + `tools/audit-levels.mjs` + `tests/level_audit.test.js`: independent audit using the full legal intervention space (no trivial wins, no clone solutions,
+  >= 2 distinct minimal solutions, tight thresholds, complete searches). Gaps recorded: emergency rule untaught before L007; L004 -> L005 combinatorial cliff; signal periods 3-4 never needed.
+
 ## 0.8.0 (branch quality/pre-playtest-9-plus) - Phase 2: engine and validator correctness
 - **Strict versioned level schema** (`src/core/schema.js`, `schemaVersion: 1`): unknown fields, bad enums, out-of-range values, bad coordinates and
   contradictory objectives are rejected with `{path, value, message}`; semantic checks for graph references, signal groups, intervention legality and reachability.

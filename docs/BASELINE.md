@@ -59,3 +59,8 @@ Duplicated rule constants found: signal period range lives in three places (`rul
 | R11 test report reproducibility | **Fixed** | `npm run test:report` |
 | R01 name | **Blocked** (needs store/trademark/legal) | `docs/NAMING.md` |
 | R05-R08, R12 | Open (Phases 3-8) | - |
+
+## Phase 3 progress (started; gate NOT yet passed)
+- Done: independent audit of all 7 levels (`docs/LEVEL_AUDIT.md`, `tools/audit-levels.mjs`, `tests/level_audit.test.js`). Findings A1-A6 recorded; A1 (emergency rule untaught before L007) and A2 (L004->L005 cliff) are the evidence-backed gaps.
+- Not done: `docs/LEVEL_DESIGN_STANDARD.md`, per-level design records, hint ladders, scoring/mastery spec, the chapter-by-chapter campaign (target ~50, quality-gated), personal best/replay compare.
+- Phases 4-11 not started.
