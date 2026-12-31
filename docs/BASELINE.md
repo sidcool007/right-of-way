@@ -77,3 +77,11 @@ Duplicated rule constants found: signal period range lives in three places (`rul
 | PWA offline / update / recovery | **Verified in Chromium** (scripted, real HTTP server) | `tools/pwa-check.cjs` |
 | CI pipeline | **Written, not yet executed on GitHub**; every command was run locally | `.github/workflows/ci.yml` |
 | R08 Android production (AAB, release signing, real device, adaptive icon, final application id) | **Open** | blocked on name decision and a device |
+
+## Status after Phase 4 (this branch)
+| Item | Status | Evidence |
+|---|---|---|
+| R06 UI looks prototype-like | **Substantially addressed** (distinct board art, silhouettes, branded Home, design system). Whether it reads as *premium* to players is a human judgement | screenshots reviewed in-session; `docs/DESIGN_SYSTEM.md` |
+| Screen inventory (home, chapters, help, about, storage error) | **Done**; "pause" exists in playback; empty/loading states n/a (offline, synchronous) | e2e "new screens" section |
+| Visual regression baselines | **Open**: screenshots were reviewed by eye, no automated pixel baselines are stored yet | - |
+| Custom wordmark/store art/final icon | **Open**: blocked on the name decision (`docs/NAMING.md`) | - |

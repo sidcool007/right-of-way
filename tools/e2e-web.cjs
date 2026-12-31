@@ -8,13 +8,16 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   const b = await chromium.launch();
   const mk = async (opts = {}) => { const c = await b.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, ...opts }); const p = await c.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && p.errs.push(m.text())); return p; };
   const dismiss = async (p) => { if (await p.locator('#briefing').isVisible()) await p.click('#startBtn'); };
-  const fresh = async (opts) => { const p = await mk(opts); await p.addInitScript(TUT_DONE); await p.goto(URL_); await dismiss(p); return p; };
+  const fresh = async (opts) => { const p = await mk(opts); await p.addInitScript(TUT_DONE); await p.goto(URL_); await p.click('#homePlay'); await dismiss(p); return p; };
   const tapMap = async (p, fx, fy) => { const bx = await p.locator('#map').boundingBox(); await p.touchscreen.tap(bx.x + bx.width * fx, bx.y + bx.height * fy); };
   const disabledLevels = async (p) => { await p.click('#levelBtn'); const n = await p.locator('#levels button:disabled').count(); await p.click('#closeLevels'); return n; };
 
   // ---- guided tutorial through real taps (fresh install) ----
   let p = await mk(); await p.goto(URL_);
-  ok(await p.locator('#howto').isVisible(), 'first run shows the welcome screen');
+  ok(await p.locator('#home').isVisible() && /^Play$/.test((await p.locator('#homePlay').innerText()).trim()), 'first launch shows the Home screen with a Play button');
+  ok(!(await p.locator('#app').isVisible()), 'the game screen is not shown behind Home');
+  await p.click('#homePlay');
+  ok(await p.locator('#howto').isVisible(), 'first Play shows the welcome screen');
   await p.click('#gotit');
   ok(/Run/.test(await p.locator('#coach').innerText()), 'coach step 1 asks to press Run');
   ok(await p.locator('#run.glow').count() === 1, 'Run button is highlighted');
@@ -51,7 +54,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   await p.click('#optSound'); ok(await p.evaluate(() => __row.settings.sound) === false, 'sound toggle works');
   await p.click('#optHaptics'); ok(await p.evaluate(() => __row.settings.haptics) === false, 'vibration toggle works');
   await p.keyboard.press('Escape'); ok(!(await p.locator('#settings').isVisible()), 'Escape closes settings');
-  await p.reload(); await dismiss(p);
+  await p.reload(); await p.click('#homePlay'); await dismiss(p);
   ok(await p.evaluate(() => __row.settings.sound) === false, 'settings persist across reload');
   ok(await p.evaluate(() => JSON.parse(localStorage.getItem('rowProgress')).best.L001.stars) === 3, 'progress persists across reload');
   await p.click('#settingsBtn'); await p.click('#optReset'); ok(/again/.test(await p.locator('#optReset').innerText()), 'reset needs a confirming second tap');
@@ -102,22 +105,42 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   await tapMap(p, 0.07, 0.7); ok(await p.evaluate(() => __row.state.routeFocus) === 'K1', 'tap on a start circle previews that vehicle route');
   // ---- corrupted save data is tolerated ----
   await p.evaluate(() => { localStorage.setItem('rowProgress', '{"v":2,"best":{"L001":{"stars":"x"},"L002":5},"attempts":{"L001":"y"}}'); localStorage.setItem('rowSettings', 'not json'); });
-  await p.reload(); ok(await p.locator('#levelBtn').isVisible(), 'corrupt saves do not break startup');
+  await p.reload(); ok(await p.locator('#homePlay').isVisible(), 'corrupt saves do not break startup');
   ok(p.errs.length === 0, 'no console errors across all levels ' + JSON.stringify(p.errs));
+
+  // ---- new screens: home, chapters, help, about, storage-blocked notice ----
+  { const q = await fresh(); await q.click('#homeBtn');
+    ok(await q.locator('#home').isVisible(), 'the Home button returns to Home');
+    ok(/Continue · 1\. First Junction/.test((await q.locator('#homePlay').innerText()).replace(/\s+/g, ' ')) || /Play/.test(await q.locator('#homePlay').innerText()), 'Home primary action names where you are');
+    await q.click('#homeLevels'); ok(await q.locator('#chapters').isVisible() && (await q.locator('#chapters .tile').count()) === 10, 'Chapters screen shows all ten level tiles');
+    ok((await q.locator('#chapters .tile:disabled').count()) === 9, 'only level 1 is unlocked on a fresh install (tiles)');
+    await q.locator('#chapters .tile').first().click(); ok(await q.locator('#briefing').isVisible() && await q.locator('#app').isVisible(), 'tapping a tile opens that level (briefing)');
+    await q.click('#startBtn'); await q.click('#homeBtn'); await q.click('#homeHelp');
+    ok(/Who goes first/.test(await q.locator('#help').innerText()) && /Ambulances/.test(await q.locator('#help').innerText()), 'Help screen lists the precedence rules and the ambulance rule');
+    await q.keyboard.press('Escape'); ok(await q.locator('#home').isVisible(), 'Escape leaves Help for Home');
+    await q.click('#homeAbout'); ok(/collects nothing/.test(await q.locator('#about').innerText()) && /Version \d+\.\d+\.\d+/.test(await q.locator('#about').innerText()), 'About screen states the data policy and the version');
+    await q.click('#aboutBack'); await q.click('#homeSettings'); ok(await q.locator('#settings').isVisible(), 'Settings opens from Home'); await q.keyboard.press('Escape'); ok(await q.evaluate(() => document.activeElement && document.activeElement.id) === 'homeSettings', 'focus returns to the Settings button on Home');
+    // progress shows on Home after solving
+    await q.click('#homePlay'); await dismiss(q); await q.evaluate(() => { for (const iv of __row.level.referenceSolution) __row.setIv(iv.type, iv.target, iv.params); }); await q.click('#run'); await q.click('#skip'); await q.keyboard.press('Escape'); await q.click('#homeBtn');
+    ok(/★ 3\/30/.test(await q.locator('#homeStars').innerText()), 'Home shows total stars after a 3-star solve'); ok(/Continue · 2\. Detour/.test((await q.locator('#homePlay').innerText()).replace(/\s+/g, ' ')), 'Continue points to the next unsolved level');
+    const blocked = await mk(); await blocked.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; }); await blocked.goto(URL_);
+    ok(await blocked.locator('#storageNotice').isVisible(), 'a blocked-storage browser sees an explicit "progress cannot be saved" notice'); await blocked.click('#homePlay'); ok(await blocked.locator('#howto').isVisible() || await blocked.locator('#briefing').isVisible(), 'the game is still playable when storage is blocked'); }
 
   // ---- Android bridge contract (what MainActivity exposes): native vibration + Back button ----
   { const c = await b.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true }); const q = await c.newPage(); const calls = [];
     await q.exposeFunction('__nativeVibrate', (s) => calls.push(s));
     await q.addInitScript(() => { window.RowNative = { vibrate: (s) => window.__nativeVibrate(s), exit() {} }; localStorage.setItem('rowTutorial', '"done"'); });
-    await q.goto(URL_); await q.waitForTimeout(200);
+    await q.goto(URL_); await q.waitForTimeout(200); await q.click('#homePlay');
     ok(await q.evaluate(() => window.__rowBack()) === true && !(await q.locator('#briefing').isVisible()), 'Back closes the level briefing first');
     await q.evaluate(() => __row.setIv('priority', 'C', { approach: 'sN' })); await q.waitForTimeout(100);
     ok(calls.length >= 1 && /^\d+$/.test(calls[0]), 'haptics go through window.RowNative.vibrate: ' + JSON.stringify(calls));
     await q.evaluate(() => { __row.settings.haptics = false; }); const n0 = calls.length; await q.evaluate(() => __row.setIv('priority', 'C', { approach: 'sS' })); await q.waitForTimeout(100);
     ok(calls.length === n0, 'vibration setting off silences the native bridge');
-    ok(await q.evaluate(() => window.__rowBack()) === false, 'Back with nothing open returns false (app exits)');
     await q.click('#settingsBtn'); ok(await q.evaluate(() => window.__rowBack()) === true && !(await q.locator('#settings').isVisible()), 'Back closes the settings sheet first');
-    await q.click('#run'); ok(await q.evaluate(() => window.__rowBack()) === true && await q.evaluate(() => __row.state.anim) === null, 'Back stops playback first'); }
+    await q.click('#run'); ok(await q.evaluate(() => window.__rowBack()) === true && await q.evaluate(() => __row.state.anim) === null, 'Back stops playback first');
+    ok(await q.evaluate(() => window.__rowBack()) === true && await q.locator('#home').isVisible(), 'Back in the game with nothing open goes to Home');
+    ok(await q.evaluate(() => window.__rowBack()) === false, 'Back on Home returns false (the Android app exits)');
+    await q.click('#homeHelp'); ok(await q.evaluate(() => window.__rowBack()) === true && await q.locator('#home').isVisible(), 'Back from Help returns to Home'); }
 
   // ---- accessibility behaviour (what automated axe checks cannot see) ----
   p = await fresh();
@@ -147,7 +170,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   ok(await p.locator('main h1').count() === 1 && await p.locator('main').count() === 1, 'one main landmark with one level-one heading');
   ok(await p.evaluate(() => { const b = document.getElementById('levelBtn'); const t = b.innerText.replace(/[^A-Za-z0-9 .]/g, ''); return t.includes(String(__row.state.levelIdx + 1)) ; }), 'level button visible text is part of its accessible name');
   // welcome overlay is a modal too
-  const wf = await mk(); await wf.goto(URL_);
+  const wf = await mk(); await wf.goto(URL_); await wf.click('#homePlay');
   ok(await wf.evaluate(() => document.getElementById('howto').contains(document.activeElement)) && await wf.evaluate(() => document.getElementById('app').hasAttribute('inert')), 'welcome overlay takes focus and makes the page inert');
   await wf.click('#gotit'); ok(!(await wf.evaluate(() => document.getElementById('app').hasAttribute('inert'))), 'page is interactive again after the welcome overlay');
 
@@ -155,7 +178,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   p = await fresh({ reducedMotion: 'reduce' });
   await p.click('#run'); await p.waitForTimeout(700);
   ok(await p.evaluate(() => __row.state.anim.t) === 0, 'reduced motion: run starts paused');
-  const rm = await mk({ reducedMotion: 'reduce' }); await rm.addInitScript(() => localStorage.removeItem('rowTutorial')); await rm.goto(URL_); await rm.click('#gotit'); await rm.waitForTimeout(400);
+  const rm = await mk({ reducedMotion: 'reduce' }); await rm.addInitScript(() => localStorage.removeItem('rowTutorial')); await rm.goto(URL_); await rm.click('#homePlay'); await rm.click('#gotit'); await rm.waitForTimeout(400);
   const a1 = await rm.evaluate(() => { const c = document.getElementById('map'); return c.toDataURL().length + ':' + [...document.getElementById('map').getContext('2d').getImageData(0, 0, 40, 40).data].join('').length; });
   await rm.waitForTimeout(700); const a2 = await rm.evaluate(() => { const c = document.getElementById('map'); return c.toDataURL().length + ':' + [...document.getElementById('map').getContext('2d').getImageData(0, 0, 40, 40).data].join('').length; });
   ok(a1 === a2, 'reduced motion: the tutorial highlight ring is static (canvas unchanged over time)');

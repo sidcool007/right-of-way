@@ -6,7 +6,8 @@ const read = (p) => readFileSync(new URL(p, root), 'utf8');
 const strip = (src) => src.replace(/^import .*;\s*$/gm, '').replace(/^export (function|const|class|let) /gm, '$1 ');
 const core = ['ruleset', 'roadGraph', 'rules', 'routePlanner', 'simulation', 'objectives'].map((n) => `// ---- ${n}.js\n${strip(read(`src/core/${n}.js`))}`).join('\n');
 const levels = readdirSync(new URL('data/levels/', root)).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(read(`data/levels/${f}`)));
-export const coreBundle = `${core}\nconst LEVELS = ${JSON.stringify(levels)};`;
+const pkg = JSON.parse(read('package.json'));
+export const coreBundle = `${core}\nconst LEVELS = ${JSON.stringify(levels)};\nconst APP_VERSION = ${JSON.stringify(pkg.version)};`;
 const bundle = `${coreBundle}\n${read('web/app.js')}`;
 if (/<\/script>/i.test(bundle)) throw new Error('bundle contains </script>');
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {

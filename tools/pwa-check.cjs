@@ -37,8 +37,8 @@ const server = http.createServer((req, res) => {
 
   // 2. offline: repeat launch works and the game runs
   await ctx.setOffline(true); await p.reload();
-  ok((await p.title()) === 'RIGHT OF WAY' && await p.locator('#levelBtn').isVisible(), 'offline repeat launch renders the game');
-  await p.click('#startBtn').catch(() => {}); await p.click('#run'); await p.click('#skip');
+  ok((await p.title()) === 'RIGHT OF WAY' && await p.locator('#homePlay').isVisible(), 'offline repeat launch renders the app');
+  await p.click('#homePlay'); await p.click('#startBtn').catch(() => {}); await p.click('#run'); await p.click('#skip');
   ok(/Not yet|Solved/.test(await p.locator('#result').innerText()), 'a level runs fully offline');
   const nav = await ctx.newPage(); await nav.goto(base + 'index.html').catch(() => {}); ok((await nav.title()) === 'RIGHT OF WAY', 'a brand-new tab opened offline also launches from cache'); await nav.close();
 
@@ -55,12 +55,12 @@ const server = http.createServer((req, res) => {
   ok(await p.evaluate(() => document.documentElement.innerHTML.includes('<!-- build 2 -->') === false), 'while the handover happens the running page stays entirely on the old build (never a mix)');
   await p.reload();
   ok((await p.content()).includes('<!-- build 2 -->'), 'the next launch serves the new build, completely (one shell, one version)');
-  await ctx.setOffline(true); await p.reload(); ok((await p.content()).includes('<!-- build 2 -->') && await p.locator('#levelBtn').isVisible(), 'the updated build also works offline');
+  await ctx.setOffline(true); await p.reload(); ok((await p.content()).includes('<!-- build 2 -->') && await p.locator('#homePlay').isVisible(), 'the updated build also works offline');
 
   // 4. recovery: damaged/emptied cache must not brick the app once the network is back
   await p.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k); });
   await ctx.setOffline(false); await p.reload();
-  ok(await p.locator('#levelBtn').isVisible(), 'after the cache is wiped, the next online launch recovers from the network');
+  ok(await p.locator('#homePlay').isVisible(), 'after the cache is wiped, the next online launch recovers from the network');
   await p.waitForTimeout(800); ok((await cacheNames()).length <= 1, 'cache is rebuilt, not duplicated');
   ok(errs.length === 0, 'no page errors during the PWA scenarios ' + JSON.stringify(errs));
   await b.close(); server.close();

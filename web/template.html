@@ -3,16 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#14181f">
+<meta name="theme-color" content="#0e1218">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>RIGHT OF WAY</title>
 <style>
-:root { --bg:#14181f; --panel:#1d232d; --line:#2b3441; --text:#e8edf4; --dim:#a3afbf; --gold:#ffc83d; --ok:#4cd08a; --bad:#ff6b6b; }
+:root { --bg:#0e1218; --panel:#1a212b; --line:#2b3441; --text:#e8edf4; --dim:#a3afbf; --gold:#ffc83d; --ok:#4cd08a; --bad:#ff6b6b; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html, body { height:100%; margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; overflow:hidden; overscroll-behavior:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 /* Mobile-first: the whole game is one screen; nothing scrolls except the rule panel and sheets. */
+/* views: exactly one of home | chapters | help | about | game is visible */
+.view { display:none; position:fixed; inset:0; overflow-y:auto; background:var(--bg); z-index:5; padding:max(14px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); }
+body[data-view="home"] #home, body[data-view="chapters"] #chapters, body[data-view="help"] #help, body[data-view="about"] #about { display:block; }
+body:not([data-view="game"]) #app { display:none; }
+.vwrap { max-width:520px; margin:0 auto; }
+#home .vwrap { min-height:100%; display:flex; flex-direction:column; justify-content:center; }
+.vhead { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.vhead h2 { margin:0; font-size:20px; }
+.logo { display:block; margin:6px auto 0; }
+.wordmark { text-align:center; font-size:30px; font-weight:800; letter-spacing:.16em; margin:6px 0 2px; }
+.wordmark span { color:var(--gold); font-size:.62em; letter-spacing:.2em; vertical-align:.18em; }
+.tagline { text-align:center; color:var(--dim); margin:0 0 20px; }
+.stack { display:flex; flex-direction:column; gap:10px; }
+.stack button { width:100%; text-align:left; display:flex; justify-content:space-between; align-items:center; }
+.stack button.primary { flex:none; justify-content:center; font-size:18px; min-height:56px; }
+.tiles { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:10px; }
+.tile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:8px 2px; min-height:64px; }
+.tile b { font-size:18px; } .tile small { font-size:11px; letter-spacing:1px; color:var(--gold); }
+.rule h3 { margin:0 0 4px; font-size:15px; color:var(--gold); } .rule p, .rule li { margin:0; color:var(--text); font-size:14px; } .rule { margin-bottom:10px; }
+.notice { background:#3a2b12; border:1px solid var(--gold); border-radius:10px; padding:8px 12px; margin:8px 0; font-size:13px; }
 #app { display:flex; flex-direction:column; height:100vh; height:100dvh; max-width:640px; margin:0 auto; padding:max(6px, env(safe-area-inset-top)) 10px 0; }
 #top { display:flex; gap:8px; align-items:center; flex:none; }
 #levelBtn { flex:1; display:flex; justify-content:space-between; align-items:center; text-align:left; min-width:0; }
@@ -28,7 +48,9 @@ button:active:not(:disabled) { transform:scale(.97); }
 button:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
 button:disabled { opacity:.45; cursor:default; }
 button.sel { border-color:var(--gold); background:#3a3320; }
+button { white-space:nowrap; }
 button.primary { background:var(--ok); color:#06210f; font-weight:700; border-color:var(--ok); flex:1.7; font-size:18px; }
+[tabindex="-1"]:focus { outline:none; }
 button.icon { min-width:44px; padding:6px 10px; font-size:20px; }
 .row { display:flex; gap:8px; }
 .row > button { flex:1; }
@@ -87,8 +109,50 @@ details summary { cursor:pointer; min-height:44px; display:flex; align-items:cen
 </style>
 </head>
 <body>
+
+<section class="view" id="home" aria-labelledby="homeTitle"><div class="vwrap">
+  <svg class="logo" width="96" height="96" viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="22" fill="#1a212b"/><path d="M48 8V88M8 48H88" stroke="#2b323d" stroke-width="22"/><path d="M48 8V88M8 48H88" stroke="#6b7688" stroke-width="1.6" stroke-dasharray="6 5"/><rect x="34" y="34" width="28" height="28" rx="6" fill="#394353" stroke="#7b879b" stroke-width="2"/><polygon points="48,38 51.5,45.5 59.5,46.5 53.5,52 55,60 48,56 41,60 42.5,52 36.5,46.5 44.5,45.5" fill="#ffc83d"/></svg>
+  <h1 class="wordmark" id="homeTitle">RIGHT <span>OF</span> WAY</h1>
+  <p class="tagline">Change the rules of the road. Watch the city react.</p>
+  <div id="storageNotice" class="notice" role="alert" hidden>Progress can't be saved in this browser (storage is blocked). You can still play; stars won't be remembered.</div>
+  <div class="stack">
+    <button id="homePlay" class="primary"></button>
+    <button id="homeLevels"><span>Levels</span><span class="stars" id="homeStars" aria-hidden="true"></span><span class="sr" id="homeStarsSr"></span></button>
+    <button id="homeHelp"><span>How the rules work</span><span aria-hidden="true">›</span></button>
+    <button id="homeSettings"><span>Settings</span><span aria-hidden="true">›</span></button>
+    <button id="homeAbout"><span>About &amp; privacy</span><span aria-hidden="true">›</span></button>
+  </div>
+</div></section>
+
+<section class="view" id="chapters" aria-labelledby="chTitle"><div class="vwrap">
+  <div class="vhead"><button id="chBack" class="icon" aria-label="Back to home">←</button><h2 id="chTitle">Levels</h2></div>
+  <div id="chapterBody"></div>
+</div></section>
+
+<section class="view" id="help" aria-labelledby="helpTitle"><div class="vwrap">
+  <div class="vhead"><button id="helpBack" class="icon" aria-label="Back to home">←</button><h2 id="helpTitle">How the rules work</h2></div>
+  <!-- rules:version 1.1.0 -->
+  <div class="card rule"><h3>The loop</h3><p>Vehicles drive themselves. Read the goals, change a few rules, press Run, and watch. A change is only worth it if you can say why it helps.</p></div>
+  <div class="card rule"><h3>Who goes first</h3><p>When two vehicles want to cross each other's path, only one goes. Order of precedence:</p><ul><li>1. Ambulances, always</li><li>2. The road you gave priority to</li><li>3. Buses over cars and trucks</li><li>4. Whoever has waited longer</li><li>5. Lowest vehicle ID (so results never change)</li></ul></div>
+  <div class="card rule"><h3>Ambulances</h3><p>They win every junction fight, even against your priority, and ignore red lights. But roads are first-in-first-out: an ambulance still waits in a queue. Clear its road or send it another way.</p></div>
+  <div class="card rule"><h3>Roads</h3><p>Every road has a travel time and a capacity. A full road makes vehicles wait at the stop line. Vehicles never overtake.</p></div>
+  <div class="card rule"><h3>One-way</h3><p>Keeps one direction of a two-way road. Everyone re-plans before the run: no one drives the closed way. If no route is left, that vehicle fails.</p></div>
+  <div class="card rule"><h3>Signals</h3><p>Two groups of roads take turns, 1 to 4 steps each. On red you wait even if the junction is empty. Short phases are fair; long phases let a platoon clear.</p></div>
+  <div class="card rule"><h3>Routes</h3><p>Each vehicle plans its quickest route once, before the run, and never changes it. Ties go to the alphabetically first route. Tap a vehicle's start circle to preview its route.</p></div>
+  <div class="card rule"><h3>Stars</h3><p>1 star: all main goals. 2 stars: also the efficiency goal. 3 stars: also the mastery goal. Any solution that meets the goals scores the same.</p></div>
+</div></section>
+
+<section class="view" id="about" aria-labelledby="aboutTitle"><div class="vwrap">
+  <div class="vhead"><button id="aboutBack" class="icon" aria-label="Back to home">←</button><h2 id="aboutTitle">About &amp; privacy</h2></div>
+  <div class="card rule"><h3>Right of Way</h3><p id="aboutVersion"></p><p>A deterministic traffic-rules puzzle: the same rules always give the same result, so every outcome can be explained.</p></div>
+  <div class="card rule"><h3>Your data</h3><p>This game collects nothing. There are no accounts, no ads, no analytics and no tracking. Your progress and settings are stored only on this device (browser storage) and are erased by <b>Settings → Saved progress → Reset</b>. The Android app has no internet permission at all.</p></div>
+  <div class="card rule"><h3>Credits</h3><p>Design, code, sound synthesis and artwork are original to this project. Uses system fonts only. No third-party code or assets are included in the game.</p></div>
+  <div class="card rule"><h3>Status</h3><p>Pre-release. A support contact and store listing will be added before public release.</p></div>
+</div></section>
+
 <div id="app">
   <header id="top">
+    <button id="homeBtn" class="icon" aria-label="Home" title="Home">⌂</button>
     <button id="levelBtn" aria-haspopup="dialog"><span class="nm" id="levelName"></span><span aria-hidden="true"><span class="stars" id="levelStars"></span> ▾</span><span class="sr" id="levelSr"></span></button>
     <button id="settingsBtn" class="icon" aria-label="Settings" title="Settings">⚙</button>
   </header>
@@ -113,7 +177,7 @@ details summary { cursor:pointer; min-height:44px; display:flex; align-items:cen
         <button id="pause">Pause</button>
         <button id="step">Step</button>
         <button id="speed">1×</button>
-        <button id="skip" class="primary" style="flex:1.2">Skip ▸▸</button>
+        <button id="skip" class="primary" style="flex:1.2;white-space:nowrap">Skip</button>
       </div>
     </nav>
   </div>
@@ -132,7 +196,7 @@ details summary { cursor:pointer; min-height:44px; display:flex; align-items:cen
     <div class="line"><span>Vibration</span><button id="optHaptics" aria-pressed="true"></button></div>
     <div class="line"><span>Guided first level</span><button id="optTutorial">Replay</button></div>
     <div class="line"><span>Saved progress</span><button id="optReset">Reset…</button></div>
-    <div class="tag" id="about" style="margin-top:8px"></div>
+    <div class="tag" id="settingsAbout" style="margin-top:8px"></div>
     <button id="closeSettings" class="primary" style="width:100%;margin-top:10px">Close</button>
   </div>
 </div>

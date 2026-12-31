@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 (branch quality/pre-playtest-9-plus) - Phase 4: visual identity, full screen inventory, presentation
+- **Board redesign:** curbed asphalt roads with centre lines, zebra crossings and stop lines on every approach, gold chevrons for one-way direction and for the priority road flowing into its junction,
+  signal heads with glyph + colour at each approach, gate rings for terminals, faint city-block ground. **Vehicle silhouettes:** car (body + windscreen), bus (long, window strip), truck (trailer + cab),
+  ambulance (white, red cross, light bar). Waiting = dashed red ring + caption text. Stacked vehicles at a start gate no longer print overlapping ids.
+- **New screens (from the plan's screen inventory):** Home (Continue/Play, Levels, How the rules work, Settings, About & privacy), Chapters/level select with progress, Help (rules cheat-sheet, version-marked),
+  About & privacy (truthful data policy), explicit storage-blocked notice. Android Back: game -> Home -> exit; Escape leaves Help/About/Chapters.
+- **Design system documented** (`docs/DESIGN_SYSTEM.md`: tokens, type, spacing, components, board visual language, screen inventory).
+- Fixes found by the tests: duplicate `id="about"` (Settings vs About screen); focus ring on programmatically focused headings; "Skip" label wrapping.
+- Verification: 17-state axe audit clean (Home/Chapters/Help/About added), e2e covers every new screen (195 checks), PWA check updated for Home.
+- App version injected into the bundle from `package.json` (shown in About); Android versionCode 1100.
+
 ## 0.10.0 (branch quality/pre-playtest-9-plus) - Phase 5 accessibility, PWA verification, CI
 - **Accessibility (axe-core 4.14.1, WCAG 2.2 AA tags, 12 states): 2 serious + moderate violations found -> 0 of any severity.** Visible text is now part of the accessible name of the level selector and goals bar
   (voice control); one `main` landmark and one level-one heading.

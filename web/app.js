@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'rowProgress', SET_KEY = 'rowSettings', TUT_KEY = 'rowTutorial';
 const TYPE_LABEL = { car: 'car', bus: 'bus', emergency: 'ambulance', heavy: 'truck' };
-const TYPE_COLOR = { car: '#5aa9ff', bus: '#ff9f43', emergency: '#ff5d5d', heavy: '#b58cff' };
+const TYPE_COLOR = { car: '#5aa9ff', bus: '#ff9f43', emergency: '#f4f6f8', heavy: '#b58cff' };
 const CROSS = 0.45; // visual junction-crossing time in steps (presentation only)
 const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -91,62 +91,88 @@ const rules = () => applyInterventions(level(), state.ivs);
 function plannedRoute(v) { const r = rules(); return r.errors.length ? null : planRoute(graph, r, v.origin, v.destination); }
 
 // ---------- drawing ----------
+// Palette mirrors the CSS tokens in docs/DESIGN_SYSTEM.md. Colour is never the only carrier of meaning (shape/glyph/label accompany it).
+const PAL = { ground: '#0e1218', block: '#10161d', curb: '#1a2029', asphalt: '#2b323d', asphaltSel: '#3a4658', centre: '#6b7688', plaza: '#394353', plazaEdge: '#7b879b', gold: '#ffc83d', ok: '#4cd08a', bad: '#ff6b6b', ink: '#0b0e13' };
+function roadPoints(s) { const a = P(s.a), b = P(s.b), dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1; return { a, b, ux: dx / d, uy: dy / d, len: d }; }
+function chevron(x, y, ux, uy, size, color, alpha = 1) { ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = Math.max(2, size * 0.28); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(x - ux * size - uy * size, y - uy * size + ux * size); ctx.lineTo(x + ux * size * 0.4, y + uy * size * 0.4); ctx.lineTo(x - ux * size + uy * size, y - uy * size - ux * size); ctx.stroke(); ctx.restore(); }
 function draw() {
   if (!graph) return;
   const L = level(), r = rules(), k = W / 360;
   ctx.clearRect(0, 0, W, W); ctx.lineCap = 'round';
-  for (const s of L.segments) {
-    const a = P(s.a), b = P(s.b);
-    ctx.strokeStyle = state.selected && state.selected.seg === s.id ? '#3d4a60' : '#2c3441'; ctx.lineWidth = 20 * k;
-    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
-    ctx.strokeStyle = '#586275'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 6]);
-    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.setLineDash([]);
-    const dirs = [...r.allowedDirs.get(s.id)];
-    if (dirs.length === 1) { const [from, to] = dirs[0] === 'ab' ? [a, b] : [b, a]; arrow(from, to, '#ffc83d'); }
+  ctx.fillStyle = PAL.ground; ctx.fillRect(0, 0, W, W);
+  // faint city blocks (urban ground texture; purely decorative)
+  const bs = W / 8; ctx.fillStyle = PAL.block;
+  for (let gx = 0; gx < 8; gx++) for (let gy = 0; gy < 8; gy++) { ctx.beginPath(); ctx.roundRect(gx * bs + 5 * k, gy * bs + 5 * k, bs - 10 * k, bs - 10 * k, 7 * k); ctx.fill(); }
+  // roads: curb, asphalt, centre line
+  for (const sg of L.segments) {
+    const { a, b } = roadPoints(sg), sel = state.selected && state.selected.seg === sg.id;
+    ctx.strokeStyle = PAL.curb; ctx.lineWidth = 28 * k; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    ctx.strokeStyle = sel ? PAL.asphaltSel : PAL.asphalt; ctx.lineWidth = 21 * k; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    if (sel) { ctx.strokeStyle = PAL.gold; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
+    ctx.strokeStyle = PAL.centre; ctx.lineWidth = 1.4; ctx.setLineDash([6 * k, 7 * k]); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.setLineDash([]);
   }
+  // one-way: repeating chevrons along the open direction (shape, not colour)
+  for (const sg of L.segments) {
+    const dirs = [...r.allowedDirs.get(sg.id)]; if (dirs.length !== 1) continue;
+    const { a, b, ux, uy, len } = roadPoints(sg), sgn = dirs[0] === 'ab' ? 1 : -1, step = 30 * k;
+    for (let t = step * 0.7; t < len - step * 0.4; t += step) { const c = sgn > 0 ? t : len - t; chevron(a[0] + ux * c, a[1] + uy * c, ux * sgn, uy * sgn, 5 * k, PAL.gold, 0.95); }
+  }
+  // previewed route of the focused vehicle
   if (state.routeFocus) {
     const v = L.vehicles.find((x) => x.id === state.routeFocus), route = v && plannedRoute(v);
-    ctx.strokeStyle = TYPE_COLOR[v.type]; ctx.lineWidth = 4; ctx.setLineDash([2, 6]);
+    ctx.strokeStyle = TYPE_COLOR[v.type]; ctx.lineWidth = 4 * k; ctx.setLineDash([2 * k, 6 * k]);
     if (route) for (const eid of route) { const g = edgeGeom(graph.edges.get(eid)); ctx.beginPath(); ctx.moveTo(g.a[0] + g.off[0], g.a[1] + g.off[1]); ctx.lineTo(g.b[0] + g.off[0], g.b[1] + g.off[1]); ctx.stroke(); }
     ctx.setLineDash([]);
   }
-  for (const n of L.nodes) {
-    const [x, y] = P(n.id);
-    if (n.kind === 'intersection') {
-      const sel = state.selected && state.selected.ix === n.id, h = 16 * k;
-      ctx.fillStyle = '#3a4456'; ctx.strokeStyle = sel ? '#ffc83d' : '#7b879b'; ctx.lineWidth = sel ? 3 : 2;
-      ctx.fillRect(x - h, y - h, 2 * h, 2 * h); ctx.strokeRect(x - h, y - h, 2 * h, 2 * h);
-      ctx.fillStyle = '#e8edf4'; ctx.font = `bold ${FS(12)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id, x, y);
-      const sg = r.signals.get(n.id);
-      if (sg) { ctx.fillStyle = '#4cd08a'; ctx.font = `bold ${FS(10)}px system-ui`; ctx.textAlign = 'left'; ctx.fillText('⏱' + sg.period, x + h * 0.8, y - h * 1.3); }
-      const pr = r.priority.get(n.id);
-      if (pr) { const seg = L.segments.find((s) => s.id === pr), other = seg.a === n.id ? seg.b : seg.a, [ox, oy] = P(other), d = Math.hypot(ox - x, oy - y) || 1; star(x + (ox - x) / d * 30 * k, y + (oy - y) / d * 30 * k, 8 * k); }
-    } else {
-      ctx.fillStyle = '#1a2029'; ctx.strokeStyle = '#7b879b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 11 * k, 0, 7); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#b3bdcb'; ctx.font = `${FS(10)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id.length > 3 ? n.id.slice(0, 3) : n.id, x, y);
-      const starts = L.vehicles.filter((v) => v.origin === n.id).map((v) => v.id), ends = L.vehicles.filter((v) => v.destination === n.id).map((v) => v.id);
-      const lab = (l) => (l.length > 3 ? `${l[0]}–${l[l.length - 1]}` : l.join(' '));
-      ctx.font = `${FS(9.5)}px system-ui`; const dy = 20 * k, ty = y < W / 2 ? y + dy : y - dy, step = (y < W / 2 ? 1 : -1) * FS(11);
-      let row = 0;
-      if (starts.length) { ctx.fillStyle = '#7fbcff'; ctx.fillText('▶ ' + lab(starts), clampX(x), ty + step * row++); }
-      if (ends.length) { ctx.fillStyle = '#4cd08a'; ctx.fillText('⚑ ' + lab(ends), clampX(x), ty + step * row); }
+  // junctions: crosswalk bars + stop line on each approach, then the plaza
+  for (const n of L.nodes) if (n.kind === 'intersection') {
+    const [x, y] = P(n.id), h = 15 * k;
+    for (const sg of L.segments) {
+      if (sg.a !== n.id && sg.b !== n.id) continue;
+      const other = P(sg.a === n.id ? sg.b : sg.a), dx = other[0] - x, dy = other[1] - y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, px = -uy, py = ux;
+      ctx.strokeStyle = 'rgba(232,237,244,0.34)'; ctx.lineWidth = 2.2 * k;
+      for (let i = -2; i <= 2; i++) { const cx = x + ux * 24 * k + px * i * 4 * k, cy = y + uy * 24 * k + py * i * 4 * k; ctx.beginPath(); ctx.moveTo(cx - ux * 3 * k, cy - uy * 3 * k); ctx.lineTo(cx + ux * 3 * k, cy + uy * 3 * k); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(232,237,244,0.7)'; ctx.lineWidth = 2 * k; const sx = x + ux * 30 * k, sy = y + uy * 30 * k; ctx.beginPath(); ctx.moveTo(sx + px * 8 * k, sy + py * 8 * k); ctx.lineTo(sx - px * 8 * k, sy - py * 8 * k); ctx.stroke();
     }
+    const sel = state.selected && state.selected.ix === n.id;
+    ctx.fillStyle = PAL.plaza; ctx.strokeStyle = sel ? PAL.gold : PAL.plazaEdge; ctx.lineWidth = sel ? 3 : 2; ctx.beginPath(); ctx.roundRect(x - h, y - h, 2 * h, 2 * h, 6 * k); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e8edf4'; ctx.font = `bold ${FS(12)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id, x, y);
+    const sgn = r.signals.get(n.id);
+    if (sgn) { ctx.fillStyle = PAL.ok; ctx.font = `bold ${FS(10)}px system-ui`; ctx.textAlign = 'left'; ctx.fillText('⏱' + sgn.period, x + h * 0.9, y - h * 1.35); }
+    const pr = r.priority.get(n.id);
+    if (pr) { // gold star on the plaza edge + chevrons flowing INTO the junction along the chosen road
+      const seg = L.segments.find((q) => q.id === pr), other = P(otherEnd(seg, n.id)), dx = other[0] - x, dy = other[1] - y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+      for (let i = 0; i < 3; i++) chevron(x + ux * (44 + i * 13) * k, y + uy * (44 + i * 13) * k, -ux, -uy, 4.2 * k, PAL.gold, 1 - i * 0.22);
+      star(x + ux * 29 * k, y + uy * 29 * k, 8.5 * k);
+    }
+  }
+  // terminals: gate rings + start/destination markers
+  for (const n of L.nodes) if (n.kind === 'terminal') {
+    const [x, y] = P(n.id);
+    ctx.fillStyle = '#10161d'; ctx.strokeStyle = PAL.plazaEdge; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 11 * k, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c3ccd8'; ctx.font = `${FS(10)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id.length > 3 ? n.id.slice(0, 3) : n.id, x, y);
+    const starts = L.vehicles.filter((v) => v.origin === n.id).map((v) => v.id), ends = L.vehicles.filter((v) => v.destination === n.id).map((v) => v.id);
+    const lab = (l) => (l.length > 3 ? `${l[0]}–${l[l.length - 1]}` : l.join(' '));
+    ctx.font = `${FS(9.5)}px system-ui`; const dy = 20 * k, ty = y < W / 2 ? y + dy : y - dy, stp = (y < W / 2 ? 1 : -1) * FS(11);
+    let row = 0;
+    if (starts.length) { ctx.fillStyle = '#7fbcff'; ctx.fillText('▶ ' + lab(starts), clampX(x), ty + stp * row++); }
+    if (ends.length) { ctx.fillStyle = PAL.ok; ctx.fillText('⚑ ' + lab(ends), clampX(x), ty + stp * row); }
   }
   if (state.anim) { drawLights(state.anim.t); drawVehicles(state.anim.t); }
   if (state.pulse && state.pulse.ix) { const [x, y] = P(state.pulse.ix), ph = REDUCED ? 0.35 : (Date.now() % 1000) / 1000; /* static ring under reduced motion */ ctx.strokeStyle = `rgba(255,200,61,${1 - ph})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (24 + ph * 18) * k, 0, 7); ctx.stroke(); }
 }
 const clampX = (x) => Math.max(W * 0.1, Math.min(W * 0.9, x));
-function arrow(a, b, color) { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, k = W / 360; ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(mx + ux * 11 * k, my + uy * 11 * k); ctx.lineTo(mx - ux * 6 * k - uy * 8 * k, my - uy * 6 * k + ux * 8 * k); ctx.lineTo(mx - ux * 6 * k + uy * 8 * k, my - uy * 6 * k - ux * 8 * k); ctx.closePath(); ctx.fill(); }
-function star(x, y, r) { ctx.fillStyle = '#ffc83d'; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.stroke(); }
-function drawLights(t) {
+function star(x, y, r) { ctx.fillStyle = PAL.gold; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1; ctx.stroke(); }
+function drawLights(t) { // signal heads at each approach stop line: glyph + colour
   const step = Math.max(1, Math.floor(t)), r = rules(), k = W / 360;
   for (const [ixId, sg] of r.signals) {
     const ix = graph.intersections.get(ixId); if (!ix.signalGroups) continue;
     for (const grp of ix.signalGroups) for (const sid of grp) {
-      const seg = level().segments.find((x) => x.id === sid), [cx, cy] = P(ixId), [ox, oy] = P(seg.a === ixId ? seg.b : seg.a), d = Math.hypot(ox - cx, oy - cy) || 1;
-      const x = cx + (ox - cx) / d * 30 * k + ((oy - cy) / d) * 13 * k, y = cy + (oy - cy) / d * 30 * k - ((ox - cx) / d) * 13 * k, g = signalGreen(ix, sg, sid, step);
-      ctx.fillStyle = g ? '#4cd08a' : '#ff6b6b'; ctx.beginPath(); ctx.arc(x, y, 6 * k, 0, 7); ctx.fill();
-      ctx.fillStyle = '#0b0e13'; ctx.font = `bold ${FS(9)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(g ? '✓' : '✕', x, y + 0.5);
+      const seg = level().segments.find((x) => x.id === sid), [cx, cy] = P(ixId), [ox, oy] = P(seg.a === ixId ? seg.b : seg.a), d = Math.hypot(ox - cx, oy - cy) || 1, ux = (ox - cx) / d, uy = (oy - cy) / d;
+      const x = cx + ux * 33 * k + uy * 15 * k, y = cy + uy * 33 * k - ux * 15 * k, g = signalGreen(ix, sg, sid, step);
+      ctx.fillStyle = '#10161d'; ctx.strokeStyle = PAL.plazaEdge; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x - 7 * k, y - 7 * k, 14 * k, 14 * k, 4 * k); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = g ? PAL.ok : PAL.bad; ctx.beginPath(); ctx.arc(x, y, 5 * k, 0, 7); ctx.fill();
+      ctx.fillStyle = PAL.ink; ctx.font = `bold ${FS(8)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(g ? '✓' : '✕', x, y + 0.5);
     }
   }
 }
@@ -188,19 +214,23 @@ function drawVehicles(t) {
     });
   }
   const origin = {};
-  for (const q of poses) if (!q.p.edge) { const n = origin[q.v.origin] || 0; q.p.x += (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 11 * (W / 360); origin[q.v.origin] = n + 1; }
+  for (const q of poses) if (!q.p.edge) { const n = origin[q.v.origin] || 0; q.p.x += (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 13 * (W / 360); q.p.noLabel = n > 0; origin[q.v.origin] = n + 1; }
   for (const q of poses) drawVehicle(q.p, q.v);
 }
 function drawVehicle(p, v) {
-  const k = W / 360, ang = Math.atan2(p.hy, p.hx);
+  const k = W / 360, ang = Math.atan2(p.hy, p.hx), col = TYPE_COLOR[v.type];
   ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
-  ctx.fillStyle = TYPE_COLOR[v.type]; ctx.strokeStyle = p.waiting ? '#ff6b6b' : '#0b0e13'; ctx.lineWidth = p.waiting ? 2.5 : 1.5; ctx.beginPath();
-  if (v.type === 'bus') ctx.roundRect(-11 * k, -7 * k, 22 * k, 14 * k, 3 * k);
-  else if (v.type === 'emergency') { ctx.moveTo(11 * k, 0); ctx.lineTo(-9 * k, -9 * k); ctx.lineTo(-9 * k, 9 * k); ctx.closePath(); }
-  else if (v.type === 'heavy') ctx.rect(-10 * k, -8 * k, 20 * k, 16 * k);
-  else ctx.arc(0, 0, 8 * k, 0, 7);
-  ctx.fill(); ctx.stroke(); ctx.restore();
-  ctx.fillStyle = '#0b0e13'; ctx.font = `bold ${FS(8)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(v.id, p.x, p.y + 0.5);
+  ctx.lineWidth = 1.4; ctx.strokeStyle = PAL.ink; ctx.fillStyle = col;
+  const body = (x, y, w, h, rad) => { ctx.beginPath(); ctx.roundRect(x * k, y * k, w * k, h * k, rad * k); ctx.fill(); ctx.stroke(); };
+  const glass = (x, y, w, h) => { ctx.fillStyle = 'rgba(11,14,19,0.78)'; ctx.fillRect(x * k, y * k, w * k, h * k); };
+  if (v.type === 'bus') { body(-13, -6.2, 26, 12.4, 3.2); for (let i = 0; i < 4; i++) glass(-10 + i * 5.4, -4.2, 3.6, 8.4); glass(9, -4.6, 2.4, 9.2); }
+  else if (v.type === 'emergency') { body(-11, -6, 22, 12, 3); ctx.fillStyle = '#d63a3a'; ctx.fillRect(-4.2 * k, -1.2 * k, 8.4 * k, 2.4 * k); ctx.fillRect(-1.2 * k, -4.2 * k, 2.4 * k, 8.4 * k); glass(6.5, -4.4, 3, 8.8); ctx.fillStyle = '#ff4d4d'; ctx.fillRect(2.4 * k, -5.2 * k, 2.6 * k, 3.4 * k); ctx.fillStyle = '#4da3ff'; ctx.fillRect(2.4 * k, 1.8 * k, 2.6 * k, 3.4 * k); }
+  else if (v.type === 'heavy') { body(-13, -6, 17, 12, 1.6); ctx.fillStyle = '#8a64d6'; ctx.beginPath(); ctx.roundRect(5 * k, -5 * k, 8 * k, 10 * k, 2 * k); ctx.fill(); ctx.stroke(); glass(9.4, -3.6, 2.6, 7.2); }
+  else { body(-9, -5.4, 18, 10.8, 3.4); glass(1.5, -4, 4.6, 8); glass(-6.4, -3.6, 2.4, 7.2); }
+  ctx.restore();
+  if (p.waiting) { ctx.save(); ctx.strokeStyle = PAL.bad; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(p.x, p.y, 13 * k, 0, 7); ctx.stroke(); ctx.restore(); }
+  if (p.noLabel) return; // vehicles queued behind the front one at a start gate are listed by the gate label
+  ctx.fillStyle = '#f2f5f9'; ctx.strokeStyle = 'rgba(11,14,19,0.9)'; ctx.lineWidth = 2.4; ctx.font = `bold ${FS(8.5)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.strokeText(v.id, p.x, p.y - 12 * k); ctx.fillText(v.id, p.x, p.y - 12 * k);
 }
 
 // ---------- tutorial (guided first level) ----------
@@ -237,7 +267,7 @@ const sheets = ['levelSheet', 'briefing', 'result', 'settings'];
 const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
 let lastFocus = null;
 const sheetOpen = () => sheets.find((id) => $(id).style.display === 'flex');
-function setBackgroundInert(on) { for (const id of ['app', 'howto']) { const e = $(id); if (!e || id === 'howto') continue; if (on) { e.setAttribute('inert', ''); e.setAttribute('aria-hidden', 'true'); } else { e.removeAttribute('inert'); e.removeAttribute('aria-hidden'); } } }
+function setBackgroundInert(on) { for (const id of ['app', 'home', 'chapters', 'help', 'about']) { const e = $(id); if (!e) continue; if (on) { e.setAttribute('inert', ''); e.setAttribute('aria-hidden', 'true'); } else { e.removeAttribute('inert'); e.removeAttribute('aria-hidden'); } } }
 function openSheet(id) {
   if (!sheetOpen() && document.activeElement && document.activeElement !== document.body) lastFocus = document.activeElement;
   $(id).style.display = 'flex'; setBackgroundInert(true);
@@ -246,7 +276,7 @@ function openSheet(id) {
 function closeSheet(id) {
   if ($(id).style.display !== 'flex') return;
   $(id).style.display = 'none';
-  if (!sheetOpen()) { setBackgroundInert(false); const t = lastFocus && document.contains(lastFocus) && lastFocus.offsetParent !== null ? lastFocus : $('levelBtn'); lastFocus = null; try { t.focus({ preventScroll: true }); } catch (e) {} }
+  if (!sheetOpen()) { setBackgroundInert(false); const t = lastFocus && document.contains(lastFocus) && lastFocus.offsetParent !== null ? lastFocus : (document.body.dataset.view === 'game' ? $('levelBtn') : $('homePlay')); lastFocus = null; try { t.focus({ preventScroll: true }); } catch (e) {} }
 }
 const closeSheets = () => sheets.forEach(closeSheet);
 // keep Tab inside the open dialog (and inside the welcome overlay)
@@ -457,22 +487,22 @@ $('startBtn').onclick = () => { Sfx.click(); closeSheet('briefing'); };
 function renderSettings() {
   const set = (id, on, label) => { const b = $(id); b.textContent = on ? `${label}: On` : `${label}: Off`; b.setAttribute('aria-pressed', on); };
   set('optSound', settings.sound, 'Sound'); set('optHaptics', settings.haptics, 'Vibration');
-  $('about').textContent = `Simulation engine v${SIM_VERSION} · ${LEVELS.length} levels · progress is stored only on this device.`;
+  $('settingsAbout').textContent = `Simulation engine v${SIM_VERSION} · ${LEVELS.length} levels · progress is stored only on this device.`;
 }
 let resetArmed = false;
 function openSettings() { renderSettings(); openSheet('settings'); $('closeSettings').focus(); }
-function closeSettings() { closeSheet('settings'); $('optReset').textContent = 'Reset…'; resetArmed = false; $('settingsBtn').focus(); }
+function closeSettings() { closeSheet('settings'); $('optReset').textContent = 'Reset…'; resetArmed = false; }
 $('settingsBtn').onclick = () => { Sfx.unlock(); openSettings(); };
 $('closeSettings').onclick = closeSettings;
 for (const id of sheets) $(id).addEventListener('click', (e) => { if (e.target === $(id) && id !== 'result') (id === 'settings' ? closeSettings() : closeSheet(id)); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const o = sheetOpen(); if (o === 'settings') closeSettings(); else if (o === 'result') { const r = $('retryBtn'); if (r) r.click(); else closeSheet(o); } else if (o) closeSheet(o); } });
 $('optSound').onclick = () => { settings.sound = !settings.sound; saveSettings(); Sfx.unlock(); Sfx.click(); renderSettings(); };
 $('optHaptics').onclick = () => { settings.haptics = !settings.haptics; saveSettings(); buzz(20); renderSettings(); };
-$('optTutorial').onclick = () => { closeSettings(); tutStart(); };
+$('optTutorial').onclick = () => { closeSettings(); showView('game'); tutStart(); };
 $('optReset').onclick = () => {
   if (!resetArmed) { resetArmed = true; $('optReset').textContent = 'Tap again to erase'; return; }
   state.progress = { v: 2, best: {}, attempts: {} }; saveProgress(); try { localStorage.removeItem(TUT_KEY); } catch (e) {}
-  closeSettings(); loadLevel(0); tutStart();
+  closeSettings(); showView('game'); loadLevel(0); tutStart();
 };
 
 function howTo() {
@@ -490,7 +520,7 @@ function loadLevel(i, showBriefing) {
   graph = buildGraph(level()); hideResult(); say('');
   canvas.setAttribute('aria-label', `Road network for ${level().title}: ${level().nodes.filter((n) => n.kind === 'intersection').length} junction(s) and ${level().vehicles.length} vehicles. Use the lists below the map to change rules without touching the map.`);
   renderLevels(); renderBrief(); inspect(); resize();
-  announce(`Level ${i + 1} of ${LEVELS.length}: ${level().title}. ${level().scenario} Goals: ${level().objectives.primary.map(objText).join('; ')}. You can make up to ${level().interventions.budget} change${level().interventions.budget > 1 ? 's' : ''}.`);
+  if (document.body.dataset.view === 'game') announce(`Level ${i + 1} of ${LEVELS.length}: ${level().title}. ${level().scenario} Goals: ${level().objectives.primary.map(objText).join('; ')}. You can make up to ${level().interventions.budget} change${level().interventions.budget > 1 ? 's' : ''}.`);
   if (showBriefing && !tut.active) openSheet('briefing');
 }
 function sizeSoon() { resize(); setTimeout(resize, 150); }
@@ -499,12 +529,56 @@ window.addEventListener('orientationchange', sizeSoon);
 // Android back button: close the top-most overlay / stop playback first; returning false lets the app exit.
 window.__rowBack = () => {
   const o = sheetOpen(); if (o === 'settings') { closeSettings(); return true; } if (o) { closeSheet(o); return true; }
-  if ($('howto').style.display === 'flex') return false;
+  if ($('howto').style.display === 'flex') { $('howto').style.display = 'none'; setBackgroundInert(false); showView('home'); return true; }
   if (state.anim) { stopAnim(); return true; }
   if (tut.active) { tutEnd(); return true; }
+  if (document.body.dataset.view !== 'home') { showView('home'); return true; } // game/chapters/help/about -> home; from home the app may exit
   return false;
 };
 window.__row = { state, loadLevel, run, setIv, tut, get level() { return level(); }, settings };
-const showWelcome = howTo();
-loadLevel(0, !showWelcome);
+// ---------- views: home | chapters | help | about | game ----------
+const storageOk = (() => { try { localStorage.setItem('rowProbe', '1'); localStorage.removeItem('rowProbe'); return true; } catch (e) { return false; } })();
+function continueIndex() { const i = LEVELS.findIndex((l) => !isSolved(l.id)); return i < 0 ? LEVELS.length - 1 : i; }
+function starsTotal() { return LEVELS.reduce((n, l) => n + ((state.progress.best[l.id] || { stars: 0 }).stars), 0); }
+function renderHome() {
+  const idx = continueIndex(), started = Object.keys(state.progress.best).length > 0 || Object.keys(state.progress.attempts).length > 0, total = starsTotal(), max = 3 * LEVELS.length;
+  $('homePlay').textContent = started ? `Continue · ${idx + 1}. ${LEVELS[idx].title}` : 'Play';
+  $('homeStars').textContent = `★ ${total}/${max}`; $('homeStarsSr').textContent = `${total} of ${max} stars earned`;
+  $('storageNotice').hidden = storageOk; $('aboutVersion').textContent = `Version ${APP_VERSION} · simulation ruleset ${SIM_VERSION} · ${LEVELS.length} levels`;
+}
+function renderChapters() {
+  const total = starsTotal(), max = 3 * LEVELS.length, box = $('chapterBody'); box.innerHTML = '';
+  const card = document.createElement('div'); card.className = 'card';
+  card.innerHTML = `<h3 style="margin:0">Chapter 1 · Foundations</h3><div class="tag">${LEVELS.length} levels · <span class="stars">★ ${total}/${max}</span> · priority, one-way roads, ambulances, signals and combinations</div><div class="tiles" id="tiles"></div>`;
+  box.appendChild(card);
+  LEVELS.forEach((l, i) => {
+    const b = document.createElement('button'), best = state.progress.best[l.id], lock = !unlocked(i), n = best ? best.stars : 0; b.className = 'tile'; b.disabled = lock;
+    b.innerHTML = `<b>${lock ? '🔒' : i + 1}</b><small aria-hidden="true">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</small>`;
+    b.setAttribute('aria-label', `Level ${i + 1}, ${l.title}${lock ? ', locked: solve the previous level or try it 3 times' : `, ${n} of 3 stars`}`);
+    b.onclick = () => { Sfx.click(); showView('game'); loadLevel(i, true); }; card.querySelector('#tiles').appendChild(b);
+  });
+  const more = document.createElement('div'); more.className = 'card'; more.style.marginTop = '10px'; more.innerHTML = '<b>More chapters</b><div class="tag">Network thinking, control mastery, traffic crises and mastery puzzles are in design. They will appear here when they meet the same quality checks as Chapter 1.</div>'; box.appendChild(more);
+}
+function showView(v) {
+  if (state.anim) stopAnim(); closeSheets(); document.body.dataset.view = v;
+  if (v === 'home') renderHome(); if (v === 'chapters') renderChapters(); if (v === 'game') sizeSoon();
+  const h = document.querySelector(v === 'game' ? '#main h1' : `#${v} h1, #${v} h2`); if (h && v !== 'game') { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+  window.scrollTo(0, 0);
+}
+function enterGame(i, brief) {
+  showView('game');
+  if (readJSON(TUT_KEY) !== 'done') { loadLevel(0, false); howTo(); return; }
+  loadLevel(i, brief);
+}
+$('homePlay').onclick = () => { Sfx.unlock(); Sfx.click(); enterGame(continueIndex(), true); };
+$('homeLevels').onclick = () => { Sfx.click(); showView('chapters'); };
+$('homeHelp').onclick = () => { Sfx.click(); showView('help'); };
+$('homeAbout').onclick = () => { Sfx.click(); showView('about'); };
+$('homeSettings').onclick = () => { Sfx.unlock(); openSettings(); };
+for (const id of ['chBack', 'helpBack', 'aboutBack']) $(id).onclick = () => { Sfx.click(); showView('home'); };
+$('homeBtn').onclick = () => { Sfx.click(); showView('home'); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheetOpen() && !['home', 'game'].includes(document.body.dataset.view)) showView('home'); });
+
+loadLevel(continueIndex(), false); // game state is ready behind the home screen
+showView('home');
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
