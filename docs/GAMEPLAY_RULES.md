@@ -87,7 +87,12 @@ Junctions are processed in sorted id order, roads in sorted id order, vehicles i
 - Deadlocks cannot arise from planned routes on a symmetric-cost grid (see KNOWN_ISSUES); the detector is verified on a constructed ring.
 
 ## 12. Level validity
-A level ships only if: the schema validates, the reference solution satisfies the primary objectives, the baseline (no changes) does **not**, and a bounded exhaustive search finds at least one solution. `tools/validate-levels.mjs` enforces this.
+A level ships only if:
+1. it passes the strict versioned schema (`src/core/schema.js`: required fields, types, ranges, enums, **no unknown fields**) and semantic checks (graph references, signal groups, intervention legality, objective ranges, every destination reachable) - each problem is reported as `{path, value, message}`;
+2. its reference solution is a legal intervention set that satisfies the primary objectives;
+3. the baseline (no changes) does **not** satisfy them (no trivial solution);
+4. an exhaustive search over the canonical legal intervention space (`INTERVENTION_DEFS[*].enumerate`, derived from this document's constants) finds at least one winning set. The search reports `complete` (every set <= budget evaluated; an empty result is then a **proof** of unsolvability) or `budget_exhausted` (inconclusive: never reported as unsolvable).
+`npm run validate:levels` enforces all of this.
 
 ## 13. Determinism and replay
 - Same level + same interventions + same ruleset version => identical events (compared by FNV-1a hash of the canonical event list).

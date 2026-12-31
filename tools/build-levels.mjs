@@ -20,7 +20,7 @@ const HINTS = {
 const FINAL = { L001: ['L001', 'C1', 1], L002: ['L002', 'C1', 2], L003: ['L003', 'C2', 2], L007: ['L004', 'C2', 3], L004: ['L005', 'C2', 3], L005: ['L006', 'C3', 4], L006: ['L007', 'C8', 5] };
 const write = (_name, level) => {
   const [id, chapter, difficulty] = FINAL[level.id];
-  writeFileSync(new URL(`level-${id.slice(1)}.json`, outDir), JSON.stringify({ ...level, id, chapter, difficulty, hint: HINTS[level.id] }, null, 2) + '\n');
+  writeFileSync(new URL(`level-${id.slice(1)}.json`, outDir), JSON.stringify({ schemaVersion: 1, ...level, id, chapter, difficulty, hint: HINTS[level.id] }, null, 2) + '\n');
 };
 const v = (id, type, origin, destination, spawnStep = 1) => ({ id, type, origin, destination, ...(spawnStep !== 1 ? { spawnStep } : {}) });
 const ALL_INTERNAL = ['AB', 'CD', 'AC', 'BD'];

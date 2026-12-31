@@ -28,7 +28,7 @@ test('a level that needs no intervention is rejected as trivial; an unsolvable o
   trivial.objectives.primary = [{ type: 'all_arrive' }];
   assert.match(validateLevel(trivial).errors.join(' '), /Trivial/);
   const impossible = level001();
-  impossible.objectives.primary.push({ type: 'vehicle_arrives_by', vehicle: 'V2', step: 1 });
+  impossible.objectives.primary.find((o) => o.vehicle === 'V2').step = 1; // physically impossible deadline
   assert.match(validateLevel(impossible).errors.join(' '), /No valid solution/);
 });
 
@@ -46,7 +46,9 @@ test('scoring: mandatory failure gives 0 stars regardless of optional performanc
 test('findSolutions respects budget 0 and enumerates deterministically', () => {
   const level = level001();
   level.interventions.budget = 0;
-  assert.deepEqual(findSolutions(level), []);
+  const r = findSolutions(level);
+  assert.deepEqual(r.solutions, []);
+  assert.equal(r.status, 'complete');
 });
 
 test('replay round-trips through JSON and detects tampering, version and level changes', () => {

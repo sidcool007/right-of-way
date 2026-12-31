@@ -1,0 +1,33 @@
+{
+  "simVersion": "1.1.0",
+  "levels": {
+    "L001": {
+      "baseline": "ddab449c",
+      "reference": "93f1bfb2"
+    },
+    "L002": {
+      "baseline": "187eab7a",
+      "reference": "de0154e6"
+    },
+    "L003": {
+      "baseline": "d23678f2",
+      "reference": "901ce598"
+    },
+    "L004": {
+      "baseline": "5f16e61e",
+      "reference": "7a4e4aa8"
+    },
+    "L005": {
+      "baseline": "5fd050c9",
+      "reference": "648034fb"
+    },
+    "L006": {
+      "baseline": "22db442a",
+      "reference": "130700b9"
+    },
+    "L007": {
+      "baseline": "afd74f57",
+      "reference": "b6553fb1"
+    }
+  }
+}

@@ -18,12 +18,18 @@ export const INTERVENTION_DEFS = {
     validate(level, iv, state) {
       const seg = level.segments.find((s) => s.id === iv.target);
       if (!seg) return `Unknown road segment "${iv.target}".`;
-      if (!['ab', 'ba'].includes(iv.params?.direction)) return 'One-way needs a direction: "ab" or "ba".';
+      if (!RULES.oneWay.directions.includes(iv.params?.direction)) return `One-way needs a direction: ${RULES.oneWay.directions.map((d) => `"${d}"`).join(' or ')}.`;
       if (state.allowedDirs.get(seg.id).size < 2) return `Road "${seg.id}" is already one-way.`;
       return null;
     },
     apply(level, iv, state) {
       state.allowedDirs.set(iv.target, new Set([iv.params.direction]));
+    },
+    // Every concrete intervention a player can place on `target` (canonical legal space; validator, tests and tools derive from this).
+    enumerate(level, target) {
+      const seg = level.segments.find((x) => x.id === target);
+      if (!seg || (seg.allowed !== undefined && seg.allowed !== 'both')) return []; // already one-way: nothing legal
+      return RULES.oneWay.directions.map((direction) => ({ type: 'one_way', target, params: { direction } }));
     },
   },
   signal: {
@@ -46,6 +52,13 @@ export const INTERVENTION_DEFS = {
     apply(level, iv, state) {
       state.signals.set(iv.target, { period: iv.params.period, first: iv.params.first });
     },
+    enumerate(level, target) {
+      const ix = (level.intersections ?? []).find((i) => i.id === target);
+      if (!ix || !ix.signalGroups) return [];
+      const out = [];
+      for (const period of RULES.signal.periods) for (const first of RULES.signal.firstValues) out.push({ type: 'signal', target, params: { period, first } });
+      return out;
+    },
   },
   priority: {
     id: 'priority',
@@ -65,6 +78,11 @@ export const INTERVENTION_DEFS = {
     },
     apply(level, iv, state) {
       state.priority.set(iv.target, iv.params.approach);
+    },
+    enumerate(level, target) {
+      const ix = (level.intersections ?? []).find((i) => i.id === target);
+      if (!ix) return [];
+      return [...new Set(ix.movements.map((m) => m.from))].sort().map((approach) => ({ type: 'priority', target, params: { approach } }));
     },
   },
 };

@@ -58,6 +58,13 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   await p.click('#optReset'); ok(await p.evaluate(() => Object.keys(__row.state.progress.best).length) === 0, 'reset erases progress');
   ok(p.errs.length === 0, 'no console errors in the tutorial/settings flow ' + JSON.stringify(p.errs));
 
+  // ---- determinism across runtimes: the engine inside Chromium must reproduce Node's golden event hashes exactly ----
+  p = await fresh();
+  const golden = JSON.parse(require('fs').readFileSync(path.resolve(__dirname, '../tests/golden/hashes.json'), 'utf8'));
+  const inBrowser = await p.evaluate(() => ({ version: SIM_VERSION, hashes: Object.fromEntries(LEVELS.map((l) => [l.id, { baseline: simulate(l, []).hash, reference: simulate(l, l.referenceSolution).hash }])) }));
+  ok(inBrowser.version === golden.simVersion, `browser engine version ${inBrowser.version} matches golden ${golden.simVersion}`);
+  ok(JSON.stringify(inBrowser.hashes) === JSON.stringify(golden.levels), 'browser (Chromium) event hashes equal Node golden hashes for every level (baseline + reference)');
+
   // ---- every level: failing run shows hint; reference solution gets 3 stars; result sheet fits the screen ----
   p = await fresh();
   const N = await p.evaluate(() => LEVELS.length);

@@ -47,3 +47,15 @@ Duplicated rule constants found: signal period range lives in three places (`rul
 | R12/R08 | `web/manifest`, `android/` | Orientation policy, production ID, AAB, release signing | clean-checkout build | 8 |
 | R11 | CI | GitHub Actions | green from clean checkout | 10 |
 | R01 | docs | Name shortlist + screening record (blocked on legal review) | decision record | 1 |
+
+## Status after Phase 2 (this branch)
+| Finding | Status | Evidence |
+|---|---|---|
+| R02 Level 1 contradiction | **Fixed** (Phase 1) | emergency protection rule + Level 1 redesign; `tests/emergency.test.js`, `tests/rules_doc.test.js` |
+| R03 validator signal periods | **Fixed** | single `RULES.signal.periods`; `tests/interventions.test.js` completeness/soundness + brute-force equivalence |
+| R04 malformed data escapes validation | **Fixed** | `src/core/schema.js`, 54 negative fixtures, fuzz; all 7 levels carry `schemaVersion: 1` |
+| Search honesty | **Fixed** | `findSolutions` status; tests |
+| Replay robustness | **Fixed** | `tests/replay_robust.test.js`, golden hashes |
+| R11 test report reproducibility | **Fixed** | `npm run test:report` |
+| R01 name | **Blocked** (needs store/trademark/legal) | `docs/NAMING.md` |
+| R05-R08, R12 | Open (Phases 3-8) | - |

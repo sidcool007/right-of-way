@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0 (branch quality/pre-playtest-9-plus) - Phase 2: engine and validator correctness
+- **Strict versioned level schema** (`src/core/schema.js`, `schemaVersion: 1`): unknown fields, bad enums, out-of-range values, bad coordinates and
+  contradictory objectives are rejected with `{path, value, message}`; semantic checks for graph references, signal groups, intervention legality and reachability.
+- **Canonical legal-intervention space:** each intervention definition has `enumerate()`; the validator no longer keeps its own list (fixes the missing signal period 4).
+- **Honest search:** `findSolutions` returns `complete` / `budget_exhausted`; "unsolvable" is only claimed when proven. `minimalSolutions()` exported.
+- **Replay verification hardened** (never throws; truncated/old/unsupported/edited files refused) and **golden event hashes** guard against silent behaviour change.
+- **New suites:** schema (60), interventions (completeness/soundness + brute-force equivalence), replay robustness, junction matrix (7 layouts x 80 seeded scenarios + targeted cases),
+  whole-run consistency checker. Seven injected engine bugs are all caught (see `docs/TEST_REPORT.md`).
+- Run `npm run test:report -- --e2e` for current counts.
+
 ## 0.7.0 (branch quality/pre-playtest-9-plus) - Phases 0-1 of CLAUDE_EXECUTION_PLAN.md
 - **Rules contract:** `docs/GAMEPLAY_RULES.md` is now the canonical rules document, machine-checked against the new single-source `src/core/ruleset.js`
   (`tests/rules_doc.test.js`). Ruleset/simulation version **1.1.0** (old replays are refused).

@@ -1,130 +1,193 @@
-// LevelValidator (GDD §10.3/§10.4): structural checks, reference-solution check, bounded search for
-// alternative solutions, and a trivial-solution check. Level data is validated before any simulation.
+// LevelValidator (GDD §10.3/§10.4, execution plan Phase 2).
+//  1. schemaIssues()      - strict structure (schema.js): types, ranges, enums, unknown fields.
+//  2. semanticIssues()    - graph consistency, intervention legality, signal groups, reachability (only on schema-valid data).
+//  3. findSolutions()     - exhaustive search over the canonical legal intervention space, with HONEST status:
+//                           'complete' (every set <= budget evaluated), or 'budget_exhausted' (inconclusive - never "unsolvable").
+//  4. validateLevel()     - everything above + reference solution + trivial-solution rejection.
+// Nothing here throws on malformed input and nothing repairs it: each problem comes back as { path, value, message }.
 
-import { VEHICLE_TYPES, simulate } from './simulation.js';
-import { RULES } from './ruleset.js';
-import { evaluateObjectives, OBJECTIVE_TYPES } from './objectives.js';
-import { INTERVENTION_DEFS } from './rules.js';
+import { simulate } from './simulation.js';
+import { evaluateObjectives } from './objectives.js';
+import { INTERVENTION_DEFS, applyInterventions } from './rules.js';
+import { schemaIssues, INTERVENTION_TYPES } from './schema.js';
+import { buildGraph } from './roadGraph.js';
+import { planRoute } from './routePlanner.js';
 
-function dupes(list, label, errors) {
-  const seen = new Set();
-  for (const x of list) {
-    if (seen.has(x)) errors.push(`Duplicate ${label} id "${x}".`);
-    seen.add(x);
-  }
-}
+export const DEFAULT_SEARCH_BUDGET = 200000; // simulations per level
 
-export function validateStructure(level) {
-  const errors = [];
-  for (const f of ['id', 'nodes', 'segments', 'vehicles', 'objectives', 'maxSteps']) if (level[f] === undefined) errors.push(`Missing field "${f}".`);
-  if (errors.length) return errors;
-  if (!Number.isInteger(level.maxSteps) || level.maxSteps < 1) errors.push('maxSteps must be a positive integer (every level needs a defined terminal outcome).');
-  dupes(level.nodes.map((n) => n.id), 'node', errors);
-  dupes(level.segments.map((s) => s.id), 'segment', errors);
-  dupes(level.vehicles.map((v) => v.id), 'vehicle', errors);
+export const formatIssue = (i) => `${i.path || '/'}: ${i.message}${i.value === undefined ? '' : ` (got ${JSON.stringify(i.value)})`}`;
+
+function semanticIssues(level) {
+  const out = [];
+  const bad = (path, value, message) => out.push({ path, value, message });
+  const dupes = (list, base, label) => { const seen = new Map(); list.forEach((id, i) => { if (seen.has(id)) bad(`${base}/${i}/id`, id, `Duplicate ${label} id (first used at index ${seen.get(id)}).`); else seen.set(id, i); }); };
+  dupes(level.nodes.map((n) => n.id), '/nodes', 'node');
+  dupes(level.segments.map((s) => s.id), '/segments', 'segment');
+  dupes(level.vehicles.map((v) => v.id), '/vehicles', 'vehicle');
+  const ixList = level.intersections ?? [];
+  dupes(ixList.map((i) => i.id), '/intersections', 'intersection');
   const nodes = new Map(level.nodes.map((n) => [n.id, n]));
   const segs = new Map(level.segments.map((s) => [s.id, s]));
-  for (const n of level.nodes) if (!['terminal', 'intersection'].includes(n.kind)) errors.push(`Node "${n.id}" has unknown kind "${n.kind}".`);
-  for (const s of level.segments) {
-    if (!nodes.has(s.a) || !nodes.has(s.b)) errors.push(`Segment "${s.id}" references an unknown node.`);
-    if (!Number.isInteger(s.capacity) || s.capacity < 1) errors.push(`Segment "${s.id}" capacity must be an integer >= 1.`);
-    if (!Number.isInteger(s.duration) || s.duration < 1) errors.push(`Segment "${s.id}" duration must be an integer >= 1.`);
-    if (s.allowed !== undefined && !['both', 'a2b', 'b2a'].includes(s.allowed)) errors.push(`Segment "${s.id}" has invalid allowed "${s.allowed}".`);
-  }
-  const ixIds = new Set();
-  for (const ix of level.intersections ?? []) {
-    ixIds.add(ix.id);
-    for (const grp of ix.signalGroups ?? []) for (const sid of grp) if (!segs.has(sid)) errors.push(`Signal group at ${ix.id} references unknown segment "${sid}".`);
-    if (nodes.get(ix.id)?.kind !== 'intersection') errors.push(`Intersection "${ix.id}" is not an intersection node.`);
-    const mids = new Set();
-    for (const m of ix.movements) {
-      if (mids.has(m.id)) errors.push(`Duplicate movement "${m.id}" at ${ix.id}.`);
-      mids.add(m.id);
-      for (const sid of [m.from, m.to]) {
-        const s = segs.get(sid);
-        if (!s) errors.push(`Movement "${m.id}" references unknown segment "${sid}".`);
-        else if (s.a !== ix.id && s.b !== ix.id) errors.push(`Movement "${m.id}": segment "${sid}" does not touch ${ix.id}.`);
+  level.segments.forEach((s, i) => {
+    for (const e of ['a', 'b']) if (!nodes.has(s[e])) bad(`/segments/${i}/${e}`, s[e], 'Segment references an unknown node.');
+    if (s.a === s.b) bad(`/segments/${i}`, s.id, 'A segment cannot start and end at the same node.');
+  });
+  const ixIds = new Set(ixList.map((i) => i.id));
+  level.nodes.forEach((n, i) => { if (n.kind === 'intersection' && !ixIds.has(n.id)) bad(`/nodes/${i}`, n.id, 'Intersection node has no entry in "intersections" (movements/conflicts).'); });
+  ixList.forEach((ix, i) => {
+    const p = `/intersections/${i}`;
+    if (nodes.get(ix.id)?.kind !== 'intersection') bad(`${p}/id`, ix.id, 'Must refer to a node of kind "intersection".');
+    const mids = new Map();
+    const approaches = new Set();
+    ix.movements.forEach((m, j) => {
+      if (mids.has(m.id)) bad(`${p}/movements/${j}/id`, m.id, `Duplicate movement id at this intersection (first at ${mids.get(m.id)}).`); else mids.set(m.id, j);
+      for (const f of ['from', 'to']) {
+        const s = segs.get(m[f]);
+        if (!s) bad(`${p}/movements/${j}/${f}`, m[f], 'Movement references an unknown segment.');
+        else if (s.a !== ix.id && s.b !== ix.id) bad(`${p}/movements/${j}/${f}`, m[f], `Segment does not touch intersection ${ix.id}.`);
       }
+      if (m.from === m.to) bad(`${p}/movements/${j}`, m.id, 'U-turns are not legal movements (from and to are the same segment).');
+      approaches.add(m.from);
+    });
+    (ix.conflicts ?? []).forEach((c, j) => {
+      for (const id of c) if (!mids.has(id)) bad(`${p}/conflicts/${j}`, c, `Conflict references unknown movement "${id}".`);
+      if (c[0] === c[1]) bad(`${p}/conflicts/${j}`, c, 'A movement cannot conflict with itself.');
+    });
+    if (ix.signalGroups) {
+      const seen = new Map();
+      ix.signalGroups.forEach((g, j) => g.forEach((sid, k) => {
+        const s = segs.get(sid);
+        if (!s) bad(`${p}/signalGroups/${j}/${k}`, sid, 'Signal group references an unknown segment.');
+        else if (s.a !== ix.id && s.b !== ix.id) bad(`${p}/signalGroups/${j}/${k}`, sid, `Segment does not touch intersection ${ix.id}.`);
+        else if (!approaches.has(sid)) bad(`${p}/signalGroups/${j}/${k}`, sid, 'Signal groups may only contain approach roads (roads that start a movement).');
+        if (seen.has(sid)) bad(`${p}/signalGroups/${j}/${k}`, sid, `Approach appears in two places (first in group ${seen.get(sid)}); an approach can belong to one group only.`); else seen.set(sid, j);
+      }));
+      if (ix.signalGroups.some((g) => g.length === 0)) bad(`${p}/signalGroups`, ix.signalGroups, 'Both signal groups need at least one approach.');
     }
-    for (const [a, b] of ix.conflicts ?? []) if (!mids.has(a) || !mids.has(b)) errors.push(`Conflict [${a}, ${b}] at ${ix.id} references an unknown movement.`);
-  }
-  for (const n of level.nodes) if (n.kind === 'intersection' && !ixIds.has(n.id)) errors.push(`Intersection node "${n.id}" has no movement/conflict data.`);
-  for (const v of level.vehicles) {
-    if (!VEHICLE_TYPES[v.type]) errors.push(`Vehicle "${v.id}" has unknown type "${v.type}".`);
-    for (const k of ['origin', 'destination']) if (nodes.get(v[k])?.kind !== 'terminal') errors.push(`Vehicle "${v.id}" ${k} "${v[k]}" must be a terminal node.`);
-    if (v.origin === v.destination) errors.push(`Vehicle "${v.id}" starts at its own destination.`);
-    if (v.spawnStep !== undefined && (!Number.isInteger(v.spawnStep) || v.spawnStep < 1)) errors.push(`Vehicle "${v.id}" spawnStep must be an integer >= 1.`);
-  }
-  if (level.layout) for (const n of level.nodes) if (!level.layout[n.id]) errors.push(`Layout is missing node "${n.id}" (presentation data must cover every node).`);
+  });
+  level.vehicles.forEach((v, i) => {
+    for (const k of ['origin', 'destination']) if (nodes.get(v[k])?.kind !== 'terminal') bad(`/vehicles/${i}/${k}`, v[k], 'Must be a terminal node.');
+    if (v.origin === v.destination) bad(`/vehicles/${i}`, v.id, 'Vehicle starts at its own destination.');
+  });
+  // layout must describe exactly the nodes
+  for (const n of level.nodes) if (!level.layout[n.id]) bad(`/layout/${n.id}`, undefined, 'Layout is missing this node (presentation data must cover every node).');
+  for (const k of Object.keys(level.layout)) if (!nodes.has(k)) bad(`/layout/${k}`, level.layout[k], 'Layout refers to an unknown node.');
+  // interventions: types unique, targets exist and are legal for that type
+  const types = new Set();
+  level.interventions.available.forEach((a, i) => {
+    const p = `/interventions/available/${i}`;
+    if (types.has(a.type)) bad(`${p}/type`, a.type, 'Duplicate intervention type entry; merge the targets into one entry.'); else types.add(a.type);
+    const seenT = new Set();
+    a.targets.forEach((t, j) => {
+      if (seenT.has(t)) bad(`${p}/targets/${j}`, t, 'Duplicate target.'); else seenT.add(t);
+      if (!INTERVENTION_TYPES.includes(a.type)) return;
+      const def = INTERVENTION_DEFS[a.type];
+      const exists = def.targetKind === 'segment' ? segs.has(t) : ixIds.has(t);
+      if (!exists) return bad(`${p}/targets/${j}`, t, `Not a ${def.targetKind} in this level.`);
+      if (def.enumerate(level, t).length === 0) bad(`${p}/targets/${j}`, t, a.type === 'one_way' ? 'Road is already one-way; a one-way intervention would be illegal here.' : a.type === 'signal' ? 'Intersection has no signalGroups, so a signal is impossible here.' : 'No legal parameters exist for this target.');
+    });
+  });
+  // objectives
   const vids = new Set(level.vehicles.map((v) => v.id));
-  for (const o of [...(level.objectives.primary ?? []), ...(level.objectives.secondary ?? [])]) {
-    if (!OBJECTIVE_TYPES.includes(o.type)) errors.push(`Unknown objective type "${o.type}".`);
-    if (o.vehicle && !vids.has(o.vehicle)) errors.push(`Objective references unknown vehicle "${o.vehicle}".`);
-  }
-  if (!(level.objectives.primary ?? []).length) errors.push('Level has no primary objective.');
-  if (!level.hint) errors.push('Level has no hint (shown after a failed run).');
-  for (const t of [2, 3]) if (!(level.objectives.secondary ?? []).some((o) => o.tier === t)) errors.push(`Level defines no tier-${t} objective, so that star cannot be earned.`);
-  for (const a of level.interventions?.available ?? []) {
-    if (!INTERVENTION_DEFS[a.type]) errors.push(`Unknown intervention type "${a.type}".`);
-  }
-  return errors;
+  const seenObj = new Map();
+  for (const group of ['primary', 'secondary']) (level.objectives[group] ?? []).forEach((o, i) => {
+    const p = `/objectives/${group}/${i}`;
+    if (o.vehicle && !vids.has(o.vehicle)) bad(`${p}/vehicle`, o.vehicle, 'Objective references an unknown vehicle.');
+    if (o.step !== undefined && o.step > level.maxSteps) bad(`${p}/step`, o.step, `Step exceeds the level's maxSteps (${level.maxSteps}); the objective could never be judged.`);
+    if (o.type === 'interventions_at_most' && o.value > level.interventions.budget) bad(`${p}/value`, o.value, `Exceeds the intervention budget (${level.interventions.budget}); the objective is always true.`);
+    const key = `${group}|${o.type}|${o.vehicle ?? ''}|${o.tier ?? ''}`;
+    if (seenObj.has(key) && ['vehicle_arrives_by', 'completes_by', 'all_arrive', 'no_deadlock'].includes(o.type)) bad(p, o, `Duplicate/contradictory objective (same type${o.vehicle ? ' and vehicle' : ''} also at ${seenObj.get(key)}).`); else seenObj.set(key, p);
+  });
+  for (const t of [2, 3]) if (!(level.objectives.secondary ?? []).some((o) => o.tier === t)) bad('/objectives/secondary', undefined, `Level defines no tier-${t} objective, so that star cannot be earned.`);
+  return out;
 }
 
-/** Every concrete intervention a player could place, derived from level data (deterministic order). */
+/** All structural + semantic problems as {path, value, message}. Never throws. */
+export function levelIssues(level) {
+  let issues;
+  try { issues = schemaIssues(level); } catch (e) { return [{ path: '', value: undefined, message: `Schema check crashed (${e.message}); this is a validator bug.` }]; }
+  if (issues.length) return issues;
+  try {
+    issues = semanticIssues(level);
+    if (issues.length === 0) { // reachability needs a consistent graph
+      const graph = buildGraph(level), rules = applyInterventions(level, []);
+      level.vehicles.forEach((v, i) => { if (!planRoute(graph, rules, v.origin, v.destination)) issues.push({ path: `/vehicles/${i}`, value: v.id, message: `No legal route from ${v.origin} to ${v.destination} even with no interventions (destination unreachable through declared movements).` }); });
+    }
+    return issues;
+  } catch (e) {
+    return [{ path: '', value: undefined, message: `Semantic check crashed (${e.message}); the level data is malformed in a way the validator did not anticipate.` }];
+  }
+}
+
+/** String form kept for callers that only need messages. */
+export function validateStructure(level) { return levelIssues(level).map(formatIssue); }
+
+/** Every concrete intervention a player could place, from the canonical definitions (deterministic order). */
 export function candidateInterventions(level) {
   const out = [];
   for (const a of level.interventions?.available ?? []) {
-    for (const target of a.targets) {
-      if (a.type === 'one_way') {
-        for (const direction of ['ab', 'ba']) out.push({ type: 'one_way', target, params: { direction } });
-      } else if (a.type === 'signal') {
-        for (const period of RULES.signal.periods) for (const first of RULES.signal.firstValues) out.push({ type: 'signal', target, params: { period, first } });
-      } else if (a.type === 'priority') {
-        const ix = level.intersections.find((i) => i.id === target);
-        for (const approach of [...new Set(ix.movements.map((m) => m.from))].sort()) out.push({ type: 'priority', target, params: { approach } });
-      }
-    }
+    const def = INTERVENTION_DEFS[a.type];
+    if (!def) continue;
+    for (const target of a.targets) out.push(...def.enumerate(level, target));
   }
   return out;
 }
 
-/** Bounded exhaustive search: all intervention sets of size 0..budget that satisfy the primary objectives. */
-export function findSolutions(level) {
+/** Subset of solutions that contain no smaller winning set (what a player would call distinct approaches). */
+export function minimalSolutions(solutions) {
+  const key = (i) => JSON.stringify(i);
+  return solutions.filter((s) => !solutions.some((o) => o.interventions.length < s.interventions.length && o.interventions.every((i) => s.interventions.some((j) => key(i) === key(j)))));
+}
+
+/**
+ * Exhaustive search over all legal intervention sets of size 0..budget (no pruning).
+ * Returns { solutions, evaluated, totalSets, status } where status is:
+ *   'complete'         - every set was evaluated: `solutions` is the full answer (empty => PROVEN unsolvable within budget)
+ *   'budget_exhausted' - stopped after `maxEvaluations`: absence of solutions proves nothing
+ */
+export function findSolutions(level, { maxEvaluations = DEFAULT_SEARCH_BUDGET } = {}) {
   const cands = candidateInterventions(level);
   const budget = level.interventions?.budget ?? 0;
   const solutions = [];
+  let evaluated = 0, stopped = false;
   const consider = (set) => {
+    if (evaluated >= maxEvaluations) { stopped = true; return; }
+    evaluated++;
     const result = simulate(level, set);
     if (result.outcome === 'invalid_interventions') return;
     const ev = evaluateObjectives(level, result);
     if (ev.valid) solutions.push({ interventions: set, stars: ev.stars, hash: result.hash });
   };
   const rec = (start, set) => {
+    if (stopped) return;
     consider(set);
     if (set.length >= budget) return;
-    for (let i = start; i < cands.length; i++) rec(i + 1, [...set, cands[i]]);
+    for (let i = start; i < cands.length && !stopped; i++) rec(i + 1, [...set, cands[i]]);
   };
   rec(0, []);
-  return solutions;
+  let totalSets = 1, c = 1; for (let k = 1; k <= Math.min(budget, cands.length); k++) { c = (c * (cands.length - k + 1)) / k; totalSets += c; }
+  return { solutions, evaluated, totalSets: Math.round(totalSets), status: stopped ? 'budget_exhausted' : 'complete' };
 }
 
-/** Full validation: structure, reference solution, at least one solution, no trivial (zero-intervention) solution. */
-export function validateLevel(level) {
-  const errors = validateStructure(level);
+/** Full validation. Returns { errors: string[], issues, warnings, solutions, search }. */
+export function validateLevel(level, opts = {}) {
+  const issues = levelIssues(level);
   const warnings = [];
-  if (errors.length) return { errors, warnings, solutions: [] };
-  const ref = level.referenceSolution;
-  if (!ref) errors.push('Missing referenceSolution.');
+  const errors = issues.map(formatIssue);
+  if (issues.length) return { errors, issues, warnings, solutions: [], search: null };
+  const ref = applyInterventions(level, level.referenceSolution);
+  if (ref.errors.length) errors.push(`/referenceSolution: reference solution is not a legal intervention set: ${ref.errors.join(' ')}`);
   else {
-    const result = simulate(level, ref);
-    const ev = evaluateObjectives(level, result);
-    if (!ev.valid) errors.push(`Reference solution does not satisfy the primary objectives (${result.outcome}).`);
+    const ev = evaluateObjectives(level, simulate(level, level.referenceSolution));
+    if (!ev.valid) errors.push('/referenceSolution: reference solution does not satisfy the primary objectives.');
   }
-  const solutions = findSolutions(level);
-  if (!solutions.length) errors.push('No valid solution exists within the intervention budget.');
-  if (solutions.some((s) => s.interventions.length === 0) && level.requiresIntervention !== false) {
-    errors.push('Trivial solution: the primary objectives pass with no interventions.');
-  }
-  if (solutions.length === 1) warnings.push('Only one valid solution found; check that this is intended (GDD §4.4).');
-  return { errors, warnings, solutions };
+  const search = findSolutions(level, opts);
+  const solutions = search.solutions;
+  if (!solutions.length) errors.push(search.status === 'complete'
+    ? `No valid solution exists within the intervention budget (PROVEN: all ${search.evaluated} legal sets evaluated).`
+    : `Search inconclusive: stopped after ${search.evaluated} of ~${search.totalSets} sets; this does NOT prove the level is unsolvable.`);
+  else if (search.status !== 'complete') warnings.push(`Search stopped early after ${search.evaluated} of ~${search.totalSets} sets; the solution list is partial.`);
+  if (solutions.some((s) => s.interventions.length === 0) && level.requiresIntervention !== false) errors.push('Trivial solution: the primary objectives pass with no interventions.');
+  if (minimalSolutions(solutions).length === 1) warnings.push('Only one minimal solution found; check that this is intended (GDD §4.4).');
+  return { errors, issues, warnings, solutions, search };
 }

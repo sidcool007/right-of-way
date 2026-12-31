@@ -17,6 +17,8 @@ export const RULES = Object.freeze({
   emergency: Object.freeze({ beatsExplicitPriority: true, ignoresSignals: true }),
   // Signal intervention parameters (fixed-time, two approach groups).
   signal: Object.freeze({ periods: Object.freeze([1, 2, 3, 4]), firstValues: Object.freeze([0, 1]) }),
+  // One-way intervention: which single direction a two-way road is reduced to ('ab' = a->b).
+  oneWay: Object.freeze({ directions: Object.freeze(['ab', 'ba']) }),
   defaultMaxSteps: 200,
 });
 export const isEmergency = (vehicleType) => vehicleType === 'emergency';
