@@ -8,12 +8,17 @@ const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced
 
 // ---------- storage (versioned, tolerant of corruption) ----------
 function readJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
-function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-function loadProgress() {
-  const p = readJSON(SAVE_KEY), out = { v: 2, best: {}, attempts: {} };
-  if (p && (p.v === 1 || p.v === 2) && p.best && typeof p.best === 'object') {
-    for (const k in p.best) { const b = p.best[k]; if (b && Number.isInteger(b.stars) && b.stars >= 0 && b.stars <= 3) out.best[k] = { stars: b.stars, changes: Number.isInteger(b.changes) ? b.changes : 99 }; }
-    if (p.v === 2 && p.attempts && typeof p.attempts === 'object') for (const k in p.attempts) if (Number.isInteger(p.attempts[k])) out.attempts[k] = p.attempts[k];
+let saveFailed = false;
+function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { if (k === SAVE_KEY) saveFailed = true; return false; } }
+const validIv = (iv) => iv && typeof iv === 'object' && ['one_way', 'priority', 'signal'].includes(iv.type) && typeof iv.target === 'string' && iv.params && typeof iv.params === 'object';
+function loadProgress() { // schema v3 {best:{id:{stars,changes,ivs?}}, attempts}; migrates v1/v2 and tolerates garbage
+  const p = readJSON(SAVE_KEY), out = { v: 3, best: {}, attempts: {} };
+  if (p && [1, 2, 3].includes(p.v) && p.best && typeof p.best === 'object') {
+    for (const k in p.best) {
+      const b = p.best[k];
+      if (b && Number.isInteger(b.stars) && b.stars >= 0 && b.stars <= 3) { out.best[k] = { stars: b.stars, changes: Number.isInteger(b.changes) ? b.changes : 99 }; if (Array.isArray(b.ivs) && b.ivs.length <= 10 && b.ivs.every(validIv)) out.best[k].ivs = b.ivs; }
+    }
+    if (p.v >= 2 && p.attempts && typeof p.attempts === 'object') for (const k in p.attempts) if (Number.isInteger(p.attempts[k])) out.attempts[k] = p.attempts[k];
   }
   return out;
 }
@@ -318,7 +323,7 @@ function renderBrief(ev) {
   $('briefBody').innerHTML = `<div class="tag">Level ${state.levelIdx + 1}</div><h2>${L.title}</h2><div class="tag">${L.scenario}</div>
     <ul>${L.objectives.primary.map((o) => `<li><span class="mark">•</span>${objText(o)}</li>`).join('')}</ul>
     <div class="tag" style="margin-top:6px">Bonus stars</div><ul>${sec}</ul>
-    <div style="margin-top:8px"><b>You can make up to ${budget} change${budget > 1 ? 's' : ''}.</b></div>`;
+    <div style="margin-top:8px"><b>You can make up to ${budget} change${budget > 1 ? 's' : ''}.</b></div>${state.progress.best[L.id] ? `<div class="tag" style="margin-top:6px">Your best: ${'★'.repeat(state.progress.best[L.id].stars)}${'☆'.repeat(3 - state.progress.best[L.id].stars)} with ${state.progress.best[L.id].changes} change${state.progress.best[L.id].changes === 1 ? '' : 's'}</div>` : ''}`;
   if (!state.selected) inspect();
 }
 function say(m) { $('msg').textContent = m || ''; resize(); }
@@ -447,14 +452,16 @@ function finish() {
   const L = level(), res = state.result, ev = evaluateObjectives(L, res), prev = state.progress.best[L.id];
   renderBrief(ev); $('pause').textContent = 'Replay';
   let improved = false;
-  if (ev.valid) { improved = !prev || ev.stars > prev.stars || (ev.stars === prev.stars && state.ivs.length < prev.changes); if (improved) state.progress.best[L.id] = { stars: ev.stars, changes: state.ivs.length }; }
+  if (ev.valid) { improved = !prev || ev.stars > prev.stars || (ev.stars === prev.stars && state.ivs.length < prev.changes); if (improved) state.progress.best[L.id] = { stars: ev.stars, changes: state.ivs.length, ivs: JSON.parse(JSON.stringify(state.ivs)) }; }
   else state.progress.attempts[L.id] = (state.progress.attempts[L.id] || 0) + 1;
-  saveProgress(); renderLevels();
+  saveProgress(); renderLevels(); if (saveFailed) say("Couldn't save your progress (storage is full or blocked). You can keep playing.");
   const groups = {};
   for (const e of res.events) if (e.type === 'wait') { const k = `${e.vehicle}|${e.node}|${e.reason.type}|${e.reason.with || e.reason.edge || e.reason.approach}`; (groups[k] = groups[k] || { e, n: 0 }).n++; }
   const why = Object.values(groups).sort((x, y) => y.n - x.n).slice(0, 4).map((g) => `<li>${describeWait(g.e)} <span class="tag">(${g.n} step${g.n > 1 ? 's' : ''})</span></li>`).join('');
   const lines = (ev.valid ? ev.primary.concat(ev.secondary) : ev.primary).map((o) => `<li><span class="mark ${o.passed ? 'ok' : 'bad'}">${o.passed ? '✓' : '✗'}</span>${o.detail}</li>`).join('');
   const headline = ev.valid ? `<span class="big stars pop">${'★'.repeat(ev.stars)}${'☆'.repeat(3 - ev.stars)}</span> Solved${improved ? ' <span class="tag">· new best</span>' : ''}` : '<span class="big bad">Not yet</span>';
+  const pb = state.progress.best[L.id], pbLine = pb ? `<div class="tag" id="pbLine">Personal best: ${'★'.repeat(pb.stars)}${'☆'.repeat(3 - pb.stars)} with ${pb.changes} change${pb.changes === 1 ? '' : 's'}${ev.valid && !improved ? ' · this run did not beat it' : ''}</div>` : '';
+  const canLoadBest = pb && pb.ivs && JSON.stringify(pb.ivs) !== JSON.stringify(state.ivs);
   const noRoute = res.vehicles.filter((v) => v.failReason === 'no_route').map((v) => `${v.id} has no legal route`).join(', ');
   const next = state.levelIdx + 1 < LEVELS.length ? state.levelIdx + 1 : null, tries = state.progress.attempts[L.id] || 0;
   let foot = '';
@@ -462,11 +469,12 @@ function finish() {
   else if (ev.valid) foot = `<div class="tag" style="margin-top:8px">That's every level. Replay any of them for 3★ with fewer changes.</div><div class="row" style="margin-top:8px"><button id="retryBtn">Close</button></div>`;
   else foot = `${next !== null && tries >= 3 && !isSolved(L.id) ? `<div class="tag" style="margin-top:8px">Stuck? Level ${next + 1} is unlocked - you can come back to this one.</div>` : ''}<div class="row" style="margin-top:10px"><button id="retryBtn" class="primary">Adjust rules</button></div>`;
   $('resultBody').innerHTML = `${headline}<div class="tag">${res.outcome === 'completed' ? `Finished in ${res.steps} steps` : `Run ended: ${res.outcome}`} · ${state.ivs.length} change(s) · total waiting ${res.metrics.totalDelay}</div>
-    <ul>${lines}</ul>${ev.valid ? '' : '<div class="tag">Bonus stars are judged once the main goals are met.</div>'}${noRoute ? `<div class="bad">${noRoute}</div>` : ''}<div class="tag" style="margin-top:8px">Why traffic waited</div><ul>${why || '<li>Nobody waited.</li>'}</ul>${ev.valid ? '' : `<div class="hint">Hint ${Math.min(tries, 3)} of 3: ${L.hints[Math.min(tries, 3) - 1]}</div>`}${foot}`;
+    ${pbLine}<ul>${lines}</ul>${ev.valid ? '' : '<div class="tag">Bonus stars are judged once the main goals are met.</div>'}${noRoute ? `<div class="bad">${noRoute}</div>` : ''}<div class="tag" style="margin-top:8px">Why traffic waited</div><ul>${why || '<li>Nobody waited.</li>'}</ul>${canLoadBest ? '<button id="loadBest" class="chip" style="margin-top:8px">Load my best solution</button>' : ''}${ev.valid ? '' : `<div class="hint">Hint ${Math.min(tries, 3)} of 3: ${L.hints[Math.min(tries, 3) - 1]}</div>`}${foot}`;
   openSheet('result'); $('resultBody').scrollTop = 0;
   if (ev.valid) { Sfx.win(ev.stars); buzz([30, 60, 30]); } else { Sfx.fail(); buzz(60); }
   announce(ev.valid ? `Solved with ${ev.stars} of 3 stars. ${res.outcome === 'completed' ? `Finished in ${res.steps} steps.` : ''}` : `Not yet. ${ev.primary.filter((o) => !o.passed).map((o) => o.detail).join(' ')} Hint ${Math.min(tries, 3)} of 3: ${L.hints[Math.min(tries, 3) - 1]}`);
   const nb = $('nextBtn'); if (nb) nb.onclick = () => { Sfx.click(); hideResult(); loadLevel(next, true); };
+  const lb = $('loadBest'); if (lb) lb.onclick = () => { const r = applyInterventions(L, pb.ivs); if (r.errors.length) { say('That saved solution no longer fits this level.'); return; } Sfx.click(); hideResult(); stopAnim(); state.ivs = JSON.parse(JSON.stringify(pb.ivs)); state.result = null; say(''); renderBrief(); inspect(); draw(); announce('Your best solution is loaded. Press Run to replay it.'); };
   const rb = $('retryBtn'); if (rb) rb.onclick = () => { Sfx.click(); hideResult(); stopAnim(); renderBrief(); };
   tutEvent('run-finished', { valid: ev.valid });
 }
@@ -501,7 +509,7 @@ $('optHaptics').onclick = () => { settings.haptics = !settings.haptics; saveSett
 $('optTutorial').onclick = () => { closeSettings(); showView('game'); tutStart(); };
 $('optReset').onclick = () => {
   if (!resetArmed) { resetArmed = true; $('optReset').textContent = 'Tap again to erase'; return; }
-  state.progress = { v: 2, best: {}, attempts: {} }; saveProgress(); try { localStorage.removeItem(TUT_KEY); } catch (e) {}
+  state.progress = { v: 3, best: {}, attempts: {} }; saveProgress(); try { localStorage.removeItem(TUT_KEY); } catch (e) {}
   closeSettings(); showView('game'); loadLevel(0); tutStart();
 };
 
@@ -510,7 +518,7 @@ function howTo() {
   box.style.display = 'flex'; $('app').setAttribute('inert', ''); $('app').setAttribute('aria-hidden', 'true');
   box.firstElementChild.innerHTML = '<b>How to play</b><ul><li><b>1.</b> Read the goals. Vehicles (▶ start, ⚑ destination) drive on their own.</li><li><b>2.</b> Change one or two rules: who goes first, one-way roads, signals.</li><li><b>3.</b> Press Run. Red rings mark waiting vehicles; afterwards the list says why.</li></ul><button id="gotit" class="primary" style="margin-top:10px;width:100%">Got it - guide me through level 1</button>';
   $('gotit').onclick = () => { box.style.display = 'none'; $('app').removeAttribute('inert'); $('app').removeAttribute('aria-hidden'); tutStart(); };
-  setTimeout(() => box.firstElementChild.focus({ preventScroll: true }), 0);
+  box.firstElementChild.focus({ preventScroll: true }); // synchronous: no window in which focus is still on the hidden Home button
   return true;
 }
 
@@ -535,7 +543,7 @@ window.__rowBack = () => {
   if (document.body.dataset.view !== 'home') { showView('home'); return true; } // game/chapters/help/about -> home; from home the app may exit
   return false;
 };
-window.__row = { state, loadLevel, run, setIv, tut, get level() { return level(); }, settings };
+window.__row = { state, loadLevel, run, setIv, tut, draw, get level() { return level(); }, settings };
 // ---------- views: home | chapters | help | about | game ----------
 const storageOk = (() => { try { localStorage.setItem('rowProbe', '1'); localStorage.removeItem('rowProbe'); return true; } catch (e) { return false; } })();
 function continueIndex() { const i = LEVELS.findIndex((l) => !isSolved(l.id)); return i < 0 ? LEVELS.length - 1 : i; }
@@ -544,7 +552,7 @@ function renderHome() {
   const idx = continueIndex(), started = Object.keys(state.progress.best).length > 0 || Object.keys(state.progress.attempts).length > 0, total = starsTotal(), max = 3 * LEVELS.length;
   $('homePlay').textContent = started ? `Continue · ${idx + 1}. ${LEVELS[idx].title}` : 'Play';
   $('homeStars').textContent = `★ ${total}/${max}`; $('homeStarsSr').textContent = `${total} of ${max} stars earned`;
-  $('storageNotice').hidden = storageOk; $('aboutVersion').textContent = `Version ${APP_VERSION} · simulation ruleset ${SIM_VERSION} · ${LEVELS.length} levels`;
+  $('storageNotice').hidden = storageOk && !saveFailed; $('aboutVersion').textContent = `Version ${APP_VERSION} · simulation ruleset ${SIM_VERSION} · ${LEVELS.length} levels`;
 }
 const CHAPTERS = { C1: ['Foundations', 'priority, one-way roads, ambulances, signals and combinations'], C2: ['Network thinking', 'a six-junction city: downstream effects, reroutes, coordinated signals, the ambulance across town'] };
 function renderChapters() {

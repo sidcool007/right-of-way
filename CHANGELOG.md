@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0 (branch quality/pre-playtest-9-plus) - Phase 7 stability/performance + personal best
+- **Measured performance** (docs/PERFORMANCE.md): engine p95 0.31 ms per run; 200-vehicle stress 6 ms; 4x-CPU-throttled browser: startup 250 ms, p95 frame 16.8 ms, draw() 0.78 ms; no heap/DOM growth over 150 cycles. New tools: `perf-check.mjs`, `stability-check.cjs`; both added to CI with failing budgets.
+- **Personal best:** the best solution per level is stored (progress schema v3, migrates v1/v2); briefing and result show it; "Load my best solution" restores it for replay/improvement.
+- **Save integrity:** progress is validated on load (junk, wrong version, out-of-range stars, malformed solutions); a failed save (storage full/blocked) is reported to the player. `tools/persistence-check.cjs` covers all of it.
+- Fix: welcome overlay now takes focus synchronously (was a deferred timer; an intermittent e2e failure exposed it).
+
 ## 0.12.0 (branch quality/pre-playtest-9-plus) - Chapter 2 "Network thinking" (levels 11-16)
 - **New topology:** a 2x3 grid of six junctions (`grid2x3` in `tools/lib.mjs`) and a generic design search (`tools/search-chapter.mjs`, profiles: wide, routes, domino, wave, crosstown, exam).
 - **Six levels:** Wide Map (priority), Two Routes (one-way), Domino (two coordinated priorities), Green Wave (two signals, long + short phase), Cross-Town Run (ambulance + two reroutes), City Exam (all three levers, budget 3, mastery = the cleanest pair).

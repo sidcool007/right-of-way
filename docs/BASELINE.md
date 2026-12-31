@@ -90,3 +90,8 @@ Duplicated rule constants found: signal period range lives in three places (`rul
 - Campaign: **16 levels** (Chapter 1 Foundations x10, Chapter 2 Network thinking x6), all machine-validated with complete searches; records in `docs/LEVEL_RECORDS.md`.
 - R05 (campaign too short): **partially addressed** (16 of the ~50 planned; quality-gated, not a quota). Chapters 3-5 open.
 - Still unverified by humans: difficulty ramp across the C1 -> C2 boundary (L010 difficulty 6 -> L011 difficulty 4 is deliberate: a new, larger map resets complexity).
+
+## Status after Phase 7 work (this branch)
+- Performance/stability: **measured in-container** (docs/PERFORMANCE.md) with failing budgets in CI. Real-device profiling still open.
+- Phase 6 (replayability): personal-best storage + load/replay **done**; replay comparison against a reference, daily puzzle and sharing are **not** done.
+- Save/recovery: validated loading + v3 migration + storage-failure messaging **done**; interrupted-write atomicity is browser-localStorage-level only (single key write is atomic per spec; not tested on Android WebView).

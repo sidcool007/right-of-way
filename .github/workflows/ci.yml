@@ -58,6 +58,12 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node tools/e2e-web.cjs | tee e2e.log
       - name: PWA offline / update / recovery behaviour (node tools/pwa-check.cjs)
         run: NODE_PATH="$PWD/node_modules" node tools/pwa-check.cjs | tee pwa.log
+      - name: Persistence, personal-best and storage-failure checks
+        run: NODE_PATH="$PWD/node_modules" node tools/persistence-check.cjs | tee persistence.log
+      - name: Engine performance budgets
+        run: node --expose-gc tools/perf-check.mjs | tee perf.log
+      - name: Throttled-CPU frame-time, leak and startup budgets
+        run: NODE_PATH="$PWD/node_modules" node tools/stability-check.cjs | tee stability.log
       - name: WCAG 2.2 AA automated audit of every screen (node tools/a11y-check.cjs)
         run: NODE_PATH="$PWD/node_modules" node tools/a11y-check.cjs | tee a11y.log
       - name: Keep logs
