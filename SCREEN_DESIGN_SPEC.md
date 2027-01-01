@@ -137,5 +137,8 @@ Every design artefact, implementation task and navigation destination comes from
 | Settings | audited: a modal panel (`#settings`: sound, vibration, replay guided level, reset saved progress, About), not a screen | contextual panel | documented here, no standalone mockup |
 | About and privacy | dedicated screen reached from Settings | `#about` | text only |
 | Studio opening screen | approved enhancement, once per launch | `#splash` | `00-studio-splash.png` |
+| How this game works (intro) | approved enhancement, once before Level 1 for players with no progress; reopenable from How to play | `#intro` | `docs/mockups/00b-intro.png` |
 | Progress | conditional; **omitted** (D7): the persisted data (best stars and changes) is already shown on Home and Campaign and no separate destination is approved | none | none (a concept mockup, if ever requested, must be labelled `NON-SHIPPING CONCEPT — NOT IN APPROVED SCOPE`) |
 
+## First-time comprehension (0.18.0, decision D12)
+Briefing order: Your mission, What is going wrong, To win, What you can change, Optional stars. Game screen: goal sentence chip, deadline chips, budget chip "Changes used n / b". Tutorial stages are labelled "Tutorial n of 5"; "step" always means game time. The intro is four panels (flag, crossing, priority, run) that fit 360x800 without scrolling.

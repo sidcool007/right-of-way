@@ -7,11 +7,11 @@ Scope decision and the reconciliation with the GDD: `docs/DECISIONS.md`. Per-lev
 
 | # | Level | Introduces | Prerequisites | Controls (budget) | Objective (one sentence) | Reference | Winning / minimal (distinct) | Min / median changes | Reference minimal | Alternates | Validator |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | L001 First Junction | priority | - | priority (1) | Get all four vehicles home, with the two commuter cars arriving by step 5 and the two buses by step 6. | priority C from sE | 2 / 2 (2) | 1 / 1 | yes | 1 | valid; SOLVED |
+| 1 | L001 First Junction | priority | - | priority (1) | Get all four vehicles home, with the two cars arriving by step 5 and the two buses by step 6. | priority C from sE | 2 / 2 (2) | 1 / 1 | yes | 1 | valid; SOLVED |
 | 2 | L002 Detour | one_way | - | one_way (1) | Get all seven cars home by step 16 by closing one road so some of them take another way. | one_way AC ab | 2 / 2 (2) | 1 / 1 | yes | 1 | valid; SOLVED |
 | 3 | L004 Sirens | emergency | L002 | one_way (1) | Get the ambulance home by step 9 and every other vehicle home too. | one_way AB ab | 2 / 2 (2) | 1 / 1 | yes | 1 | valid; SOLVED |
 
-- **L001 First Junction** - premise (28 words): Two buses win every crossing against the commuter cars, so the commuters always arrive late. Give the commuters the way through - the buses can spare a step. *Common failure:* Leaving the defaults: buses win the crossing, so the commuter cars wait a step and arrive late.
+- **L001 First Junction** - premise (38 words): Four vehicles are driving home. At the crossing the two buses always go first, so the two cars have to wait and arrive late. Let the cars go first - the buses can afford to wait a little. *Common failure:* Leaving the defaults: buses win the crossing, so the cars wait a step and arrive late.
 - **L002 Detour** - premise (28 words): Seven cars squeeze onto one narrow road: four start at gate CW, three at gate AW. Close a road so some of them take the long way round. *Common failure:* Closing a road in the wrong direction, or one nobody was using, so the queue on the narrow road stays exactly the same.
 - **L004 Sirens** - premise (34 words): An ambulance must reach the north terminal, but a bus queue is holding it up on a narrow road. Ambulances always win at junctions - they just cannot overtake. Send it round another way. *Common failure:* Trying to give the ambulance priority: ambulances already win junctions, and what delays it is a queue on its own road.
 
@@ -35,7 +35,7 @@ Scope decision and the reconciliation with the GDD: `docs/DECISIONS.md`. Per-lev
 | 8 | L006 Long Green | signal_timing | L005 | signal (1) | Get everyone home by step 8 by choosing how long each signal phase lasts. | signal D p4 | 2 / 2 (2) | 1 / 1 | yes | 1 | valid; SOLVED |
 | 9 | L014 Green Wave | signal_coordination | L006, L011, L013 | signal (2) | Get all eight vehicles home by step 10 by timing two signals against each other. | signal B p3 + signal F p2 | 4 / 4 (4) | 2 / 2 | yes | 3 | valid; SOLVED |
 
-- **L005 Fair Share** - premise (35 words): Buses and commuters stream through the same crossing. Buses win by default, so commuters pile up - and giving commuters priority just starves the buses. Nobody should wait more than 7 steps in a row. *Common failure:* Giving priority to one road: the other stream then waits far too long, so the streams need to take turns.
+- **L005 Fair Share** - premise (36 words): Buses and cars stream through the same crossing. Buses go first by default, so cars pile up - and giving cars priority just starves the buses. Nobody should wait more than 7 steps in a row. *Common failure:* Giving priority to one road: the other stream then waits far too long, so the streams need to take turns.
 - **L006 Long Green** - premise (29 words): Two streams share the southern crossing. Switching the signal every step or two keeps cutting both streams short - a longer green lets each platoon clear in one go. *Common failure:* A signal that switches too often: each stream is a platoon that needs several steps to clear.
 - **L014 Green Wave** - premise (22 words): Cars and buses cross the east side in waves. One signal is not enough: two crossings must be timed against each other. *Common failure:* Timing only one signal: the clump of vehicles simply reforms at the next crossing.
 

@@ -81,8 +81,8 @@ function drawSignal(ctx, x, y, green, k) { // vertical 2-lamp head: red on top, 
   const g = ctx.createRadialGradient(0, green ? 4.6 * k : -4.6 * k, 0, 0, green ? 4.6 * k : -4.6 * k, 9 * k); g.addColorStop(0, green ? 'rgba(69,229,139,0.55)' : 'rgba(255,75,75,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, green ? 4.6 * k : -4.6 * k, 9 * k, 0, 7); ctx.fill(); ctx.restore();
 }
-function drawFlag(ctx, x, y, color, text, k) { // destination pennant
-  ctx.save(); ctx.translate(x, y); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(1 * k, 1.5 * k, 3.6 * k, 1.6 * k, 0, 0, 7); ctx.fill();
+function drawFlag(ctx, x, y, color, text, k) { // destination pennant (drawn large: the flag is the goal of the game)
+  k *= 1.55; ctx.save(); ctx.translate(x, y); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(1 * k, 1.5 * k, 3.6 * k, 1.6 * k, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = ART.text2; ctx.lineWidth = 1.6 * k; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -15 * k); ctx.stroke();
   ctx.fillStyle = color; ctx.strokeStyle = shade(color, -0.35); ctx.lineWidth = 1.1 * k; ctx.beginPath(); ctx.moveTo(0, -15 * k); ctx.lineTo(10.5 * k, -11.4 * k); ctx.lineTo(0, -7.4 * k); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.fillStyle = ART.ink; ctx.font = `700 ${Math.round(6.2 * k * 10) / 10}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 3.3 * k, -11.4 * k + 0.4 * k); ctx.restore();

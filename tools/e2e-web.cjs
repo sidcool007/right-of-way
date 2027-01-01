@@ -5,8 +5,8 @@ let URL_ = 'file://' + path.resolve(__dirname, '../web/index.html'), ORIGIN = ''
 const DATA = fs.readdirSync(path.resolve(__dirname, '../data/levels')).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.resolve(__dirname, '../data/levels', f), 'utf8'))).filter((l) => l.campaign.position !== null).sort((a, b) => a.campaign.position - b.campaign.position);
 const NLEV = DATA.length;
 let failed = 0, passed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? passed++ : failed++; };
-const SEEN = () => { try { sessionStorage.setItem('rowSplash', '1'); } catch (e) {} };
-const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); sessionStorage.setItem('rowSplash', '1'); } catch (e) {} };
+const SEEN = () => { try { sessionStorage.setItem('rowSplash', '1'); localStorage.setItem('rowIntro', '"done"'); } catch (e) {} };
+const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); localStorage.setItem('rowIntro', '"done"'); sessionStorage.setItem('rowSplash', '1'); } catch (e) {} };
 const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${iv.target}`; const s = lv.segments.find((x) => x.id === iv.target); return `Road ${s.a}-${s.b}`; };
 
 (async () => {
@@ -28,7 +28,7 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
   // ================= 1. Home =================
   let p = await fresh();
   ok(/RIGHT OF WAY/.test(await p.locator('#home h1').innerText()), 'Home: title RIGHT OF WAY');
-  ok(/see why traffic moves or stalls/.test(await p.locator('.lede').innerText()), 'Home: one accurate sentence describes the game');
+  ok(/Every car is driving to its flag/.test(await p.locator('.lede').innerText()) && /press Run/.test(await p.locator('.lede').innerText()), 'Home: the opening sentence says what the game is (cars driving to flags, you choose who goes first, press Run)');
   ok((await p.locator('#homePlay').innerText()).trim() === 'PLAY', 'Home: first launch shows PLAY (no saved position)');
   ok(await p.locator('#homeProgress').innerText() === '', 'Home: no progress summary before any progress exists');
   const hb = await p.evaluate(() => { const r = document.getElementById('homePlay').getBoundingClientRect(); return { b: r.bottom, h: r.height, ih: innerHeight, sh: document.documentElement.scrollHeight }; });
@@ -60,10 +60,10 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
   ok((await view(p)) === 'briefing', 'Briefing: opens as its own screen');
   ok(/Level 1 - First Junction/.test(await p.locator('#briefTitle').innerText()), 'Briefing: level id and title');
   const bt = await p.locator('#briefBody').innerText();
-  ok(/Two buses win every crossing/.test(bt) && /Every vehicle reaches its destination/.test(bt) && /You may apply up to 1 change/.test(bt) && /Priority/.test(bt), 'Briefing: premise, exact goals, controls and budget');
-  ok(/Bonus goals \(stars\)/.test(bt) && /2 stars/.test(bt) && /3 stars/.test(bt), 'Briefing: bonus goals appear because they exist in the level data');
-  const sb = await p.evaluate(() => { const r = document.getElementById('startBtn').getBoundingClientRect(), bb = document.getElementById('briefBody'); return { b: r.bottom, ih: innerHeight, ov: bb.scrollHeight > bb.clientHeight }; });
-  ok(sb.b <= sb.ih && !sb.ov, 'Briefing: START LEVEL and all goals/budget are visible without scrolling at 360x800');
+  ok(/Your mission/.test(bt) && /Get all 4 vehicles to their flags/.test(bt) && /the two buses always go first/.test(bt) && /Every vehicle reaches its flag/.test(bt) && /You can make up to 1 change/.test(bt) && /Choose which road's vehicles go first/.test(bt), 'Briefing: mission in plain words, what is going wrong, exact goals, what Priority does, and the budget');
+  ok(/Optional: earn more stars/.test(bt) && /2 stars/.test(bt) && /3 stars/.test(bt), 'Briefing: optional stars appear because they exist in the level data');
+  const sb = await p.evaluate(() => { const st = document.getElementById('startBtn').getBoundingClientRect(), bb = document.getElementById('briefBody'), cards = [...bb.querySelectorAll('.card')], g = cards.find((c) => /To win/.test(c.innerText)).getBoundingClientRect(), m = cards[0].getBoundingClientRect(); return { b: st.bottom, ih: innerHeight, goalsBottom: g.bottom, startTop: st.top, missionTop: m.top }; });
+  ok(sb.b <= sb.ih && sb.missionTop >= 0 && sb.goalsBottom <= sb.startTop, 'Briefing: START LEVEL is always on screen, and the mission and the full goal list are readable without scrolling at 360x800 (the rest scrolls)');
   await p.tap('#briefBack'); ok((await view(p)) === 'campaign', 'Briefing: Back returns to the Campaign');
   await p.locator('.lrow').first().tap(); await p.tap('#startBtn'); await p.waitForTimeout(80);
   ok((await view(p)) === 'game', 'START LEVEL enters planning');
@@ -71,7 +71,7 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
   // ================= 4. Planning: tray, targeting, sheet, plan =================
   const L1 = DATA[0];
   ok((await p.locator('#tray .tool').count()) === 1 && (await p.locator('#tool-priority').count()) === 1, 'Planning: the tray contains only the interventions this level offers (Priority)');
-  ok(/Changes 0 \/ 1/.test(await p.locator('#budget').innerText()), 'Planning: budget chip shows 0 / 1');
+  ok(/Changes used 0 \/ 1/.test(await p.locator('#budget').innerText()), 'Planning: budget chip shows 0 / 1');
   ok(/No changes yet/.test(await p.locator('#planList').innerText()), 'Planning: empty plan has an empty-state message');
   ok((await small(p)).length === 0, `Planning: every control is at least 44x44 (${JSON.stringify(await small(p))})`);
   await p.tap('#tool-priority'); await p.waitForTimeout(60);
@@ -98,7 +98,7 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
   ok(await p.evaluate(() => document.activeElement && document.activeElement.id === 'tool-priority'), 'Cancel restores focus to the tool that started the flow');
   await applyUI(p, L1, L1.referenceSolution[0]);
   ok((await plan(p)) === JSON.stringify(L1.referenceSolution), 'Apply commits exactly the chosen change to the plan');
-  ok(/Changes 1 \/ 1/.test(await p.locator('#budget').innerText()) && /1 of 1/i.test(await p.locator('#planTitle').innerText()), 'Apply: the budget updates immediately');
+  ok(/Changes used 1 \/ 1/.test(await p.locator('#budget').innerText()) && /1 of 1/i.test(await p.locator('#planTitle').innerText()), 'Apply: the budget updates immediately');
   ok(/Priority at junction C: the road from E goes first/.test(await p.locator('#planList').innerText()), 'Plan summary: the applied change is listed in plain language');
   ok(await p.locator('#tool-priority').isEnabled(), 'Budget exhausted: a tool that already has a change stays enabled so that change can be edited');
   ok(/No changes left/.test(await p.locator('#planList').innerText()), 'Budget exhausted: the plan explains it in text');
@@ -111,7 +111,7 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
   ok(/the road from W goes first/.test(await p.locator('#planList').innerText()) && (await p.locator('.prow').count()) === 1, 'Edit: changing the option replaces the change (one target, one change)');
   ok(await p.evaluate(() => document.activeElement && document.activeElement.dataset.edit === 'priority|C'), "Apply from an Edit restores focus to that row's Edit button");
   await p.getByRole('button', { name: /Remove Priority at junction C/ }).tap(); await p.waitForTimeout(60);
-  ok((await plan(p)) === '[]' && /Changes 0 \/ 1/.test(await p.locator('#budget').innerText()) && await p.locator('#tool-priority').isEnabled(), 'Remove: the change leaves the plan, the budget is restored and the tool is enabled again');
+  ok((await plan(p)) === '[]' && /Changes used 0 \/ 1/.test(await p.locator('#budget').innerText()) && await p.locator('#tool-priority').isEnabled(), 'Remove: the change leaves the plan, the budget is restored and the tool is enabled again');
   await applyUI(p, L1, L1.referenceSolution[0]); await tapNode(p, 'C'); await p.waitForTimeout(80);
   ok(await p.locator('#cfg').isVisible() && /Priority at junction C/.test(await p.locator('#cfgTitle').innerText()), 'Tapping an applied target on the board opens it for editing');
   await p.keyboard.press('Escape'); ok(!(await p.locator('#cfg').isVisible()), 'Escape closes the sheet without changing the plan');
@@ -213,25 +213,25 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
   // ================= 9. Tutorial =================
   p = await fresh({}, false); await p.tap('#homePlay'); await p.tap('#startBtn'); await p.waitForTimeout(80);
   const step = () => p.locator('#banner').innerText();
-  ok(/Step 1 of 5/.test(await step()) && /Press Run Simulation/.test(await step()), 'Tutorial: step 1 names the exact control');
+  ok(/Tutorial 1 of 5/.test(await step()) && /Press Run Simulation/.test(await step()), 'Tutorial: step 1 names the exact control');
   ok(await p.locator('#banner').isVisible(), 'Tutorial: instructions live in a persistent banner, not a transient toast');
   ok(await p.locator('#tutNext').isDisabled() && await p.locator('#tutBack').isDisabled() && await p.locator('#tutSkip').isEnabled(), 'Tutorial: Next and Back are disabled when not applicable; Skip is always available');
   const tb = await p.evaluate(() => ['tutBack', 'tutNext', 'tutSkip'].map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return [r.width, r.height]; })); ok(tb.every(([w, h]) => w >= 44 && h >= 44), 'Tutorial: Back, Next and Skip are at least 44x44');
-  await p.tap('#tool-priority'); ok(/Step 1 of 5/.test(await step()) && !/Done/.test(await step()), 'Tutorial: an unrelated tap (Priority tool) does not advance step 1'); await p.tap('#tgtCancel');
+  await p.tap('#tool-priority'); ok(/Tutorial 1 of 5/.test(await step()) && !/Done/.test(await step()), 'Tutorial: an unrelated tap (Priority tool) does not advance step 1'); await p.tap('#tgtCancel');
   await p.tap('#run'); await p.tap('#skip'); await p.waitForTimeout(80); await p.tap('#retryBtn'); await p.waitForTimeout(80);
-  ok(/Step 1 of 5/.test(await step()) && /Done/.test(await step()) && await p.locator('#tutNext').isEnabled(), 'Tutorial: the named action completes the step; Next is enabled and nothing advances by itself');
-  await p.tap('#tutNext'); ok(/Step 2 of 5/.test(await step()) && /Priority/.test(await step()), 'Tutorial: Next advances to step 2 (Priority tool)');
-  await p.tap('#tutBack'); ok(/Step 1 of 5/.test(await step()), 'Tutorial: Back returns to step 1');
-  await p.tap('#tool-priority'); await p.waitForTimeout(40); ok(/Step 1 of 5/.test(await step()) && !/Done/.test(await step()), "Tutorial: after Back, a later step's action does not skip ahead"); await p.tap('#tgtCancel');
+  ok(/Tutorial 1 of 5/.test(await step()) && /Done/.test(await step()) && await p.locator('#tutNext').isEnabled(), 'Tutorial: the named action completes the step; Next is enabled and nothing advances by itself');
+  await p.tap('#tutNext'); ok(/Tutorial 2 of 5/.test(await step()) && /Priority/.test(await step()), 'Tutorial: Next advances to step 2 (Priority tool)');
+  await p.tap('#tutBack'); ok(/Tutorial 1 of 5/.test(await step()), 'Tutorial: Back returns to step 1');
+  await p.tap('#tool-priority'); await p.waitForTimeout(40); ok(/Tutorial 1 of 5/.test(await step()) && !/Done/.test(await step()), "Tutorial: after Back, a later step's action does not skip ahead"); await p.tap('#tgtCancel');
   await p.evaluate(() => { __row.tut.step = 1; __row.tut.done = false; }); await p.tap('#tool-priority'); await p.waitForTimeout(60);
-  ok(/Step 2 of 5/.test(await step()) && /Done/.test(await step()), 'Tutorial: step 2 completes when targeting starts with the Priority tool'); await p.tap('#tutNext');
-  await p.getByRole('button', { name: 'Junction C', exact: true }).tap(); await p.waitForTimeout(60); ok(/Step 3 of 5/.test(await step()) && /Done/.test(await step()), 'Tutorial: step 3 completes when the sheet opens for junction C');
-  await p.tap('#cfgCancel'); ok(/Step 3 of 5/.test(await step()) && /Done/.test(await step()), 'Tutorial: cancelling the sheet does not undo a completed step'); await p.tap('#tutNext');
-  ok(/Step 4 of 5/.test(await step()), 'Tutorial: step 4 is Choose and Apply');
+  ok(/Tutorial 2 of 5/.test(await step()) && /Done/.test(await step()), 'Tutorial: step 2 completes when targeting starts with the Priority tool'); await p.tap('#tutNext');
+  await p.getByRole('button', { name: 'Junction C', exact: true }).tap(); await p.waitForTimeout(60); ok(/Tutorial 3 of 5/.test(await step()) && /Done/.test(await step()), 'Tutorial: step 3 completes when the sheet opens for junction C');
+  await p.tap('#cfgCancel'); ok(/Tutorial 3 of 5/.test(await step()) && /Done/.test(await step()), 'Tutorial: cancelling the sheet does not undo a completed step'); await p.tap('#tutNext');
+  ok(/Tutorial 4 of 5/.test(await step()), 'Tutorial: step 4 is Choose and Apply');
   await p.tap('#tool-priority'); await p.getByRole('button', { name: 'Junction C', exact: true }).tap(); await p.getByRole('radio', { name: 'The road from N', exact: true }).tap(); await p.tap('#cfgApply'); await p.waitForTimeout(60);
-  ok(/Step 4 of 5/.test(await step()) && !/Done/.test(await step()), 'Tutorial: applying the WRONG option (N) does not complete step 4');
+  ok(/Tutorial 4 of 5/.test(await step()) && !/Done/.test(await step()), 'Tutorial: applying the WRONG option (N) does not complete step 4');
   await p.getByRole('button', { name: /Edit Priority/ }).tap(); await p.getByRole('radio', { name: 'The road from E', exact: true }).tap(); await p.tap('#cfgApply'); await p.waitForTimeout(60);
-  ok(/Step 4 of 5/.test(await step()) && /Done/.test(await step()), 'Tutorial: applying the right option (E) completes step 4'); await p.tap('#tutNext');
+  ok(/Tutorial 4 of 5/.test(await step()) && /Done/.test(await step()), 'Tutorial: applying the right option (E) completes step 4'); await p.tap('#tutNext');
   await p.tap('#run'); await p.tap('#skip'); await p.waitForTimeout(100);
   ok(/^SUCCESS/.test((await p.locator('#resultBody').innerText()).trim()) && (await p.evaluate(() => localStorage.getItem('rowTutorial'))) === '"done"', 'Tutorial: the final run succeeds and the tutorial is recorded as done');
   await p.tap('#retryBtn'); ok(!(await p.locator('#banner').isVisible()), 'Tutorial: the banner is gone once finished');
@@ -309,7 +309,7 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
   // ================= 12a. Vertical slice (brief 8.2): one complete journey on L016 City Exam, all three tools, budget 3 =================
   { const VL = DATA[11], seed = { v: 3, best: Object.fromEntries(DATA.slice(0, 11).map((l) => [l.id, { stars: 3, changes: 1 }])), attempts: {} };
     const c = await b.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true }); const v = await c.newPage(); v.errs = []; v.on('pageerror', (e) => v.errs.push(e.message)); v.on('console', (m) => m.type() === 'error' && v.errs.push(m.text()));
-    await v.addInitScript(([sd]) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('rowProgress', JSON.stringify(sd)); localStorage.setItem('rowTutorial', '"done"'); sessionStorage.setItem('rowSplash', '1'); } }, [seed]);
+    await v.addInitScript(([sd]) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('rowProgress', JSON.stringify(sd)); localStorage.setItem('rowTutorial', '"done"'); localStorage.setItem('rowIntro', '"done"'); sessionStorage.setItem('rowSplash', '1'); } }, [seed]);
     await v.goto(URL_); await v.waitForSelector('#homePlay');
     ok(/CONTINUE/.test(await v.locator('#homePlay').innerText()) && /Level 12 - City Exam/.test(await v.locator('#homePlay').innerText()), 'Slice: Home offers CONTINUE into the right level');
     await v.tap('#homeLevels'); await v.locator('.lrow').nth(11).tap(); await v.waitForTimeout(80);
@@ -325,9 +325,9 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
     await v.tap('#cfgCancel'); ok((await plan(v)) === '[]', 'Slice: Cancel leaves the plan unchanged');
     // apply all three, undo one, re-add
     for (const iv of VL.referenceSolution) await applyUI(v, VL, iv);
-    ok((await v.locator('.prow').count()) === 2 && /Changes 2 \/ 3/.test(await v.locator('#budget').innerText()), 'Slice: the two reference one-way changes are applied, appear in the plan, and 2 of 3 budget is shown');
+    ok((await v.locator('.prow').count()) === 2 && /Changes used 2 \/ 3/.test(await v.locator('#budget').innerText()), 'Slice: the two reference one-way changes are applied, appear in the plan, and 2 of 3 budget is shown');
     await v.getByRole('button', { name: /^Remove / }).first().tap(); await v.waitForTimeout(50);
-    ok((await v.locator('.prow').count()) === 1 && /Changes 1 \/ 3/.test(await v.locator('#budget').innerText()), 'Slice: undo (Remove) restores the budget immediately');
+    ok((await v.locator('.prow').count()) === 1 && /Changes used 1 \/ 3/.test(await v.locator('#budget').innerText()), 'Slice: undo (Remove) restores the budget immediately');
     const have = JSON.parse(await plan(v)).map((x) => x.type + x.target); for (const iv of VL.referenceSolution) if (!have.includes(iv.type + iv.target)) await applyUI(v, VL, iv);
     ok((await v.locator('.prow').count()) === 2 && (await plan(v)) !== '[]', 'Slice: the removed change is re-applied through the same flow');
     // run, pause, resume, success
@@ -350,12 +350,51 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
     await v.focus('#tool-priority'); await v.keyboard.press('Enter'); await v.waitForTimeout(60);
     await v.locator('#targets button:not(#tgtCancel)').first().focus(); await v.keyboard.press('Enter'); await v.waitForTimeout(80);
     await v.getByRole('radio').first().focus(); await v.keyboard.press('Enter'); await v.locator('#cfgApply').focus(); await v.keyboard.press('Enter'); await v.waitForTimeout(80);
-    ok((await v.locator('.prow').count()) === 3 && /Changes 3 \/ 3/.test(await v.locator('#budget').innerText()) && await v.evaluate(() => document.activeElement && !!document.activeElement.closest('#plan, #tray')), 'Slice: a Priority change is added with the keyboard alone, fills the budget to 3 of 3, and focus returns into the plan or tray');
+    ok((await v.locator('.prow').count()) === 3 && /Changes used 3 \/ 3/.test(await v.locator('#budget').innerText()) && await v.evaluate(() => document.activeElement && !!document.activeElement.closest('#plan, #tray')), 'Slice: a Priority change is added with the keyboard alone, fills the budget to 3 of 3, and focus returns into the plan or tray');
     ok(await v.locator('#tool-signal').isDisabled() && /no changes left/i.test(await v.locator('#tool-signal').getAttribute('aria-label')) && await v.locator('#tool-one_way').isEnabled(), 'Slice: with the budget spent, Signal (no change applied) is disabled and says why, while One-way stays enabled so its changes can be edited');
     await v.locator('#boardText summary').press('Enter'); await v.waitForTimeout(60);
     const sv = await v.locator('#textView').innerText(); ok(/Legal interventions \(up to 3\)/.test(sv) && /Current plan/.test(sv) && /Vehicles/.test(sv), 'Slice: the text representation lists vehicles, legal interventions with the budget, and the plan');
     ok(!(await v.evaluate(() => document.documentElement.scrollHeight > innerHeight + 1)) && v.errs.length === 0, 'Slice: no page scroll at 360x800 and no console errors in the whole journey ' + JSON.stringify(v.errs.slice(0, 2)));
     await c.close(); }
+
+  // ================= 12d. First-time understanding: intro, plain language, guidance after the first failure =================
+  { const mkFirst = async () => { const q = await mk(); await q.addInitScript(() => { try { sessionStorage.setItem('rowSplash', '1'); } catch (e) {} }); await q.goto(URL_); await q.waitForSelector('#homePlay'); return q; };
+    let q = await mkFirst();
+    ok(/PLAY/.test(await q.locator('#homePlay').innerText()), 'First launch: Home offers PLAY');
+    await q.tap('#homePlay'); await q.waitForTimeout(80);
+    ok((await view(q)) === 'intro' && /How this game works/.test(await q.locator('#intro h1').innerText()), 'Intro: the first PLAY shows "How this game works" before any level');
+    const it = await q.locator('#intro').innerText();
+    ok(/reach its flag/.test(it) && /Crossings make cars wait/.test(it) && /You decide who goes first/.test(it) && /Press Run and watch/.test(it) && /every vehicle to its flag in time/i.test(it), 'Intro: four panels say what the game is: cars drive to flags, crossings make them wait, you choose who goes first, press Run to see if all arrive in time');
+    const ig = await q.evaluate(() => { const sc = document.querySelector('#intro .scroll'), go = document.getElementById('introGo').getBoundingClientRect(); return { fits: sc.scrollHeight <= sc.clientHeight + 1, goOn: go.bottom <= innerHeight && go.height >= 44, panels: document.querySelectorAll('#intro .ipanel').length, svgs: document.querySelectorAll('#intro .ipanel svg').length }; });
+    ok(ig.panels === 4 && ig.svgs === 4 && ig.fits && ig.goOn, 'Intro: four illustrated panels fit one screen at 360x800 and GOT IT is on screen and at least 44 px tall');
+    await q.tap('#introGo'); await q.waitForTimeout(80);
+    ok((await view(q)) === 'briefing' && /Level 1/.test(await q.locator('#briefTitle').innerText()) && (await q.evaluate(() => localStorage.getItem('rowIntro'))) === '"done"', 'Intro: GOT IT continues to the Level 1 briefing and remembers it was seen');
+    await q.tap('#briefBack'); await q.tap('#campBack'); await q.tap('#homePlay'); await q.waitForTimeout(80);
+    ok((await view(q)) === 'briefing', 'Intro: it is not shown again once seen'); await q.context().close();
+    q = await mkFirst(); await q.tap('#homePlay'); await q.evaluate(() => window.__rowBack()); await q.waitForTimeout(60);
+    ok((await view(q)) === 'home', 'Intro: Back returns Home'); await q.context().close();
+    q = await mk(); await q.addInitScript(() => { try { sessionStorage.setItem('rowSplash', '1'); localStorage.setItem('rowIntro', '"done"'); } catch (e) {} }); await q.goto(URL_); await q.waitForSelector('#homePlay');
+    await q.tap('#homeHelp'); await q.tap('#helpIntro'); await q.waitForTimeout(60);
+    ok((await view(q)) === 'intro', 'Help: "Show the quick intro" reopens the intro'); await q.tap('#introGo'); await q.waitForTimeout(60);
+    ok((await view(q)) === 'help', 'Help: GOT IT returns to How to play (not to a level)'); await q.context().close();
+    const sd = { v: 3, best: { L001: { stars: 3, changes: 1 } }, attempts: {} };
+    q = await mk(); await q.addInitScript(([d]) => { if (!sessionStorage.getItem('seeded2')) { sessionStorage.setItem('seeded2', '1'); sessionStorage.setItem('rowSplash', '1'); localStorage.setItem('rowProgress', JSON.stringify(d)); } }, [sd]); await q.goto(URL_); await q.waitForSelector('#homePlay'); await q.tap('#homePlay'); await q.waitForTimeout(60);
+    ok((await view(q)) === 'briefing', 'Intro: a player who already has progress never sees it on PLAY'); await q.context().close();
+    // the first screens of the first level use plain words, and the guidance after the first failure says what to do
+    q = await mk(); await q.addInitScript(() => { try { sessionStorage.setItem('rowSplash', '1'); localStorage.setItem('rowIntro', '"done"'); } catch (e) {} }); await q.goto(URL_); await q.waitForSelector('#homePlay'); await q.tap('#homePlay'); await q.tap('#startBtn'); await q.waitForTimeout(100);
+    ok(/Every vehicle reaches its flag/.test(await q.locator('#goals').innerText()), 'Level 1: the goal strip states the goal as a sentence ("Every vehicle reaches its flag")');
+    ok(/Tutorial 1 of 5/.test(await q.locator('#banner').innerText()) && /Every car is driving to the flag of its colour/.test(await q.locator('#banner').innerText()) && /what happens when you change nothing/.test(await q.locator('#banner').innerText()), 'Tutorial 1: explains what the cars are doing and why to press Run first');
+    await q.tap('#run'); await q.tap('#skip'); await q.waitForTimeout(100);
+    const rf = await q.locator('#resultBody').innerText();
+    ok(/What to do next/.test(rf) && /buses went first/.test(rf) && /Press RETRY/.test(rf) && /Priority/.test(rf), 'First failure: a "What to do next" card explains why and what to press');
+    ok(/Blue bus goes first/.test(rf) || /goes first in step/.test(rf), 'First failure: the wait is explained as who went first, in plain words');
+    await q.tap('#retryBtn'); await q.waitForTimeout(80);
+    ok(/Tutorial 1 of 5/.test(await q.locator('#banner').innerText()) && /Done\. Press Next to continue/.test(await q.locator('#banner').innerText()), 'Tutorial: after a completed stage the banner says what to press (Next)');
+    await q.tap('#tutNext'); ok(/Tutorial 2 of 5/.test(await q.locator('#banner').innerText()) && /lets you choose who goes first|it lets you choose who goes first/.test(await q.locator('#banner').innerText()), 'Tutorial 2: explains what Priority is for');
+    await q.context().close();
+    // a finished tutorial shows no coaching card after a failed run
+    q = await fresh(); await open(q, 0); await q.tap('#run'); await q.tap('#skip'); await q.waitForTimeout(80);
+    ok(!/What to do next/.test(await q.locator('#resultBody').innerText()), 'After the tutorial: a failed run shows no tutorial coaching'); await q.context().close(); }
 
   // ================= 12b. Privacy: a full journey makes no network request at all =================
   { const c = await b.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true }); const q1 = await c.newPage(); q1.errs = []; q1.on('pageerror', (e) => q1.errs.push(e.message)); const reqs = []; q1.on('request', (r) => { if (!/^(file|data|blob|about):/.test(r.url()) && !r.url().startsWith(ORIGIN)) reqs.push(r.url()); });

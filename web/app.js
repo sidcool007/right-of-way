@@ -1,6 +1,6 @@
 // Presentation layer for the browser prototype. Consumes the engine's event stream; never decides outcomes.
 const $ = (id) => document.getElementById(id);
-const SAVE_KEY = 'rowProgress', SET_KEY = 'rowSettings', TUT_KEY = 'rowTutorial';
+const SAVE_KEY = 'rowProgress', SET_KEY = 'rowSettings', TUT_KEY = 'rowTutorial', INTRO_KEY = 'rowIntro';
 const TYPE_LABEL = { car: 'car', bus: 'bus', emergency: 'ambulance', heavy: 'truck' };
 const CROSS = 0.45; // visual junction-crossing time in steps (presentation only)
 const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -322,9 +322,9 @@ function drawBursts(t) { // little celebration at a gate when a vehicle arrives
 
 // ---------- intervention catalogue (names and effects; legal values always come from the canonical definitions in the engine) ----------
 const INT_INFO = {
-  priority: { name: 'Priority', icon: 'priority', kind: 'junction', effect: 'The road you choose goes first at this junction, ahead of the usual vehicle-class order (ambulances still win).' },
-  signal: { name: 'Signal', icon: 'signal', kind: 'junction', effect: 'The roads take turns: one group is green while the other waits. Short phases are fair; long phases let a platoon clear.' },
-  one_way: { name: 'One-way', icon: 'oneway', kind: 'road', effect: 'Only one direction of this road stays open. Everyone re-plans before the run; a vehicle with no route left fails.' },
+  priority: { name: 'Priority', icon: 'priority', kind: 'junction', short: 'Choose which road\'s vehicles go first at a crossing.', effect: 'The road you choose goes first at this junction, ahead of the usual vehicle-class order (ambulances still win).' },
+  signal: { name: 'Signal', icon: 'signal', kind: 'junction', short: 'A traffic light: the roads take turns to go.', effect: 'The roads take turns: one group is green while the other waits. Short phases are fair; long phases let a platoon clear.' },
+  one_way: { name: 'One-way', icon: 'oneway', kind: 'road', short: 'Close one direction of a road, so vehicles choose another way.', effect: 'Only one direction of this road stays open. Everyone re-plans before the run; a vehicle with no route left fails.' },
 };
 const otherEnd = (seg, node) => (seg.a === node ? seg.b : seg.a);
 const segOf = (id) => level().segments.find((x) => x.id === id);
@@ -376,8 +376,8 @@ function announce(m) { const el = $('announce'); el.textContent = ''; setTimeout
 function say(m) { $('msg').textContent = m || ''; resize(); }
 
 // ---------- goals strip, briefing text ----------
-function goalShort(o) { return ({ all_arrive: 'All arrive', completes_by: `All done by step ${o.step}`, vehicle_arrives_by: `${vname(o.vehicle)} by step ${o.step}`, max_total_delay: `Total waiting at most ${o.value}`, max_wait: `No wait over ${o.value}`, interventions_at_most: `At most ${o.value} changes`, no_deadlock: 'No deadlock' })[o.type]; }
-function objText(o) { return ({ all_arrive: 'Every vehicle reaches its destination', completes_by: `Everyone has arrived by step ${o.step}`, vehicle_arrives_by: `${vname(o.vehicle)} arrives by step ${o.step}`, max_total_delay: `Total waiting is at most ${o.value}`, max_wait: `Nobody waits more than ${o.value} steps in a row`, interventions_at_most: `Use at most ${o.value} change(s)`, no_deadlock: 'No deadlock' })[o.type]; }
+function goalShort(o) { return ({ all_arrive: 'Every vehicle reaches its flag', completes_by: `All done by step ${o.step}`, vehicle_arrives_by: `${vname(o.vehicle)} by step ${o.step}`, max_total_delay: `Total waiting at most ${o.value}`, max_wait: `No wait over ${o.value}`, interventions_at_most: `At most ${o.value} changes`, no_deadlock: 'No deadlock' })[o.type]; }
+function objText(o) { return ({ all_arrive: 'Every vehicle reaches its flag', completes_by: `Everyone has arrived by step ${o.step}`, vehicle_arrives_by: `${vname(o.vehicle)} arrives by step ${o.step}`, max_total_delay: `Total waiting is at most ${o.value}`, max_wait: `Nobody waits more than ${o.value} steps in a row`, interventions_at_most: `Use at most ${o.value} change(s)`, no_deadlock: 'No deadlock' })[o.type]; }
 function goalChips(L, ev) { // one chip per distinct goal; vehicles sharing a deadline share a chip. State is icon + colour + text.
   const vi = vinfo(L), out = [], byStep = {}, order = [];
   L.objectives.primary.forEach((o, i) => {
@@ -388,23 +388,24 @@ function goalChips(L, ev) { // one chip per distinct goal; vehicles sharing a de
   const mk = (pass, inner, label) => `<span class="gchip ${pass === null ? '' : pass ? 'ok' : 'bad'}">${pass === null ? '' : ico(pass ? 'check' : 'x')}${inner}<span class="sr">${pass === null ? '' : pass ? ' (met)' : ' (not met)'}</span></span>`;
   for (const it of order) {
     if (it.g) out.push(mk(it.g.pass, `${it.g.vs.map((id) => vIcon(vi[id].type, vi[id].color, 14)).join('')}${ico('clock')}by step ${it.g.step}`));
-    else { const o = it.o; out.push(mk(it.pass, o.type === 'all_arrive' ? `${ico('flag')}All arrive` : o.type === 'completes_by' ? `${ico('clock')}All by step ${o.step}` : goalShort(o))); }
+    else { const o = it.o; out.push(mk(it.pass, o.type === 'all_arrive' ? `${ico('flag')}<span class="gl">Every vehicle reaches its flag</span><span class="gs">All reach their flags</span>` : o.type === 'completes_by' ? `${ico('clock')}All by step ${o.step}` : goalShort(o))); }
   }
   return out.join('');
 }
 function renderGoals(ev) {
   const L = level(), b = budget(), full = used() >= b;
-  $('goals').innerHTML = `${goalChips(L, ev)}<span class="gchip bud num ${full ? 'full' : ''}" id="budget">Changes ${used()} / ${b}</span><span class="sr">Goals in full: ${L.objectives.primary.map(objText).join('; ')}. Changes used ${used()} of ${b}.</span>`;
+  $('goals').innerHTML = `${goalChips(L, ev)}<span class="gchip bud num ${full ? 'full' : ''}" id="budget">Changes used ${used()} / ${b}</span><span class="sr">Goals in full: ${L.objectives.primary.map(objText).join('; ')}. Changes used ${used()} of ${b}.</span>`;
 }
 function renderBriefing() {
-  const L = level(), i = state.levelIdx, best = state.progress.best[L.id];
+  const L = level(), i = state.levelIdx, best = state.progress.best[L.id], n = L.vehicles.length;
   $('briefTitle').textContent = `Level ${i + 1} - ${L.title}`;
   const bonus = L.objectives.secondary.map((o) => `<li>${ico('star')}<span><span class="tier">${o.tier} stars</span> ${objText(o)}</span></li>`).join('');
-  const ctl = L.interventions.available.map((a) => `<li class="ctl">${ico(INT_INFO[a.type].icon)}<span><b>${INT_INFO[a.type].name}</b>: ${legalTargets(a.type).length} place${legalTargets(a.type).length === 1 ? '' : 's'} to use it</span></li>`).join('');
-  $('briefBody').innerHTML = `<p class="muted" style="margin:0 0 12px">${vtext(L.scenario)}</p>
-    <div class="card"><h2>Goals</h2><ul class="goalist">${L.objectives.primary.map((o) => `<li>${ico('flag')}<span>${objText(o)}</span></li>`).join('')}</ul></div>
-    ${bonus ? `<div class="card"><h2>Bonus goals (stars)</h2><ul class="goalist">${bonus}</ul></div>` : ''}
-    <div class="card"><h2>Your controls</h2><ul>${ctl}</ul><p style="margin-top:8px"><b>You may apply up to ${budget()} change${budget() > 1 ? 's' : ''}.</b></p></div>
+  const ctl = L.interventions.available.map((a) => { const k = legalTargets(a.type).length; return `<li class="ctl">${ico(INT_INFO[a.type].icon)}<span><b>${INT_INFO[a.type].name}</b>: ${INT_INFO[a.type].short} <span class="muted">(${k} place${k === 1 ? '' : 's'} to use it)</span></span></li>`; }).join('');
+  $('briefBody').innerHTML = `<div class="card"><h2>Your mission</h2><p><b>Get ${n === 1 ? 'the vehicle' : `all ${n} vehicles`} to ${n === 1 ? 'its flag' : 'their flags'}.</b> Each vehicle has a coloured flag with the same colour and number: that is where it is going.</p></div>
+    <div class="card"><h2>What is going wrong</h2><p>${vtext(L.scenario)}</p></div>
+    <div class="card"><h2>To win, all of this must be true</h2><ul class="goalist">${L.objectives.primary.map((o) => `<li>${ico('flag')}<span>${objText(o)}</span></li>`).join('')}</ul><p class="muted" style="margin:8px 0 0">A step is one tick of the clock. A counter shows it while the simulation runs.</p></div>
+    <div class="card"><h2>What you can change</h2><ul>${ctl}</ul><p style="margin:8px 0 0"><b>You can make up to ${budget()} change${budget() > 1 ? 's' : ''}.</b> You can press Run as many times as you like.</p></div>
+    ${bonus ? `<div class="card"><h2>Optional: earn more stars</h2><ul class="goalist">${bonus}</ul></div>` : ''}
     ${best ? `<p class="muted num" style="margin:12px 0 0">Your best: ${best.stars} of 3 stars with ${best.changes} change${best.changes === 1 ? '' : 's'}.</p>` : ''}`;
 }
 
@@ -423,8 +424,8 @@ function renderTray() {
   }
 }
 function renderPlan() {
-  const list = $('planList'), b = budget(); $('planTitle').innerHTML = `Plan <span class="num">${used()} of ${b}</span>`;
-  if (!state.ivs.length) list.innerHTML = '<div class="empty">No changes yet. Choose a tool above, then a junction or road.</div>';
+  const list = $('planList'), b = budget(); $('planTitle').innerHTML = `Your changes <span class="num">${used()} of ${b}</span>`;
+  if (!state.ivs.length) list.innerHTML = '<div class="empty">No changes yet. Pick a tool above, then tap the crossing or road on the map.</div>';
   else {
     list.innerHTML = '';
     state.ivs.forEach((iv, idx) => {
@@ -467,7 +468,7 @@ function renderTargets() {
   const box = $('targets'), tg = state.target;
   if (!tg || state.phase !== 'targeting') { box.style.display = 'none'; box.innerHTML = ''; return; }
   box.style.display = 'flex';
-  box.innerHTML = `<span style="flex-basis:100%;font-size:14px"><b>${INT_INFO[tg.type].name}</b>: choose a ${tg.kind === 'junction' ? 'junction' : 'road'} on the board, or here:</span>`;
+  box.innerHTML = `<span style="flex-basis:100%;font-size:14px"><b>${INT_INFO[tg.type].name}</b>: ${INT_INFO[tg.type].short} Now choose a ${tg.kind === 'junction' ? 'junction' : 'road'} on the board, or here:</span>`;
   for (const id of tg.legal) { const b = document.createElement('button'); b.className = 'sm'; b.textContent = tg.kind === 'junction' ? `Junction ${id}` : `Road ${segOf(id).a}-${segOf(id).b}`; b.onclick = () => { Sfx.click(); chooseTarget(id, b); }; box.appendChild(b); }
   const c = document.createElement('button'); c.className = 'sm ghost'; c.id = 'tgtCancel'; c.textContent = 'Cancel'; c.onclick = () => { Sfx.click(); cancelTargeting(); }; box.appendChild(c);
 }
@@ -591,18 +592,18 @@ canvas.addEventListener('click', (ev) => {
 // ---------- tutorial (guided level 1; banner with Back / Next / Skip; completion only by the named action) ----------
 const tut = { active: false, step: 0, done: false };
 const TUT = [
-  { text: 'Press <b>Run Simulation</b> to watch what happens.', target: 'run', on: (n) => n === 'run-finished' },
-  { text: 'Press the <b>Priority</b> tool in the tray.', target: 'tool-priority', on: (n, d) => n === 'targeting' && d.type === 'priority' },
-  { text: 'Tap <b>junction C</b> on the board, or press "Junction C" in the list.', pulse: 'C', on: (n, d) => n === 'cfg-open' && d.target === 'C' && d.type === 'priority' },
-  { text: 'Choose <b>The road from E</b> (or W), then press <b>Apply</b>.', target: 'cfgApply', on: (n, d) => n === 'plan' && d.type === 'priority' && d.target === 'C' && ['sE', 'sW'].includes(d.params.approach) },
-  { text: 'Press <b>Run Simulation</b> again. Buses win crossings by default, so priority for the commuter road helps.', target: 'run', on: (n, d) => n === 'run-finished' && d.valid },
+  { text: 'Every car is driving to the flag of its colour. Press <b>Run Simulation</b> to watch what happens when you change nothing.', target: 'run', on: (n) => n === 'run-finished' },
+  { text: 'The two cars were late: at the crossing the buses went first. Press the <b>Priority</b> tool, it lets you choose who goes first.', target: 'tool-priority', on: (n, d) => n === 'targeting' && d.type === 'priority' },
+  { text: 'Now tap the crossing marked <b>C</b> on the map (or press "Junction C" in the list).', pulse: 'C', on: (n, d) => n === 'cfg-open' && d.target === 'C' && d.type === 'priority' },
+  { text: 'Choose <b>The road from E</b> (or W): its cars will go first. Then press <b>Apply</b>.', target: 'cfgApply', on: (n, d) => n === 'plan' && d.type === 'priority' && d.target === 'C' && ['sE', 'sW'].includes(d.params.approach) },
+  { text: 'Press <b>Run Simulation</b> again. If every vehicle reaches its flag in time, you win the level.', target: 'run', on: (n, d) => n === 'run-finished' && d.valid },
 ];
 function tutShow() {
   const box = $('banner'), st = TUT[tut.step];
   document.querySelectorAll('.hintring').forEach((b) => b.classList.remove('hintring'));
   if (!tut.active) { box.style.display = 'none'; box.innerHTML = ''; state.pulse = null; resize(); return; }
   box.style.display = 'block';
-  box.innerHTML = `<div><b class="num">Step ${tut.step + 1} of ${TUT.length}</b> ${tut.done ? 'Done.' : st.text}</div><div class="acts"><button id="tutBack" class="sm" ${tut.step === 0 ? 'disabled' : ''}>Back</button><button id="tutNext" class="sm" ${tut.done && tut.step < TUT.length - 1 ? '' : 'disabled'}>Next</button><button id="tutSkip" class="sm ghost">Skip tutorial</button></div>`;
+  box.innerHTML = `<div><b class="num">Tutorial ${tut.step + 1} of ${TUT.length}</b> ${tut.done ? (tut.step === TUT.length - 1 ? 'Well done!' : 'Done. Press <b>Next</b> to continue.') : st.text}</div><div class="acts"><button id="tutBack" class="sm" ${tut.step === 0 ? 'disabled' : ''}>Back</button><button id="tutNext" class="sm" ${tut.done && tut.step < TUT.length - 1 ? '' : 'disabled'}>Next</button><button id="tutSkip" class="sm ghost">Skip tutorial</button></div>`;
   $('tutSkip').onclick = tutEnd; $('tutBack').onclick = tutBack; $('tutNext').onclick = tutNext;
   state.pulse = !tut.done && st.pulse ? { ix: st.pulse } : null;
   if (!tut.done && st.target && $(st.target)) $(st.target).classList.add('hintring');
@@ -649,7 +650,7 @@ function tick(now) {
   if (state.anim && state.anim.playing) requestAnimationFrame(tick);
 }
 function roadName(segId) { const s = segOf(segId); if (!s) return segId; const A = level().nodes.find((n) => n.id === s.a), B = level().nodes.find((n) => n.id === s.b); return A.kind === 'terminal' ? `the road from gate ${A.id}` : B.kind === 'terminal' ? `the road to gate ${B.id}` : `road ${s.a}-${s.b}`; }
-function describeWait(e) { const r = e.reason, n = vname(e.vehicle); return r.type === 'red' ? `${n} waits at ${e.node}: red signal` : r.type === 'conflict' ? `${n} waits at ${e.node}: its path crosses ${vname(r.with)}'s` : r.type === 'capacity' ? `${n} waits at ${e.node}: ${roadName(r.edge.split(':')[0])} is full` : `${n} waits at ${e.node}`; }
+function describeWait(e) { const r = e.reason, n = vname(e.vehicle); return r.type === 'red' ? `${n} waits at ${e.node}: red signal` : r.type === 'conflict' ? `${n} waits at ${e.node}: ${vname(r.with)} goes first` : r.type === 'capacity' ? `${n} waits at ${e.node}: ${roadName(r.edge.split(':')[0])} is full` : `${n} waits at ${e.node}`; }
 function caption() {
   const a = state.anim; if (!a) return; const s = Math.floor(a.t), total = state.result.steps;
   const evs = state.result.events.filter((e) => e.step === s && ['wait', 'arrive', 'deadlock', 'no_route'].includes(e.type));
@@ -696,6 +697,7 @@ function renderResult(ev, res, improved) {
     <div class="card"><h2>Goals</h2><ul class="checklist">${lines}</ul></div>
     <div class="card"><h2>${ev.valid ? `${ev.stars} of 3 stars${improved ? ' - new best' : ''}` : 'Stars'}</h2>${ev.valid ? `<ul class="checklist">${starLines}</ul>` : '<p class="muted" style="margin:0">Stars are awarded once every goal above is met.</p>'}</div>
     <div class="card"><h2>What happened</h2><p>${explainRun(L, res, ev)}${noRoute ? ` ${noRoute}.` : ''}</p></div>
+    ${!ev.valid && tut.active ? '<div class="card tutnote"><h2>What to do next</h2><p>The cars were late because the buses went first. Press <b>RETRY</b>, then use the <b>Priority</b> tool so the cars go first.</p></div>' : ''}
     <div class="card"><h2>This run</h2><p class="num">Steps: ${res.steps}. Changes: ${state.ivs.length} of ${budget()}. Total waiting: ${res.metrics.totalDelay}.</p></div>
     ${ev.valid ? '' : `<div class="card"><h2>Hint ${Math.min(tries, 3)} of 3</h2><p>${vtext(L.hints[Math.min(tries, 3) - 1])}</p></div>`}`;
   $('resultFoot').innerHTML = `${canNext ? '<button id="nextBtn" class="primary">NEXT LEVEL</button>' : ''}<div class="pair"><button id="retryBtn" ${canNext ? '' : 'class="primary"'}>RETRY</button><button id="levelsBtn">LEVELS</button></div>${!ev.valid && next !== null && tries >= 3 && !isSolved(L.id) ? `<p class="muted" style="margin:0;font-size:13px">Stuck? Level ${next + 1} is unlocked: you can come back to this one.</p>` : ''}`;
@@ -801,7 +803,14 @@ function showView(v) {
   window.scrollTo(0, 0);
 }
 function openHelp(from) { returnView = from; showView('help'); }
-$('homePlay').onclick = () => { Sfx.unlock(); Sfx.click(); openBriefing(continueIndex()); };
+// first-time players get the four-panel intro once (skipped when they already have progress); it can be reopened from How to play
+let introNext = null, introFrom = 'home';
+const introSeen = () => readJSON(INTRO_KEY) === 'done' || Object.keys(state.progress.best).length > 0;
+function openIntro(next, from) { introNext = next || null; introFrom = from || 'home'; showView('intro'); }
+$('introGo').onclick = () => { Sfx.click(); writeJSON(INTRO_KEY, 'done'); const n = introNext; introNext = null; if (n) n(); else showView(introFrom); };
+$('introBack').onclick = () => { Sfx.click(); window.__rowBack(); };
+$('helpIntro').onclick = () => { Sfx.click(); openIntro(null, 'help'); };
+$('homePlay').onclick = () => { Sfx.unlock(); Sfx.click(); if (!introSeen()) openIntro(() => openBriefing(continueIndex()), 'home'); else openBriefing(continueIndex()); };
 $('homeLevels').onclick = () => { Sfx.click(); showView('campaign'); };
 $('homeHelp').onclick = () => { Sfx.click(); openHelp('home'); };
 $('gameHelp').onclick = () => { Sfx.click(); if (state.anim && state.anim.playing) { state.anim.playing = false; $('pause').textContent = 'Resume'; } openHelp('game'); };
@@ -819,6 +828,7 @@ window.__rowBack = () => {
   if (state.anim) { stopAnim(); return true; }
   if (v === 'game') { showView('campaign'); return true; }
   if (v === 'result' || v === 'briefing') { showView('campaign'); return true; }
+  if (v === 'intro') { introNext = null; writeJSON(INTRO_KEY, 'done'); showView(introFrom); return true; }
   if (v === 'help') { showView(returnView); return true; }
   if (v === 'splash') { skipSplash(); return true; }
   if (v !== 'home') { showView('home'); return true; }

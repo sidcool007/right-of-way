@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.0 - first-time clarity (player feedback)
+- **Why:** the first real player played two levels and could not say what the goal was or what the game is. The earlier internal clarity score (8/10) was wrong; it is now 5.5 and marked FAIL until people confirm otherwise.
+- **Intro:** four-panel "How this game works" once before Level 1 (and from How to play). **Briefing:** mission first, plain words, what each tool does. **Goal strip:** "Every vehicle reaches its flag". **Tutorial:** explains why, labelled "Tutorial n of 5". **After the first failure:** a "What to do next" card. **Tools:** purpose shown when selected. **Board:** larger destination flags. **Text:** "commuter" replaced by "cars"; waits read "Blue bus goes first".
+- **Layout:** compact goal chips in short landscape so the plan keeps room.
+- **Tests:** 466 browser checks (new: intro, first-failure guidance, plain goal text); fixed an accessibility-script bug that had been auditing screens with the tutorial banner on.
+- **Not validated:** any of this with a person.
+
 ## 0.17.2 follow-up - CI evidence
 - Correction: earlier documents said CI had never run on GitHub. It had, successfully, on every push; documents and the workflow header now cite the runs.
 
@@ -17,7 +24,7 @@
 ## 0.17.0 (branch quality-gate) - studio opening screen and release pass
 - **Studio opening screen:** Nerd Fox Game Studio (original fox-with-glasses mark and wordmark), shown once per launch, auto-advances after 2.6 s (1.4 s and static under reduced motion), skipped by tap, Skip button, Escape or Android Back; axe-checked in its settled state.
 - Result screen: separate Goals and Stars cards with one line per star; Android adaptive icon and navy launch theme (see 0.16.0 notes below, which were written before these landed).
-- e2e 427 checks, axe 20 states.
+- e2e 427 checks, axe 21 states.
 
 ## 0.16.0 (branch quality-gate) - internal quality gate
 - **Engine/contracts:** replay verification re-checks format, simVersion, level, fingerprint, interventions, events hash, outcome and steps and never throws (18 stable error codes); strict versioned level schema with stable issue codes; signal groups must cover every approach; exhaustive intervention search returns SOLVED / UNSOLVABLE / INCOMPLETE; independent geometric conflict matrix (264 ordered movement pairs); 12,010 seeded property scenarios including deadlock and step-limit paths.

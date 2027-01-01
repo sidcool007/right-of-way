@@ -54,6 +54,7 @@ test('L001 First Junction: premise, objectives, reference solution, tutorial tar
   // tutorial: the hard-coded accepted approaches must be exactly the commuter approaches
   const app = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8'), m = /\['(\w+)', '(\w+)'\]\.includes\(d\.params\.approach\)/.exec(app);
   assert.ok(m, 'tutorial acceptance rule found in web/app.js'); assert.deepEqual([m[1], m[2]].sort(), [...carApproach].sort(), 'tutorial accepts exactly the commuter approaches');
-  assert.match(app, /Buses win crossings by default, so priority for the commuter road helps/i, 'tutorial text states the same premise');
-  assert.match(l.scenario, /commuter/i); assert.match(l.scenario, /buses/i);
+  assert.match(app, /the buses went first/i, 'tutorial text states the same premise (buses go first, the cars are late)');
+  assert.match(l.scenario, /\bcars\b/i); assert.match(l.scenario, /buses/i); assert.doesNotMatch(l.scenario, /commuter/i, 'plain words: vehicles are called cars and buses');
+  assert.match(app, /Every car is driving to the flag of its colour/, 'first tutorial step says what every car is doing');
 });

@@ -10,7 +10,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-prac
 let blocking = 0, total = 0;
 (async () => {
   const b = await chromium.launch();
-  const mk = async (opts = {}, tut = true) => { const c = await b.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, ...{ ...opts, splash: undefined } }); const p = await c.newPage(); if (tut) await p.addInitScript((keepSplash) => { try { if (!keepSplash) sessionStorage.setItem('rowSplash', '1'); if (tut) localStorage.setItem('rowTutorial', '"done"'); } catch (e) {} }, !!opts.splash); return p; };
+  const mk = async (opts = {}, tut = true) => { const c = await b.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, ...{ ...opts, splash: undefined } }); const p = await c.newPage(); await p.addInitScript(([keepSplash, tutDone]) => { try { if (!keepSplash) sessionStorage.setItem('rowSplash', '1'); localStorage.setItem('rowIntro', '"done"'); if (tutDone) localStorage.setItem('rowTutorial', '"done"'); } catch (e) {} }, [!!opts.splash, tut]); return p; };
   async function audit(p, name) {
     await p.waitForTimeout(250);
     await p.evaluate(axeSrc);
@@ -24,6 +24,7 @@ let blocking = 0, total = 0;
   const open = async (p, k) => { await p.evaluate((i) => __row.openBriefing(i), k); };
   let p = await mk({ splash: true }); await p.goto(URL_); await p.waitForSelector('#splash', { state: 'visible' }); await p.waitForFunction(() => document.getAnimations().every((an) => an.playState !== 'running')); await audit(p, 'studio opening screen (settled, after the fade-in)'); await p.tap('#splashSkip'); await p.context().close();
   p = await mk(); await p.goto(URL_); await p.waitForSelector('#homePlay'); await audit(p, 'home');
+  await p.tap('#homeHelp'); await p.tap('#helpIntro'); await audit(p, 'how this game works (intro)'); await p.tap('#introBack'); await p.tap('#helpBack');
   await p.tap('#homeLevels'); await audit(p, 'campaign'); await p.tap('#campBack');
   await p.tap('#homeHelp'); await audit(p, 'how to play'); await p.tap('#helpBack');
   await p.tap('#homeSettings'); await audit(p, 'settings dialog'); await p.tap('#optAbout'); await audit(p, 'about and privacy'); await p.tap('#aboutBack');

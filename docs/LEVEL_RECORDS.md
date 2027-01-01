@@ -5,9 +5,9 @@ Field definitions: `docs/LEVEL_DESIGN_STANDARD.md`. Measured values come from th
 
 ## L001 - First Junction
 
-- **Position:** campaign level 1 of 12, chapter C1 (Foundations); introduces: priority; prerequisites: none. **Objective (one sentence):** Get all four vehicles home, with the two commuter cars arriving by step 5 and the two buses by step 6. **Common failure:** Leaving the defaults: buses win the crossing, so the commuter cars wait a step and arrive late. **Difficulty estimate:** 1/10 - rationale: budget 1, 5 legal sets, 2 minimal solution(s), 4 vehicles, 1 junction(s). Blind-guess odds 40.0% (search-space diagnostic only, not player data).
+- **Position:** campaign level 1 of 12, chapter C1 (Foundations); introduces: priority; prerequisites: none. **Objective (one sentence):** Get all four vehicles home, with the two cars arriving by step 5 and the two buses by step 6. **Common failure:** Leaving the defaults: buses win the crossing, so the cars wait a step and arrive late. **Difficulty estimate:** 1/10 - rationale: budget 1, 5 legal sets, 2 minimal solution(s), 4 vehicles, 1 junction(s). Blind-guess odds 40.0% (search-space diagnostic only, not player data).
 - **Learning objective:** When paths cross only one vehicle goes. Buses win by default; a priority change overrides that.
-- **Premise (player-facing):** Two buses win every crossing against the commuter cars, so the commuters always arrive late. Give the commuters the way through - the buses can spare a step.
+- **Premise (player-facing):** Four vehicles are driving home. At the crossing the two buses always go first, so the two cars have to wait and arrive late. Let the cars go first - the buses can afford to wait a little.
 - **Starting network and traffic:** 1 junction(s) (C), 4 terminals; roads: sN(cap 3, 2 steps), sE(cap 3, 2 steps), sS(cap 3, 2 steps), sW(cap 3, 2 steps). Vehicles: V1 (car) E→W; V2 (bus) N→S; V3 (bus) S→N; V4 (car) W→E.
 - **Mechanics available / legal interventions:** priority on C; budget 1. (4 concrete interventions.)
 - **Primary objective:** every vehicle arrives; V1 arrives by step 5; V4 arrives by step 5; V2 arrives by step 6; V3 arrives by step 6.
@@ -17,7 +17,7 @@ Field definitions: `docs/LEVEL_DESIGN_STANDARD.md`. Measured values come from th
 - **Expected causal explanation:** Buses outrank cars by class, so at step 3 the buses cross and the commuter cars wait a step and miss their deadline. A priority change ranks the chosen road above class: the commuters cross first and the buses absorb a one-step delay within their slack.
 - **Baseline failure (no changes):** V1 arrived at step 6 (limit 5). V4 arrived at step 6 (limit 5). Main waits: V1 at C: path crosses V2's (1 step); V4 at C: path crosses V2's (1 step).
 - **Common wrong moves and why they fail:** priority at C to the road from sN -> V1 arrived at step 6 (limit 5).; priority at C to the road from sS -> V1 arrived at step 6 (limit 5)..
-- **Hint ladder:** 1) When two vehicles want to cross each other's path, only one goes. 2) Buses beat cars by default - so which vehicles are being held back? 3) Give priority to the road the late commuter cars come from (east or west).
+- **Hint ladder:** 1) When two vehicles want to cross each other's path, only one goes. 2) Buses beat cars by default - so which vehicles are being held back? 3) Give priority to the road the late cars come from (east or west).
 - **Accessibility description (screen reader / text alternative):** Board with 1 junction(s) C and 4 terminals. Routes: V1 (car) E→W; V2 (bus) N→S; V3 (bus) S→N; V4 (car) W→E. Rule changes can be made from the list of junctions and roads without touching the map.
 - **Validation evidence:** schema + semantic checks pass; reference solution passes; baseline fails; exhaustive search complete (5/5 sets), 2 winning set(s), 2 minimal.
 - **Regression test:** `tests/level_audit.test.js` ("L001 audit"), `tests/levels.test.js`, golden hash in `tests/golden/hashes.json`.
@@ -83,7 +83,7 @@ Field definitions: `docs/LEVEL_DESIGN_STANDARD.md`. Measured values come from th
 
 - **Position:** campaign level 7 of 12, chapter C3 (Control mastery); introduces: signal; prerequisites: L001. **Objective (one sentence):** Get all twelve vehicles home without anyone waiting more than 7 steps in a row, by making the two streams take turns. **Common failure:** Giving priority to one road: the other stream then waits far too long, so the streams need to take turns. **Difficulty estimate:** 3/10 - rationale: budget 1, 13 legal sets, 4 minimal solution(s), 12 vehicles, 4 junction(s). Blind-guess odds 30.8% (search-space diagnostic only, not player data).
 - **Learning objective:** A signal makes flows take turns; no one waits too long.
-- **Premise (player-facing):** Buses and commuters stream through the same crossing. Buses win by default, so commuters pile up - and giving commuters priority just starves the buses. Nobody should wait more than 7 steps in a row.
+- **Premise (player-facing):** Buses and cars stream through the same crossing. Buses go first by default, so cars pile up - and giving cars priority just starves the buses. Nobody should wait more than 7 steps in a row.
 - **Starting network and traffic:** 4 junction(s) (A, B, C, D), 8 terminals; roads: tAN(cap 3, 1 steps), tAW(cap 3, 1 steps), tBN(cap 3, 1 steps), tBE(cap 3, 1 steps), tCW(cap 3, 1 steps), tCS(cap 3, 1 steps), tDE(cap 3, 1 steps), tDS(cap 3, 1 steps), AB(cap 2, 2 steps), CD(cap 2, 2 steps), AC(cap 2, 2 steps), BD(cap 2, 2 steps). Vehicles: B1 (bus) AN→CS; B2 (bus) AN→CS; B3 (bus) AN→CS; B4 (bus) AN→CS; B5 (bus) AN→CS; B6 (bus) AN→CS; C1 (car) AW→BE; C2 (car) AW→BE; C3 (car) AW→BE; C4 (car) AW→BE; C5 (car) AW→BE; C6 (car) AW→BE.
 - **Mechanics available / legal interventions:** signal on A; priority on A; budget 1. (12 concrete interventions.)
 - **Primary objective:** every vehicle arrives; no vehicle waits more than 7 steps in a row.

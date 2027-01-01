@@ -24,9 +24,15 @@ b, strong { font-weight:700; }
 .sr { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; border:0; }
 .muted { color:var(--text2); }
 .num { font-variant-numeric:tabular-nums; }
-/* views: exactly one of splash | home | campaign | briefing | game | result | help | about is visible */
+/* views: exactly one of splash | intro | home | campaign | briefing | game | result | help | about is visible */
 .view { display:none; position:fixed; inset:0; z-index:5; background:var(--bg); padding:max(var(--s4), env(safe-area-inset-top)) var(--s4) max(var(--s4), env(safe-area-inset-bottom)); flex-direction:column; }
-body[data-view="home"] #home, body[data-view="campaign"] #campaign, body[data-view="briefing"] #briefing, body[data-view="result"] #resultView, body[data-view="help"] #help, body[data-view="about"] #about, body[data-view="splash"] #splash { display:flex; }
+body[data-view="home"] #home, body[data-view="campaign"] #campaign, body[data-view="briefing"] #briefing, body[data-view="result"] #resultView, body[data-view="help"] #help, body[data-view="about"] #about, body[data-view="splash"] #splash, body[data-view="intro"] #intro { display:flex; }
+.ipanels { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:var(--s3); }
+.ipanel { display:flex; gap:var(--s3); align-items:center; background:var(--surface1); border:1px solid var(--line); border-radius:var(--r3); padding:var(--s3); }
+.ipanel svg { flex:none; width:64px; height:64px; }
+.ipanel h2 { font-size:17px; margin:0 0 4px; } .ipanel p { margin:0; color:var(--text2); font-size:14px; line-height:1.4; }
+.tutnote { border-color:var(--accent); }
+.gs { display:none; }
 #splash { align-items:center; justify-content:center; text-align:center; gap:var(--s3); cursor:pointer; }
 #foxMark { width:min(42vw, 168px); height:auto; animation:splashIn .7s ease-out both; }
 #splash h1 { margin:var(--s2) 0 0; font-size:clamp(26px, 8vw, 36px); line-height:1.05; letter-spacing:.14em; font-weight:700; animation:splashIn .7s .25s ease-out both; }
@@ -139,7 +145,7 @@ details summary { cursor:pointer; min-height:44px; display:flex; align-items:cen
   #mapcol { justify-self:start; align-self:start; height:0; min-height:100%; } /* spans every row without stretching them */
   .sheet { align-items:center; } .sheet .box { border-radius:var(--r3); border-bottom:1px solid var(--line-strong); width:min(520px,92vw); }
 }
-@media (orientation:landscape) and (max-height:560px) { #tray { grid-template-columns:repeat(auto-fit, minmax(76px, 1fr)); } .tool { flex-direction:column; min-height:52px; padding:var(--s1); font-size:12px; } #home .wrap { flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:center; gap:var(--s3); } .brand h1 { font-size:22px; } }
+@media (orientation:landscape) and (max-height:560px) { #goals { gap:4px 6px; min-height:0; } .gchip { font-size:11px; padding:2px 6px; gap:3px; } .gchip .ic { width:14px; height:14px; } .gchip.bud { margin-left:0; } .gl { display:none; } .gs { display:inline; } #tray { grid-template-columns:repeat(auto-fit, minmax(76px, 1fr)); } .tool { flex-direction:column; min-height:52px; padding:var(--s1); font-size:12px; } #home .wrap { flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:center; gap:var(--s3); } .brand h1 { font-size:22px; } }
 </style>
 </head>
 <body>
@@ -171,9 +177,22 @@ details summary { cursor:pointer; min-height:44px; display:flex; align-items:cen
 
 <section class="view" id="splash" aria-labelledby="splashTitle"><svg id="foxMark" viewBox="0 0 120 120" role="img" aria-label="Nerd Fox Game Studio logo: a fox wearing round glasses"><path d="M16 54 22 8 52 34z" fill="#ffb020"/><path d="M104 54 98 8 68 34z" fill="#ffb020"/><path d="M24 44 27 19 43 35z" fill="#1b1200"/><path d="M96 44 93 19 77 35z" fill="#1b1200"/><path d="M14 56Q60 22 106 56L94 94Q60 116 26 94z" fill="#ffb020"/><path d="M28 84Q60 62 92 84Q78 108 60 112Q42 108 28 84z" fill="#eaf0fa"/><circle cx="60" cy="98" r="5.5" fill="#0b1220"/><circle cx="40" cy="66" r="14" fill="#eaf0fa" fill-opacity=".35" stroke="#0b1220" stroke-width="3.5"/><circle cx="80" cy="66" r="14" fill="#eaf0fa" fill-opacity=".35" stroke="#0b1220" stroke-width="3.5"/><path d="M54 65Q60 61 66 65" fill="none" stroke="#0b1220" stroke-width="3.5"/><circle cx="41" cy="68" r="3.6" fill="#0b1220"/><circle cx="81" cy="68" r="3.6" fill="#0b1220"/></svg><h1 id="splashTitle">NERD FOX<span>GAME STUDIO</span></h1><p class="pres">presents</p><button id="splashSkip" type="button">Skip</button></section>
 
+<section class="view" id="intro" aria-labelledby="introTitle"><div class="wrap">
+  <div class="vhead"><button id="introBack" class="icon" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button><h1 id="introTitle">How this game works</h1></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="How this game works">
+  <ol class="ipanels">
+    <li class="ipanel"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="28" width="24" height="14" rx="4" fill="#ff6b6b" stroke="#fff" stroke-width="2"/><path d="M30 35h12" stroke="#eaf0fa" stroke-width="3" stroke-linecap="round"/><path d="M38 29l6 6-6 6" fill="none" stroke="#eaf0fa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M52 54V14" stroke="#a9b8d4" stroke-width="3" stroke-linecap="round"/><path d="M52 14l10 5-10 6z" fill="#ff6b6b" stroke="#fff" stroke-width="1.5"/></svg><div><h2>1. Every car wants to reach its flag</h2><p>Each vehicle has a colour and a number. Its flag on the map has the same colour and number.</p></div></li>
+    <li class="ipanel"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4v56M4 32h56" stroke="#3a4a66" stroke-width="18" stroke-linecap="round"/><path d="M32 4v56M4 32h56" stroke="#c4d0e8" stroke-width="2" stroke-dasharray="4 5"/><rect x="25" y="6" width="14" height="22" rx="4" fill="#6d9cff" stroke="#fff" stroke-width="2"/><rect x="4" y="25" width="22" height="14" rx="4" fill="#ff6b6b" stroke="#fff" stroke-width="2"/></svg><div><h2>2. Crossings make cars wait</h2><p>At a crossing only one vehicle goes at a time. The others wait, and waiting can make them late.</p></div></li>
+    <li class="ipanel"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 60 32 32 60 4 32z" fill="#ffb020" stroke="#fff" stroke-width="2.5"/><path d="M32 18 46 32 32 46 18 32z" fill="#0b1220"/></svg><div><h2>3. You decide who goes first</h2><p>Use the tools at the bottom, like Priority, to change the rules at a crossing. You only get a few changes.</p></div></li>
+    <li class="ipanel"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="#4be0a0"/><path d="M25 19l20 13-20 13z" fill="#0b1220"/></svg><div><h2>4. Press Run and watch</h2><p>Time moves in steps. Every vehicle has a deadline in steps. Get every vehicle to its flag in time to win. If you miss, you see why and can try again.</p></div></li>
+  </ol>
+  </div>
+  <div class="footer"><button id="introGo" class="primary">GOT IT</button></div>
+</div></section>
+
 <section class="view" id="home" aria-labelledby="homeTitle"><div class="wrap">
   <div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 38 20 20 38 2 20z" fill="#ffffff" stroke="#0b1220" stroke-width="2"/><path d="M20 7.5 32.5 20 20 32.5 7.5 20z" fill="#ffb020"/></svg><h1 id="homeTitle">RIGHT OF WAY</h1></div>
-  <p class="lede">Change the rules at each junction, run the simulation and see why traffic moves or stalls.</p>
+  <p class="lede">Every car is driving to its flag, but crossings make cars wait. Choose who goes first, press Run, and get everyone there on time.</p>
   <div class="herowrap"><canvas id="heroCanvas" aria-hidden="true"></canvas></div>
   <div id="saveNotice" class="notice" role="alert" hidden></div>
   <div id="storageNotice" class="notice" role="alert" hidden>Progress can't be saved in this browser (storage is blocked). You can still play; results won't be remembered.</div>
@@ -206,6 +225,7 @@ details summary { cursor:pointer; min-height:44px; display:flex; align-items:cen
   <div class="vhead"><button id="helpBack" class="icon" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button><h1 id="helpTitle">How to play</h1></div>
   <div class="scroll" tabindex="0" role="region" aria-label="Rules">
   <!-- rules:version 1.1.0 -->
+  <div class="card"><h2>The idea</h2><p>Every vehicle is driving to the flag with its colour and number. Where roads cross, only one vehicle goes at a time, so the others wait and can arrive late. You change the rules (who goes first, traffic lights, one-way roads) and press Run to see whether everyone makes it in time.</p><button id="helpIntro" class="sm">Show the quick intro</button></div>
   <div class="card"><h2>The loop</h2><p>Vehicles drive themselves. Read the goals, choose a tool, pick a junction or road, choose an option, press Apply, then press Run Simulation. A change is only worth it if you can say why it helps.</p></div>
   <div class="card"><h2>Who goes first</h2><p>When two vehicles want to cross each other's path, only one goes. Order of precedence:</p><ul><li>1. Ambulances, always</li><li>2. The road you gave priority to</li><li>3. Buses over cars and trucks</li><li>4. Whoever has waited longer</li><li>5. Lowest vehicle ID (so results never change)</li></ul></div>
   <div class="card"><h2>Ambulances</h2><p>They win every junction fight, even against your priority, and ignore red lights. But roads are first-in-first-out: an ambulance still waits in a queue. Clear its road or send it another way.</p></div>
