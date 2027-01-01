@@ -820,6 +820,7 @@ window.__rowBack = () => {
   if (v === 'game') { showView('campaign'); return true; }
   if (v === 'result' || v === 'briefing') { showView('campaign'); return true; }
   if (v === 'help') { showView(returnView); return true; }
+  if (v === 'splash') { skipSplash(); return true; }
   if (v !== 'home') { showView('home'); return true; }
   return false;
 };
@@ -832,5 +833,11 @@ if (!REDUCED) setInterval(() => { if (state.pulse && !state.anim && document.bod
 
 // ---------- boot ----------
 loadLevel(continueIndex()); // game state is ready behind the home screen
-showView('home');
+// Studio opening screen: once per launch (per browser session / app start), skippable by tap, key, Skip button or Back; shorter and static under reduced motion.
+let splashTimer = 0;
+function skipSplash() { if (document.body.dataset.view !== 'splash') return; clearTimeout(splashTimer); try { sessionStorage.setItem('rowSplash', '1'); } catch (e) {} showView('home'); }
+$('splash').onclick = () => { Sfx.click(); skipSplash(); };
+$('splashSkip').onclick = (e) => { e.stopPropagation(); Sfx.click(); skipSplash(); };
+let splashSeen = false; try { splashSeen = sessionStorage.getItem('rowSplash') === '1'; } catch (e) {}
+if (splashSeen) showView('home'); else { showView('splash'); splashTimer = setTimeout(skipSplash, REDUCED ? 1400 : 2600); }
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});

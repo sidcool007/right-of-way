@@ -33,9 +33,9 @@ Scores are out of 10 and are evidence-based but self-assigned. "Sign-off" is the
 | Level correctness | 9.0 | PROVISIONAL | `tests/level_text_consistency.test.js`, `tests/campaign.test.js`; all 12 campaign searches complete; L001/L002 text fixed | Premise text is checked by rules, not read by an outside person |
 | Difficulty progression | 7.5 | UNVERIFIED | `docs/CAMPAIGN.md` structural metrics (search space, minimal solutions, alternates) | Player difficulty is not measured; structural metrics are not human difficulty. Next action: human playtests |
 | Gameplay clarity | 8.0 | UNVERIFIED | e2e checks of labels, goals text, failure explanation naming vehicle, junction and step | Intuitiveness NOT VALIDATED. Next action: first-time-player sessions |
-| UI consistency | 9.0 | PROVISIONAL | `tests/design_tokens.test.js`, `node tools/contrast.mjs`, e2e 412 checks, 8 captures in `docs/mockups/` | Road fill vs ground contrast is 1.91:1 (documented; edge line and lane paint carry it) |
+| UI consistency | 9.0 | PROVISIONAL | `tests/design_tokens.test.js`, `node tools/contrast.mjs`, e2e 427 checks, 8 captures in `docs/mockups/` | Road fill vs ground contrast is 1.91:1 (documented; edge line and lane paint carry it) |
 | Mobile usability | 8.0 | UNVERIFIED on device | e2e: 5 portrait + 2 landscape viewports, 44 px targets, no scroll, no overlap, sheet inside viewport, rotation keeps plan | Emulated touch only; no physical device |
-| Accessibility | 8.0 | UNVERIFIED in part | axe 19 states 0 serious/critical; keyboard trap/return, inert background, announcements, reduced motion in e2e; text view of board and legal interventions | No screen reader test (NOT VERIFIED); no Android font-scale test (180 px wide layout used as a zoom proxy); focus-ring contrast checked by token arithmetic, not a dedicated test |
+| Accessibility | 8.0 | UNVERIFIED in part | axe 20 states 0 serious/critical; keyboard trap/return, inert background, announcements, reduced motion in e2e; text view of board and legal interventions | No screen reader test (NOT VERIFIED); no Android font-scale test (180 px wide layout used as a zoom proxy); focus-ring contrast checked by token arithmetic, not a dedicated test |
 | Performance | 8.0 | NOT VERIFIED on device | `tools/stability-check.cjs`: startup 248 ms at 4x CPU throttle, p50/p95 frame 16.7/16.8 ms, draw 1.07 ms, heap +0.3 MB over 150 cycles; `tools/perf-check.mjs` | The brief requires a named mid-range Android device; desktop results are not a substitute |
 | Save integrity | 9.0 | PROVISIONAL | `tools/persistence-check.cjs`: 46 checks (corrupt, truncated, wrong types, newer version, partial, unknown fields, v1/v2/v3, idempotence, original kept under `rowProgressBackup`, player told) | none found |
 | Build reproducibility | 9.0 | PROVISIONAL | two builds byte-identical; `tests/web_bundle.test.js` compares whole page and service worker and fails on a deliberate mismatch (demonstrated) | Reproducible in one environment only |
@@ -86,7 +86,7 @@ Four further levels (L003, L007, L008, L009) are built and validated but held ba
 ## 6. UI/UX verification
 
 - Implemented: Home, Campaign, Briefing, Planning, configuration sheet, simulation, Result (SUCCESS or PLAN FAILED), How to play, Settings, About. Captures from the real build: `docs/mockups/01` to `08`. Specification: `SCREEN_DESIGN_SPEC.md`.
-- Planning flow verified by real taps (`tools/e2e-web.cjs`, 412 checks): tool, target (list or board tap), sheet with Apply disabled until complete, preview on the board, Apply, plan row with Edit and Remove, budget chip, inline reasons for duplicate and over-budget changes, editing locked during simulation, Result with RETRY, LEVELS and NEXT LEVEL only when unlocked.
+- Planning flow verified by real taps (`tools/e2e-web.cjs`, 427 checks): tool, target (list or board tap), sheet with Apply disabled until complete, preview on the board, Apply, plan row with Edit and Remove, budget chip, inline reasons for duplicate and over-budget changes, editing locked during simulation, Result with RETRY, LEVELS and NEXT LEVEL only when unlocked.
 - Tutorial: five steps with Back, Next and Skip; unrelated taps and wrong options do not advance it.
 - Rejected mockup elements (Daily Puzzle, Challenges, Achievements, 50 levels, invented Progress screen, "better than target"): `docs/DECISIONS.md` D6 and D7.
 - "Gameplay Planning approval" in the brief's sense was a self-review: no human approver exists. The approval is therefore **UNVERIFIED**.
@@ -94,7 +94,7 @@ Four further levels (L003, L007, L008, L009) are built and validated but held ba
 
 ## 7. Accessibility verification
 
-- Automated: axe-core with WCAG 2.2 AA and best-practice tags over 19 states (home, campaign, help, settings, about, briefing, planning, targeting, sheet incomplete and complete, applied plan, board as text, simulation, both results, tutorial, landscape, 180 px wide): 0 serious/critical. Command: `tools/a11y-check.cjs`.
+- Automated: axe-core with WCAG 2.2 AA and best-practice tags over 20 states (including the studio opening screen) (home, campaign, help, settings, about, briefing, planning, targeting, sheet incomplete and complete, applied plan, board as text, simulation, both results, tutorial, landscape, 180 px wide): 0 serious/critical. Command: `tools/a11y-check.cjs`.
 - Keyboard and focus (e2e): Enter starts targeting, Tab stays inside an open dialog for 12 presses, Escape closes and returns focus to the tool or the row's Edit button, background is inert, scroll regions are focusable.
 - Announcements for apply, remove and result; non-colour state (check mark, `aria-pressed`, words); reduced motion disables pulses and continuous playback.
 - **NOT VERIFIED:** any real screen reader on any platform; Android system font scaling; focus-indicator contrast as a dedicated measurement. Next action: TalkBack and NVDA sessions recorded with device and version, then a 200% Android font-scale pass.
@@ -113,7 +113,7 @@ Desktop Chromium, 4x CPU throttle, six-junction level with its reference plan: s
 
 - Web: single-file bundle is byte-identical across two builds; the browser engine's event hashes equal the Node golden hashes for all 12 levels (e2e).
 - PWA: `tools/pwa-check.cjs` passes (offline repeat launch, a level runs offline, update build works offline, cache recovery). Manifest theme and background equal the page meta.
-- Android (`docs/ANDROID.md`, status table): debug build OK, version 0.16.0 / 1600, permissions exactly VIBRATE, bundled game identical to the tested page. **Added after this report's first version:** adaptive icon and navy launch theme (packaging verified with `aapt2`; appearance on a real launcher NOT VERIFIED). **Open:** application ID `app.rightofway.game` not confirmed by the owner; APK is debug-signed; signed release NOT AVAILABLE (no keystore supplied); not installed on a device; pause/resume and process recreation NOT VERIFIED on a device. These are the brief's release-identity hard stops.
+- Android (`docs/ANDROID.md`, status table): debug build OK, version 0.17.0 / 1700, permissions exactly VIBRATE, bundled game identical to the tested page. **Added after this report's first version:** adaptive icon and navy launch theme (packaging verified with `aapt2`; appearance on a real launcher NOT VERIFIED). **Open:** application ID `app.rightofway.game` not confirmed by the owner; APK is debug-signed; signed release NOT AVAILABLE (no keystore supplied); not installed on a device; pause/resume and process recreation NOT VERIFIED on a device. These are the brief's release-identity hard stops.
 
 ## 11. CI results
 

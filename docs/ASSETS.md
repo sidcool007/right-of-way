@@ -9,3 +9,4 @@
 
 **Policy:** no asset enters the game without a row here. AI-generated imagery is **not** used. Fonts are embedded, so the game makes no network requests (verified by the PWA and bundle checks). The About screen states the font credits.
 **Open:** the final product name and any store/trademark clearance are separate (`docs/NAMING.md`).
+| Nerd Fox Game Studio mark (fox head with round glasses) and wordmark | Drawn for this project as inline SVG in `web/template.html` (`#foxMark`); wordmark set in Inter. Original artwork; studio name used with the owner's instruction | Project-owned | Android adaptive icon is a separate original vector (`android/app/src/main/res/drawable/`) |

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.0 (branch quality-gate) - studio opening screen and release pass
+- **Studio opening screen:** Nerd Fox Game Studio (original fox-with-glasses mark and wordmark), shown once per launch, auto-advances after 2.6 s (1.4 s and static under reduced motion), skipped by tap, Skip button, Escape or Android Back; axe-checked in its settled state.
+- Result screen: separate Goals and Stars cards with one line per star; Android adaptive icon and navy launch theme (see 0.16.0 notes below, which were written before these landed).
+- e2e 427 checks, axe 20 states.
+
 ## 0.16.0 (branch quality-gate) - internal quality gate
 - **Engine/contracts:** replay verification re-checks format, simVersion, level, fingerprint, interventions, events hash, outcome and steps and never throws (18 stable error codes); strict versioned level schema with stable issue codes; signal groups must cover every approach; exhaustive intervention search returns SOLVED / UNSOLVABLE / INCOMPLETE; independent geometric conflict matrix (264 ordered movement pairs); 12,010 seeded property scenarios including deadlock and step-limit paths.
 - **Content:** 12-level campaign in four chapters (`docs/CAMPAIGN.md`), level text consistency tests, L001/L002 text corrected, four levels held back (`docs/DECISIONS.md`).

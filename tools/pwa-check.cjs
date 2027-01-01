@@ -15,7 +15,7 @@ const server = http.createServer((req, res) => {
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}/`;
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 360, height: 740 }, serviceWorkers: 'allow' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('rowTutorial', '"done"'); } catch (e) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('rowTutorial', '"done"'); sessionStorage.setItem('rowSplash', '1'); } catch (e) {} });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   const cacheNames = () => p.evaluate(async () => (await caches.keys()).sort());
   const swVersion = () => p.evaluate(async () => { const r = await fetch('sw.js', { cache: 'no-store' }); return (await r.text()).match(/VERSION = '([0-9a-f]+)'/)[1]; });

@@ -7,7 +7,7 @@ const url = 'file://' + path.resolve(__dirname, '../web/index.html');
 const KEY = 'rowProgress', BK = 'rowProgressBackup';
 (async () => {
   const b = await chromium.launch();
-  const page = async (seed) => { const ctx = await b.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true }); const p = await ctx.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message)); await p.addInitScript(([k, v]) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('rowTutorial', '"done"'); if (v !== null) localStorage.setItem(k, v); } }, [KEY, seed]); await p.goto(url); await p.waitForSelector('#homePlay'); return p; };
+  const page = async (seed) => { const ctx = await b.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true }); const p = await ctx.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message)); await p.addInitScript(([k, v]) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('rowTutorial', '"done"'); sessionStorage.setItem('rowSplash', '1'); if (v !== null) localStorage.setItem(k, v); } }, [KEY, seed]); await p.goto(url); await p.waitForSelector('#homePlay'); return p; };
   const best = (p) => p.evaluate(() => JSON.stringify(__row.state.progress.best));
   const notice = async (p) => (await p.locator('#saveNotice').isVisible()) ? (await p.locator('#saveNotice').innerText()) : '';
 

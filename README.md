@@ -1,10 +1,10 @@
 # RIGHT OF WAY
 
-A deterministic, single-player traffic-rule puzzle: inspect a small road network, make a few rule
+A Nerd Fox Game Studio game. A deterministic, single-player traffic-rule puzzle: inspect a small road network, make a few rule
 changes, run the simulation, and see whether the network behaves as intended.
 Design: [docs/GDD.md](docs/GDD.md) - Architecture, decisions, risks: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - Evidence: [docs/TEST_REPORT.md](docs/TEST_REPORT.md)
 
-## Status: quality-gate build (0.16.0): verified engine, 12-level campaign, portrait-first planning UI (browser + Android APK)
+## Status: quality-gate build (0.17.0): verified engine, 12-level campaign, portrait-first planning UI (browser + Android APK)
 - Engine-independent deterministic simulation core with unit/property/integration tests and browser suites. Counts: run `npm run test:report` (unit/integration) and the `tools/*.cjs` suites (see `docs/TEST_REPORT.md`); those are the only authoritative sources.
 - **12 campaign levels** in four chapters (Foundations, Network thinking, Control mastery, Traffic crisis), generated from `tools/build-levels.mjs`; four further levels are built and validated but held back (`docs/CAMPAIGN.md`, `docs/DECISIONS.md` D5).
 - **Planning interaction:** tool tray, then target selection, then a bottom-sheet configuration with Apply/Cancel, then a plan summary with Edit/Remove, then RUN SIMULATION. Nothing enters the plan until Apply.
@@ -13,7 +13,7 @@ Design: [docs/GDD.md](docs/GDD.md) - Architecture, decisions, risks: [docs/ARCHI
 - **Not validated:** fun, intuitiveness and appeal (no human playtests yet), on-device Android behaviour, store release, CI on GitHub (workflow written, never run there).
 
 ## Screens
-Home, Campaign, Level briefing, Planning (with the configuration sheet), Simulation, Result (SUCCESS or PLAN FAILED), How to play, Settings, About and privacy. Specification: `SCREEN_DESIGN_SPEC.md`; images captured from the real build in `docs/mockups/`. Design system: `docs/DESIGN_SYSTEM.md`; tokens: `docs/design-tokens.json`.
+Studio opening screen (Nerd Fox Game Studio, once per launch, skippable), Home, Campaign, Level briefing, Planning (with the configuration sheet), Simulation, Result (SUCCESS or PLAN FAILED), How to play, Settings, About and privacy. Specification: `SCREEN_DESIGN_SPEC.md`; images captured from the real build in `docs/mockups/`. Design system: `docs/DESIGN_SYSTEM.md`; tokens: `docs/design-tokens.json`.
 
 ## Play
 Open `web/index.html` in a browser, or serve the `web/` folder over https (any static host) and use "Add to Home screen" in Android Chrome: it installs as an app and works fully offline (manifest + service worker; verified offline in headless Chromium).

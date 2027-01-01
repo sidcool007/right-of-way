@@ -5,7 +5,7 @@ const URL_ = 'file://' + path.resolve(__dirname, '../web/index.html'), OUT = pat
 (async () => {
   const b = await chromium.launch(); const c = await b.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 2, hasTouch: true }); const p = await c.newPage();
   const shot = async (n) => { await p.waitForTimeout(350); await p.screenshot({ path: `${OUT}/${n}.png` }); console.log('wrote', n); };
-  await p.addInitScript(() => { if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', '1'); localStorage.setItem('rowTutorial', '"done"'); } });
+  await p.addInitScript(() => { if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', '1'); localStorage.setItem('rowTutorial', '"done"'); sessionStorage.setItem('rowSplash', '1'); } });
   await p.goto(URL_); await p.waitForSelector('#homePlay'); await shot('01-home');
   await p.tap('#homeLevels'); await shot('02-campaign');
   await p.evaluate(() => __row.openBriefing(6)); await shot('03-briefing');

@@ -8,7 +8,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m);
   const b = await chromium.launch({ args: ['--enable-precise-memory-info', '--js-flags=--expose-gc'] });
   const ctx = await b.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, deviceScaleFactor: 2 });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-  await p.addInitScript(() => localStorage.setItem('rowTutorial', '"done"'));
+  await p.addInitScript(() => { localStorage.setItem('rowTutorial', '"done"'); sessionStorage.setItem('rowSplash', '1'); });
   const cdp = await ctx.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   // startup (throttled)
   const t0 = Date.now(); await p.goto(URL_, { waitUntil: 'load' }); await p.waitForSelector('#homePlay'); const startup = Date.now() - t0;

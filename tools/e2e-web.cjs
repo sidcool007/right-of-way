@@ -5,13 +5,14 @@ const URL_ = 'file://' + path.resolve(__dirname, '../web/index.html');
 const DATA = fs.readdirSync(path.resolve(__dirname, '../data/levels')).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.resolve(__dirname, '../data/levels', f), 'utf8'))).filter((l) => l.campaign.position !== null).sort((a, b) => a.campaign.position - b.campaign.position);
 const NLEV = DATA.length;
 let failed = 0, passed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? passed++ : failed++; };
-const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } catch (e) {} };
+const SEEN = () => { try { sessionStorage.setItem('rowSplash', '1'); } catch (e) {} };
+const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); sessionStorage.setItem('rowSplash', '1'); } catch (e) {} };
 const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${iv.target}`; const s = lv.segments.find((x) => x.id === iv.target); return `Road ${s.a}-${s.b}`; };
 
 (async () => {
   const b = await chromium.launch();
   const mk = async (opts = {}) => { const c = await b.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, ...opts }); const p = await c.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && p.errs.push(m.text())); return p; };
-  const fresh = async (opts, tut = true) => { const p = await mk(opts); if (tut) await p.addInitScript(TUT_DONE); await p.goto(URL_); await p.waitForSelector('#homePlay'); return p; };
+  const fresh = async (opts, tut = true) => { const p = await mk(opts); if (tut) await p.addInitScript(TUT_DONE); else await p.addInitScript(SEEN); await p.goto(URL_); await p.waitForSelector('#homePlay'); return p; };
   const view = (p) => p.evaluate(() => document.body.dataset.view);
   const open = async (p, idx) => { await p.evaluate((k) => __row.openBriefing(k), idx); await p.tap('#startBtn'); await p.waitForTimeout(60); };
   const tapNode = async (p, id) => { const [x, y] = await p.evaluate((n) => __row.pt(n), id); await p.touchscreen.tap(x, y); await p.waitForTimeout(60); };
@@ -37,6 +38,7 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
   ok((await small(p)).length === 0, `Home: every control is at least 44x44 (${JSON.stringify(await small(p))})`);
   const heroPx = await p.evaluate(() => { const cv = document.getElementById('heroCanvas'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4 * 211) if (d[i + 3] > 200) n++; return n; });
   ok(heroPx > 300, 'Home: the cropped live board is drawn');
+  ok(/Nerd Fox Game Studio/.test(await p.locator('#home .studio').innerText()), 'Home: the studio credit is shown');
   const q0 = await mk(); await q0.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; }); await q0.goto(URL_); await q0.waitForSelector('#homePlay');
   ok(await q0.locator('#storageNotice').isVisible(), 'Home: a blocked-storage notice is shown'); await q0.context().close();
 
@@ -236,7 +238,7 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
   p = await fresh({}, false); await p.tap('#homePlay'); await p.tap('#startBtn'); await p.tap('#tutSkip'); await p.waitForTimeout(60);
   ok(!(await p.locator('#banner').isVisible()) && (await p.evaluate(() => localStorage.getItem('rowTutorial'))) === '"done"', 'Tutorial: Skip ends it and remembers that');
   await p.context().close();
-  const rm = await mk({ reducedMotion: 'reduce' }); await rm.goto(URL_); await rm.waitForSelector('#homePlay'); await rm.tap('#homePlay'); await rm.tap('#startBtn'); await rm.waitForTimeout(100);
+  const rm = await mk({ reducedMotion: 'reduce' }); await rm.addInitScript(SEEN); await rm.goto(URL_); await rm.waitForSelector('#homePlay'); await rm.tap('#homePlay'); await rm.tap('#startBtn'); await rm.waitForTimeout(100);
   ok(await rm.evaluate(() => !!document.querySelector('.hintring') && getComputedStyle(document.querySelector('.hintring')).animationName === 'none'), 'Tutorial (reduced motion): the highlight is a static outline, not an animation');
   await rm.tap('#tutSkip'); await rm.tap('#run'); await rm.waitForTimeout(150);
   ok(await rm.evaluate(() => __row.state.anim && __row.state.anim.playing === false), 'Reduced motion: the simulation does not animate continuously (Step advances it)');
@@ -308,6 +310,26 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
     await q1.addInitScript(TUT_DONE); await q1.goto(URL_); await q1.waitForSelector('#homePlay'); await open(q1, 0); await applyUI(q1, DATA[0], DATA[0].referenceSolution[0]); await q1.tap('#run'); await q1.tap('#skip'); await q1.waitForTimeout(300);
     ok(reqs.length === 0 && q1.errs.length === 0, `Privacy: a complete journey (home, level, plan, run, result) makes 0 network requests (saw ${reqs.length}: ${reqs.slice(0, 2).join(', ')})`);
     ok(await q1.evaluate(() => !/(https?:)?\/\/(?!www\.w3\.org)[a-z0-9.-]+\.[a-z]{2,}\//i.test(document.documentElement.outerHTML.replace(/xmlns="[^"]*"/g, ''))), 'Privacy: the page source embeds no external URL'); await c.close(); }
+
+  // ================= 12c. Studio opening screen =================
+  { const sp = await mk(); await sp.goto(URL_); await sp.waitForSelector('#splash', { state: 'visible' });
+    ok((await view(sp)) === 'splash' && /NERD FOX\s*GAME STUDIO/i.test(await sp.locator('#splash h1').innerText()), 'Splash: a cold launch opens on the Nerd Fox Game Studio screen');
+    ok(/fox wearing round glasses/.test(await sp.locator('#foxMark').getAttribute('aria-label')) && (await sp.locator('#foxMark').getAttribute('role')) === 'img', 'Splash: the logo has a text alternative');
+    const sk = await sp.evaluate(() => { const r = document.getElementById('splashSkip').getBoundingClientRect(); return [r.width, r.height, r.bottom, innerHeight]; });
+    ok(sk[0] >= 44 && sk[1] >= 44 && sk[2] <= sk[3], 'Splash: Skip is at least 44x44 and on screen');
+    const t0 = Date.now(); await sp.waitForFunction(() => document.body.dataset.view === 'home', null, { timeout: 6000 }); const dt = Date.now() - t0;
+    ok(dt < 4500 && (await sp.evaluate(() => sessionStorage.getItem('rowSplash'))) === '1', `Splash: it advances to Home by itself (after about ${dt} ms) and records that it was shown`);
+    await sp.reload(); await sp.waitForSelector('#homePlay'); ok((await view(sp)) === 'home', 'Splash: shown once per launch (a reload in the same session goes straight to Home)');
+    ok(sp.errs.length === 0, 'Splash: no console errors'); await sp.context().close(); }
+  for (const [how, act] of [['a tap anywhere', (pg) => pg.touchscreen.tap(180, 300)], ['the Skip button', (pg) => pg.tap('#splashSkip')], ['Escape', (pg) => pg.keyboard.press('Escape')], ['Android Back', (pg) => pg.evaluate(() => window.__rowBack())]]) {
+    const sp = await mk(); await sp.goto(URL_); await sp.waitForSelector('#splash', { state: 'visible' }); await act(sp); await sp.waitForTimeout(120);
+    ok((await view(sp)) === 'home' && await sp.locator('#homePlay').isVisible(), `Splash: skipped by ${how}, landing on Home`); await sp.context().close(); }
+  { const sp = await mk({ reducedMotion: 'reduce' }); await sp.goto(URL_); await sp.waitForSelector('#splash', { state: 'visible' });
+    ok(await sp.evaluate(() => getComputedStyle(document.getElementById('foxMark')).animationName === 'none'), 'Splash (reduced motion): no animation');
+    const t1 = Date.now(); await sp.waitForFunction(() => document.body.dataset.view === 'home', null, { timeout: 4000 }); ok(Date.now() - t1 < 2500, 'Splash (reduced motion): shorter hold'); await sp.context().close(); }
+  { const sp = await mk({ viewport: { width: 667, height: 375 } }); await sp.goto(URL_); await sp.waitForSelector('#splash', { state: 'visible' });
+    const lm = await sp.evaluate(() => ['foxMark', 'splashTitle', 'splashSkip'].map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+    ok(lm.every(Boolean), 'Splash: logo, name and Skip all fit in landscape 667x375'); await sp.context().close(); }
 
   // ================= 13. Engine parity, golden hashes, compatibility, typography =================
   p = await fresh(); const golden = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../tests/golden/hashes.json'), 'utf8'));
