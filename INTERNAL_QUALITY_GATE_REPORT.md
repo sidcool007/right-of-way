@@ -127,7 +127,7 @@ Desktop Chromium, 4x CPU throttle, six-junction level with its reference plan: s
 - Road fill vs ground contrast 1.91:1 (documented exception).
 - Several levels have two winning sets, which limits solution variety.
 - `docs/PERFORMANCE.md` figures predate the 12-level set.
-- Stars are kept as defined by the engine's bonus goals; they are reported as "Bonus goals met: n of m".
+- Stars are kept as defined by the engine's bonus goals; the result screen shows one labelled line per star (1 star = level completed; stars 2 and 3 = the level's own tiered goals), so each star names what earned it.
 
 ## 13. Unverified claims
 

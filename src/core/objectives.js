@@ -28,7 +28,7 @@ function check(obj, result, level) {
     case 'max_wait':
       return { passed: result.metrics.maxWait <= obj.value, detail: `Longest single wait ${result.metrics.maxWait} (limit ${obj.value}).` };
     case 'interventions_at_most':
-      return { passed: result.metrics.interventionsUsed <= obj.value, detail: `${result.metrics.interventionsUsed} interventions used (limit ${obj.value}).` };
+      return { passed: result.metrics.interventionsUsed <= obj.value, detail: `${result.metrics.interventionsUsed} ${result.metrics.interventionsUsed === 1 ? 'change' : 'changes'} used (limit ${obj.value}).` };
     default:
       throw new Error(`Unknown objective type "${obj.type}" in level ${level.id}`);
   }

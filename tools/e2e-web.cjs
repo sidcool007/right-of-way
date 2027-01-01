@@ -129,7 +129,8 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
   ok((await view(p)) === 'result', 'Result: completion transitions to the result screen');
   const rt = await p.locator('#resultBody').innerText();
   ok(/^SUCCESS/.test(rt.trim()) && /Met:/.test(rt) && !/Not met/.test(rt) && /Steps: \d+\. Changes: 1 of 1/.test(rt), 'Result: explicit SUCCESS, a met/not-met checklist with values, steps and changes');
-  ok(/Bonus goals met: \d of \d/.test(rt) && !/better than target|\d+%/i.test(rt), 'Result: bonus goals are reported without invented percentages or "better than target"');
+  ok(/3 of 3 stars - new best/.test(rt) && /1 star:\s*Met|1 star: Earned/.test(rt) && /2 stars: Met/.test(rt) && /3 stars: Met/.test(rt) && /1 change used/.test(rt) && !/1 interventions/.test(rt), 'Result: one labelled line per star (1 = completed, 2 and 3 = the level\'s own goals) and correct grammar'),
+  ok(!/better than target|\d+%/i.test(rt), 'Result: no invented percentages or "better than target" claims');
   ok(await p.locator('#nextBtn').isVisible() && await p.locator('#retryBtn').isVisible() && await p.locator('#levelsBtn').isVisible(), 'Result: RETRY and LEVELS, and NEXT LEVEL because it is genuinely unlocked');
   ok((await view(p)) === 'result', 'Result: there is no automatic advance to the next level');
   ok((await p.locator('#announce').innerText()).includes('Success'), 'Result: success is announced');

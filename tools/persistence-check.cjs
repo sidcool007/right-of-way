@@ -50,7 +50,7 @@ const KEY = 'rowProgress', BK = 'rowProgressBackup';
   await build(); await p.tap('#run'); await p.tap('#skip'); await p.waitForTimeout(150);
   const stored = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   ok(stored.v === 3 && stored.best.L001.stars === 3 && stored.best.L001.ivs.length === 1 && stored.best.L001.changes === 1, 'solving a level stores the best result with its plan (schema v3)');
-  ok(/Bonus goals met: 2 of 2 \(3 of 3 stars\)/.test(await p.locator('#resultBody').innerText()), 'the result reports what was stored');
+  ok(/3 of 3 stars/.test(await p.locator('#resultBody').innerText()), 'the result reports what was stored');
   await p.tap('#retryBtn'); await p.getByRole('button', { name: /Remove Priority/ }).tap();
   ok(await p.locator('#loadBest').isVisible() && /Load my best plan/.test(await p.locator('#loadBest').innerText()), 'with an empty plan the saved best can be loaded ("Load my best plan")');
   await p.tap('#loadBest'); await p.waitForTimeout(80);

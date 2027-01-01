@@ -808,7 +808,7 @@ function check(obj, result, level) {
     case 'max_wait':
       return { passed: result.metrics.maxWait <= obj.value, detail: `Longest single wait ${result.metrics.maxWait} (limit ${obj.value}).` };
     case 'interventions_at_most':
-      return { passed: result.metrics.interventionsUsed <= obj.value, detail: `${result.metrics.interventionsUsed} interventions used (limit ${obj.value}).` };
+      return { passed: result.metrics.interventionsUsed <= obj.value, detail: `${result.metrics.interventionsUsed} ${result.metrics.interventionsUsed === 1 ? 'change' : 'changes'} used (limit ${obj.value}).` };
     default:
       throw new Error(`Unknown objective type "${obj.type}" in level ${level.id}`);
   }
@@ -1601,7 +1601,7 @@ function caption() {
   $('caption').innerHTML = `<b class="num">Step ${Math.min(s, total)} of ${total}</b> - ` + (evs.map((e) => (e.type === 'wait' ? describeWait(e) : e.type === 'arrive' ? `${vname(e.vehicle)} arrives` : e.type === 'deadlock' ? 'DEADLOCK' : '')).filter(Boolean).slice(0, 2).join(' - ') || 'moving');
 }
 function explainRun(L, res, ev) { // the first decisive failure (or the satisfied goals), grounded in the event trace
-  if (ev.valid) return `All main goals were met${ev.secondary.length ? `; bonus goals met: ${ev.secondary.filter((o) => o.passed).length} of ${ev.secondary.length}` : ''}.`;
+  if (ev.valid) return `Every goal was met, earning ${ev.stars} of 3 stars.`;
   if (res.outcome === 'deadlock') return `The run ended in a deadlock at step ${res.steps}: ${(res.stuck || []).map(vname).join(', ')} were waiting on each other and nothing could move.`;
   const fo = ev.primary.find((o) => !o.passed); let vid = null;
   const spec = L.objectives.primary[ev.primary.indexOf(fo)];
@@ -1631,13 +1631,17 @@ function finish() {
 }
 function renderResult(ev, res, improved) {
   const L = level(), i = state.levelIdx, tries = state.progress.attempts[L.id] || 0, next = i + 1 < LEVELS.length ? i + 1 : null, canNext = ev.valid && next !== null && unlocked(next);
-  const lines = (ev.valid ? ev.primary.concat(ev.secondary) : ev.primary).map((o) => `<li class="${o.passed ? 'met' : 'unmet'}">${ico(o.passed ? 'check' : 'x')}<span><b>${o.passed ? 'Met' : 'Not met'}:</b> ${vtext(o.detail)}</span></li>`).join('');
+  const li = (o, label) => `<li class="${o.passed ? 'met' : 'unmet'}">${ico(o.passed ? 'check' : 'x')}<span><b>${label ? `${label}: ` : ''}${o.passed ? 'Met' : 'Not met'}:</b> ${vtext(o.detail)}</span></li>`;
+  const lines = ev.primary.map((o) => li(o, '')).join('');
+  // one line per star: 1 star = the level is completed; stars 2 and 3 come from the level's own tiered goals, so the player sees exactly what earned each
+  const starLines = `<li class="${ev.valid ? 'met' : 'unmet'}">${ico(ev.valid ? 'check' : 'x')}<span><b>1 star:</b> ${ev.valid ? 'Earned' : 'Not earned'}: every goal above is met.</span></li>` + [2, 3].map((t) => ev.secondary.filter((o) => o.objective.tier === t).map((o) => li(o, `${t} stars`)).join('')).join('');
   const noRoute = res.vehicles.filter((v) => v.failReason === 'no_route').map((v) => `${vname(v.id)} has no legal route`).join(', ');
   $('resultBody').innerHTML = `<div class="rhead ${ev.valid ? 'win' : 'lose'}">${ico(ev.valid ? 'check' : 'x')}<h1 id="resultTitle" tabindex="-1">${ev.valid ? 'SUCCESS' : 'PLAN FAILED'}</h1></div>
     <p class="muted" style="margin:0 0 12px">Level ${i + 1} - ${L.title}</p>
-    <div class="card"><h2>Goals</h2><ul class="checklist">${lines}</ul>${ev.valid ? '' : '<p class="muted" style="margin-top:8px">Bonus goals are judged once the main goals are met.</p>'}</div>
+    <div class="card"><h2>Goals</h2><ul class="checklist">${lines}</ul></div>
+    <div class="card"><h2>${ev.valid ? `${ev.stars} of 3 stars${improved ? ' - new best' : ''}` : 'Stars'}</h2>${ev.valid ? `<ul class="checklist">${starLines}</ul>` : '<p class="muted" style="margin:0">Stars are awarded once every goal above is met.</p>'}</div>
     <div class="card"><h2>What happened</h2><p>${explainRun(L, res, ev)}${noRoute ? ` ${noRoute}.` : ''}</p></div>
-    <div class="card"><h2>This run</h2><p class="num">Steps: ${res.steps}. Changes: ${state.ivs.length} of ${budget()}. Total waiting: ${res.metrics.totalDelay}.${ev.valid ? ` Bonus goals met: ${ev.secondary.filter((o) => o.passed).length} of ${ev.secondary.length} (${ev.stars} of 3 stars)${improved ? ', a new best' : ''}.` : ''}</p></div>
+    <div class="card"><h2>This run</h2><p class="num">Steps: ${res.steps}. Changes: ${state.ivs.length} of ${budget()}. Total waiting: ${res.metrics.totalDelay}.</p></div>
     ${ev.valid ? '' : `<div class="card"><h2>Hint ${Math.min(tries, 3)} of 3</h2><p>${vtext(L.hints[Math.min(tries, 3) - 1])}</p></div>`}`;
   $('resultFoot').innerHTML = `${canNext ? '<button id="nextBtn" class="primary">NEXT LEVEL</button>' : ''}<div class="pair"><button id="retryBtn" ${canNext ? '' : 'class="primary"'}>RETRY</button><button id="levelsBtn">LEVELS</button></div>${!ev.valid && next !== null && tries >= 3 && !isSolved(L.id) ? `<p class="muted" style="margin:0;font-size:13px">Stuck? Level ${next + 1} is unlocked: you can come back to this one.</p>` : ''}`;
   if (!canNext) { $('retryBtn').classList.add('primary'); }
