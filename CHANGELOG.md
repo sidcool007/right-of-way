@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.0 (branch quality-gate) - internal quality gate
+- **Engine/contracts:** replay verification re-checks format, simVersion, level, fingerprint, interventions, events hash, outcome and steps and never throws (18 stable error codes); strict versioned level schema with stable issue codes; signal groups must cover every approach; exhaustive intervention search returns SOLVED / UNSOLVABLE / INCOMPLETE; independent geometric conflict matrix (264 ordered movement pairs); 12,010 seeded property scenarios including deadlock and step-limit paths.
+- **Content:** 12-level campaign in four chapters (`docs/CAMPAIGN.md`), level text consistency tests, L001/L002 text corrected, four levels held back (`docs/DECISIONS.md`).
+- **UI:** portrait-first navy/amber redesign with the tray, target, sheet, plan-summary flow; separate Campaign, Briefing and Result screens; Inter replaces Fredoka/Nunito; design tokens with contrast checks; confetti removed.
+- **Saves:** loading never discards silently: the original is kept under `rowProgressBackup`, only bad entries are skipped, the player is told.
+- **Tooling:** e2e 410 checks, axe 19 states, persistence 46 checks, stability and PWA suites rewritten for the new UI.
+- **Not done:** human playtests, physical-device tests, CI run on GitHub.
+
 ## 0.15.0 (branch quality/pre-playtest-9-plus) - full visual overhaul: "sunny toy city"
 Owner feedback: the dark, flat UI was "not at all appealing" and the moving arrows did not help. Everything the player sees was redesigned; the engine, levels and rules are unchanged.
 - **Board:** bright diorama (lawn, buildings, trees), curbed two-lane roads, zebra crossings, stop lines, real signs (yellow priority diamond + gold edge paint; blue one-way + red no-entry + painted arrows), traffic-light heads, stone gate pads.

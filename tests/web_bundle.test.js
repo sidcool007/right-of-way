@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync, readdirSync } from 'node:fs';
-import { coreBundle } from '../tools/build-web.mjs';
+import { coreBundle, buildHtml, buildSw } from '../tools/build-web.mjs';
 import { simulate } from '../src/core/simulation.js';
 
 const dir = new URL('../data/levels/', import.meta.url);
@@ -24,6 +24,9 @@ test('browser bundle runs the same engine: identical event hashes on every campa
 test('committed web/index.html is up to date with sources', () => {
   const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
   assert.ok(html.includes(coreBundle), 'web/index.html is stale: run `npm run build:web`');
+  // whole-file comparison: also catches edits to web/app.js, web/art.js, web/template.html or the fonts that were not rebuilt
+  assert.equal(html, buildHtml(), 'web/index.html differs from a fresh canonical build (app.js, art.js, template or fonts changed?): run `npm run build:web`');
+  assert.equal(readFileSync(new URL('../web/sw.js', import.meta.url), 'utf8'), buildSw(html), 'web/sw.js differs from a fresh canonical build: run `npm run build:web`');
 });
 
 test('PWA: manifest is valid, icons exist with the declared sizes, service worker cache version tracks index.html', async () => {

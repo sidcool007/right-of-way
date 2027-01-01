@@ -1,4 +1,4 @@
-# Level audit of the sixteen shipped levels (Phase 3, task 4.2)
+# Level audit of the sixteen built levels (twelve are in the shipped campaign; see docs/CAMPAIGN.md) (Phase 3, task 4.2)
 
 Generated with `node tools/audit-levels.mjs --md` (below) and then interpreted. The audit uses **only the complete legal intervention space**; the reference
 solutions are not consulted. Blind-guess odds are a diagnostic of search-space shape, **not** player difficulty. Regression: `tests/level_audit.test.js`.

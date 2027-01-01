@@ -4,15 +4,16 @@ A deterministic, single-player traffic-rule puzzle: inspect a small road network
 changes, run the simulation, and see whether the network behaves as intended.
 Design: [docs/GDD.md](docs/GDD.md) - Architecture, decisions, risks: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - Evidence: [docs/TEST_REPORT.md](docs/TEST_REPORT.md)
 
-## Status: Milestones 1-3 implemented (core, rule interaction, sixteen levels) + mobile-first game (browser + Android APK)
-- Engine-independent simulation core with unit/integration tests and a mobile end-to-end suite. Current counts: run `npm run test:report -- --e2e` (the only authoritative source).
-- Sixteen handcrafted levels in two chapters ('Foundations' and 'Network thinking') (priority, one-way, signal timing, combined, multi-objective) with a smooth difficulty ramp, each machine-verified.
-- **Playable browser prototype:** open `web/index.html` (single file, no server, works offline, works in Android Chrome).
-- **Android APK:** buildable and statically verified; not yet run on a device.
-- **Not done:** human playtests (the key unproven claim), on-device Android testing, engine decision (Godot spike), store release.
+## Status: quality-gate build (0.16.0): verified engine, 12-level campaign, portrait-first planning UI (browser + Android APK)
+- Engine-independent deterministic simulation core with unit/property/integration tests and browser suites. Counts: run `npm run test:report` (unit/integration) and the `tools/*.cjs` suites (see `docs/TEST_REPORT.md`); those are the only authoritative sources.
+- **12 campaign levels** in four chapters (Foundations, Network thinking, Control mastery, Traffic crisis), generated from `tools/build-levels.mjs`; four further levels are built and validated but held back (`docs/CAMPAIGN.md`, `docs/DECISIONS.md` D5).
+- **Planning interaction:** tool tray, then target selection, then a bottom-sheet configuration with Apply/Cancel, then a plan summary with Edit/Remove, then RUN SIMULATION. Nothing enters the plan until Apply.
+- **Playable browser build:** open `web/index.html` (single file, no server, works offline, works in Android Chrome).
+- **Android APK:** buildable SDK-free and statically self-audited; **not run on a physical device**.
+- **Not validated:** fun, intuitiveness and appeal (no human playtests yet), on-device Android behaviour, store release, CI on GitHub (workflow written, never run there).
 
 ## Screens
-Home (Continue/Play, Levels, How the rules work, Settings, About & privacy) - Chapters/level select - the game (board, rule panel, Run bar; sheets for briefing, results, settings) - Help - About. Design: `docs/DESIGN_SYSTEM.md` (sunny toy-city art direction), assets and licences: `docs/ASSETS.md`.
+Home, Campaign, Level briefing, Planning (with the configuration sheet), Simulation, Result (SUCCESS or PLAN FAILED), How to play, Settings, About and privacy. Specification: `SCREEN_DESIGN_SPEC.md`; images captured from the real build in `docs/mockups/`. Design system: `docs/DESIGN_SYSTEM.md`; tokens: `docs/design-tokens.json`.
 
 ## Play
 Open `web/index.html` in a browser, or serve the `web/` folder over https (any static host) and use "Add to Home screen" in Android Chrome: it installs as an app and works fully offline (manifest + service worker; verified offline in headless Chromium).

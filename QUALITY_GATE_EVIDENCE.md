@@ -23,3 +23,16 @@ Started 2027-01-01 (UTC). Every claim here cites a command that was actually run
 | Lint / static analysis | - | NOT AVAILABLE | no linter configured in the repository (no ESLint config, no Gradle project: the APK is built by a custom SDK-free script) | - |
 
 Notes found while recording: `tools/update-golden.mjs` ignores `--check` (it rewrites the file; here the rewrite was byte-identical). Golden hashes are verified by the unit tests, not by that flag.
+
+## 2. Documentation drift (brief section 16), re-checked 2027-01-01
+| Drift item in the brief | Finding on this branch | Action |
+|---|---|---|
+| README 54 tests vs report 50 | README no longer states a count; counts come from `node tools/test-report.mjs` (373 today) | none needed |
+| README six levels vs seven files | Superseded: 16 level files, 12 in the shipped campaign (`docs/CAMPAIGN.md`) | README and changelog updated |
+| Architecture milestone refers to six levels | No such statement remains (grep) | none needed |
+| `KNOWN_ISSUES.md` says migration is absent | True drift: migration v1 to v3 exists | corrected; covered by `tools/persistence-check.cjs` |
+| Additional drift found | `docs/TEST_REPORT.md` said "as of 0.6.0, seven levels"; `docs/DESIGN_SYSTEM.md`, `docs/ASSETS.md` described the old toy-city fonts | rewritten / updated |
+| Historical documents | `docs/BASELINE.md`, `docs/LEVEL_AUDIT.md`, `docs/PLAYER_STUDY.md`, `docs/PERFORMANCE.md` describe earlier states (16 levels, toy-city) | kept as dated history; PERFORMANCE.md figures were measured on the 16-level set and are not re-measured here |
+
+## 3. After the quality-gate changes (2027-01-01)
+See `docs/TEST_REPORT.md` for commands and results. Tool defect found and fixed while recording: the bundle freshness test compared only the embedded core, so an edit to `web/app.js` without a rebuild passed; it now compares the whole page and service worker byte for byte.

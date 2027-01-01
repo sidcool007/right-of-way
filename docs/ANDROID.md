@@ -40,3 +40,17 @@ bridge contract (`RowNative.vibrate`, `__rowBack`) in a real browser.
 - Behaviour depends on the phone's Android System WebView version (Android 7.0+ is the floor; update WebView on old phones).
 - Signed with the v2 scheme only (valid for Android 7.0+, which is minSdk). The bundled old `apksig` cannot produce v1 signatures on JDK 21.
 - Launcher icon is a legacy square icon (no adaptive/themed icon yet). No tablet-specific or foldable testing. No Play-style crash reporting (by design: no telemetry).
+
+## Quality-gate status (0.16.0, 2027-01-01)
+| Brief item | Status | Evidence / reason |
+|---|---|---|
+| Application ID | `app.rightofway.game` (set in `AndroidManifest.xml`); whether it is the final production identity is an owner decision | not verified as deliberate by the owner |
+| Version name/code | 0.16.0 / 1600 | build self-audit |
+| Permissions | exactly VIBRATE; no INTERNET | build self-audit, `tests/android_static.test.js` |
+| Back button on every screen and dialog | wired: `MainActivity.onBackPressed` calls `window.__rowBack()`; order dialog, targeting, running, screen, Home; e2e covers the function | covered in the browser, NOT VERIFIED on a device |
+| Launcher icon | legacy PNG icons in five densities | adaptive icons: NOT DONE |
+| Splash screen | none | NOT DONE |
+| Offline launch and gameplay | verified in headless Chromium (`tools/pwa-check.cjs`) and the page makes 0 network requests (e2e) | NOT VERIFIED on a device |
+| Pause/resume, process recreation | saves are written at each result; recovery tested in the browser | NOT VERIFIED on a device |
+| Signed release build | NOT AVAILABLE: no signing configuration supplied. The APK is debug-signed and for testing only | next action: owner supplies a keystore via the documented command |
+| Physical-device test and device performance | NOT VERIFIED | no hardware here |

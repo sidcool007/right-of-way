@@ -35,4 +35,4 @@
 - Colour-blind simulation and screen-reader (TalkBack) runs were not performed; accessibility is by construction (shapes + labels, list alternative, aria), not by test with assistive tech.
 - Layouts checked in headless Chromium at 320x568, 360x740, 390x844, 768x1024, 844x390 and 1280x720; no real low-end device or browser other than Chromium.
 - Replay stores the full event stream (no compaction); no in-app replay export/share.
-- A level cannot be shared/linked; progress is per-browser localStorage (versioned, no migration code yet).
+- A level cannot be shared/linked; progress is per-browser localStorage (schema v3; v1 and v2 saves migrate deterministically and idempotently; unreadable saves are kept under `rowProgressBackup` and the player is told; tested in `tools/persistence-check.cjs`).

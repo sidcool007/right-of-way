@@ -4,7 +4,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, 'quality/**']
+    branches: [main, 'quality/**', quality-gate]
 permissions:
   contents: read
 concurrency:
@@ -38,6 +38,15 @@ jobs:
         run: |
           npm run build:web
           git diff --exit-code -- web/index.html web/sw.js
+      - name: Bundle is reproducible (two builds are byte-identical)
+        run: |
+          npm run build:web
+          sha256sum web/index.html web/sw.js > /tmp/a.sha
+          npm run build:web
+          sha256sum web/index.html web/sw.js > /tmp/b.sha
+          diff /tmp/a.sha /tmp/b.sha
+      - name: Design tokens meet contrast requirements (node tools/contrast.mjs)
+        run: node tools/contrast.mjs
       - name: Level design records are up to date (node tools/gen-level-records.mjs --check)
         run: node tools/gen-level-records.mjs --check
 
@@ -74,6 +83,9 @@ jobs:
           path: |
             e2e.log
             pwa.log
+            persistence.log
+            perf.log
+            stability.log
             a11y.log
           retention-days: 14
 

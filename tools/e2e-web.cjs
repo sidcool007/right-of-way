@@ -302,6 +302,12 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
   ok(/Road network for First Junction: 1 junction/.test(await p.locator('#map').getAttribute('aria-label')), 'Board: the canvas has a descriptive accessible name (and the text view lists the same information)');
   await p.context().close();
 
+  // ================= 12b. Privacy: a full journey makes no network request at all =================
+  { const c = await b.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true }); const q1 = await c.newPage(); q1.errs = []; q1.on('pageerror', (e) => q1.errs.push(e.message)); const reqs = []; q1.on('request', (r) => { if (!/^(file|data|blob|about):/.test(r.url())) reqs.push(r.url()); });
+    await q1.addInitScript(TUT_DONE); await q1.goto(URL_); await q1.waitForSelector('#homePlay'); await open(q1, 0); await applyUI(q1, DATA[0], DATA[0].referenceSolution[0]); await q1.tap('#run'); await q1.tap('#skip'); await q1.waitForTimeout(300);
+    ok(reqs.length === 0 && q1.errs.length === 0, `Privacy: a complete journey (home, level, plan, run, result) makes 0 network requests (saw ${reqs.length}: ${reqs.slice(0, 2).join(', ')})`);
+    ok(await q1.evaluate(() => !/(https?:)?\/\/(?!www\.w3\.org)[a-z0-9.-]+\.[a-z]{2,}\//i.test(document.documentElement.outerHTML.replace(/xmlns="[^"]*"/g, ''))), 'Privacy: the page source embeds no external URL'); await c.close(); }
+
   // ================= 13. Engine parity, golden hashes, compatibility, typography =================
   p = await fresh(); const golden = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../tests/golden/hashes.json'), 'utf8'));
   const inB = await p.evaluate(() => ({ version: SIM_VERSION, hashes: Object.fromEntries(LEVELS.map((l) => [l.id, { baseline: simulate(l, []).hash, reference: simulate(l, l.referenceSolution).hash }])) }));

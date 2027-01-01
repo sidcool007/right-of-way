@@ -14,11 +14,13 @@ const bundle = `${coreBundle}\n// ---- art.js\n${read('web/art.js')}\n// ---- ap
 const FONTS = [['Inter', 500, 'Inter-500'], ['Inter', 700, 'Inter-700']];
 const fontCss = FONTS.map(([fam, w, f]) => `@font-face{font-family:'${fam}';font-weight:${w};font-style:normal;font-display:swap;src:url(data:font/woff2;base64,${readFileSync(new URL(`web/fonts/${f}.woff2`, root)).toString('base64')}) format('woff2')}`).join('\n');
 if (/<\/script>/i.test(bundle)) throw new Error('bundle contains </script>');
+// Canonical full-page and service-worker builders: the writer below and tests/web_bundle.test.js both use these, so a stale committed file is detectable byte for byte.
+export const buildHtml = () => read('web/template.html').replace('/*__FONTS__*/', () => fontCss).replace('/*__BUNDLE__*/', () => bundle);
+export const buildSw = (html) => read('web/sw.template.js').replace('__VERSION__', fnv1a(html));
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
-  writeFileSync(new URL('web/index.html', root), read('web/template.html').replace('/*__FONTS__*/', () => fontCss).replace('/*__BUNDLE__*/', () => bundle));
-  const html = read('web/index.html');
-  const version = fnv1a(html);
-  writeFileSync(new URL('web/sw.js', root), read('web/sw.template.js').replace('__VERSION__', version));
-  console.log(`wrote web/sw.js (cache row-${version})`);
+  const html = buildHtml();
+  writeFileSync(new URL('web/index.html', root), html);
+  writeFileSync(new URL('web/sw.js', root), buildSw(html));
+  console.log(`wrote web/sw.js (cache row-${fnv1a(html)})`);
   console.log(`wrote web/index.html (${bundle.length} bytes, ${levels.length} levels)`);
 }

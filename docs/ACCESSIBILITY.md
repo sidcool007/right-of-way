@@ -31,3 +31,8 @@ Target: WCAG 2.2 AA for the applicable criteria of a game UI. Evidence below is 
 - **Contrast:** body text `#1d2a44` / secondary `#4a5c7d` on white, primary button text `#06361b` on `#36c56e`; status text `#14683a` / `#c62f36` on their tinted pills.
 - **Motion:** `prefers-reduced-motion` = no confetti, no pop/slide animations, static Home city, step-by-step playback.
 - **Still unverified:** TalkBack/VoiceOver on a device, large system font scaling, a colour-blind (deuteranopia/protanopia) simulation of the vehicle palette (mitigated by numbers and shapes, not yet reviewed).
+
+## Update: portrait navy/amber UI (0.16.0)
+Automated: axe-core (WCAG 2.2 AA plus best-practice) over 19 states including planning, target selection, both configuration-sheet states, result screens, tutorial, landscape and a 180 CSS px wide (about 200% zoom equivalent) layout: 0 serious/critical (`tools/a11y-check.cjs`).
+Covered by the e2e suite (`tools/e2e-web.cjs`): every control at least 44x44 on every screen and at 7 viewports; Tab stays inside open dialogs; Escape closes a sheet and returns focus to the tool or the row's Edit button; inert page behind dialogs; scroll regions are keyboard-focusable; announcements for apply/remove/result; "Board as text" lists junctions, vehicles with routes, legal interventions and the plan; reduced motion makes the tutorial highlight static and playback manual.
+**Not verified:** any real screen reader (TalkBack, VoiceOver, NVDA) and any physical device. Those remain manual checks.
