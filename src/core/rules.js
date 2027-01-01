@@ -118,3 +118,10 @@ export function applyInterventions(level, interventions = []) {
   });
   return { errors, allowedDirs: state.allowedDirs, priority: state.priority, signals: state.signals, used: interventions.length };
 }
+
+/** Canonical form of an intervention list: sorted by type then target, params keys sorted. The same plan always normalises to the same JSON. */
+export function normalizeInterventions(interventions) {
+  const sortKeys = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]])) : o);
+  return [...interventions].map((iv) => ({ type: iv.type, target: iv.target, params: sortKeys(iv.params) }))
+    .sort((a, b) => (a.type < b.type ? -1 : a.type > b.type ? 1 : a.target < b.target ? -1 : a.target > b.target ? 1 : 0));
+}
