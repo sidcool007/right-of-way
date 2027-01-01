@@ -282,8 +282,8 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
     const sh = await p.evaluate(() => { const r = document.querySelector('#cfg .box').getBoundingClientRect(), bx = document.querySelector('#cfg .box'); return { t: r.top, b: r.bottom, ih: innerHeight, sc: bx.scrollHeight > bx.clientHeight }; });
     ok(sh.t >= -1 && sh.b <= sh.ih + 1, `${nm}: the configuration sheet stays inside the viewport${sh.sc ? ' (scrolls internally)' : ''}`);
     await p.getByRole('radio', { name: '1 step', exact: true }).tap(); await p.getByRole('radio', { name: 'Vertical roads', exact: true }).tap();
-    await p.evaluate(() => document.getElementById('cfgApply').scrollIntoView({ block: 'nearest' })); const ab = await p.evaluate(() => { const a = document.getElementById('cfgApply').getBoundingClientRect(); return a.top >= 0 && a.bottom <= innerHeight + 1; });
-    ok(ab, `${nm}: Apply can be reached and is on screen`);
+    const ab = await p.evaluate(() => { const vis = (id) => { const a = document.getElementById(id).getBoundingClientRect(); return a.top >= 0 && a.bottom <= innerHeight + 1 && a.width >= 44 && a.height >= 44; }; return vis('cfgApply') && vis('cfgCancel'); });
+    ok(ab, `${nm}: Apply and Cancel are on screen without scrolling (at least 44x44)`);
     await p.tap('#cfgApply'); await p.waitForTimeout(60);
     const kept = await plan(p);
     await p.setViewportSize({ width: h, height: w }); await p.waitForTimeout(250);

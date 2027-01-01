@@ -98,3 +98,24 @@ Daily Puzzle (and its notification dot), Challenges, Achievements, Profile and S
 
 ## Studio opening screen (added after the eight-screen set)
 Nerd Fox Game Studio mark (original fox-with-glasses vector) and wordmark on the navy background, centred; a 44 px+ Skip control at the bottom. Shown once per launch (session flag `rowSplash`), holds 2.6 s (1.4 s and no animation under reduced motion), skipped by tap, Skip, Escape or Android Back, then Home. Capture: `docs/mockups/00-studio-splash.png`. The logo has a text alternative; the visible wordmark is the page's h1.
+
+## Element classification (every screen element belongs to exactly one class)
+| Class | Meaning | Elements |
+|---|---|---|
+| **Existing functionality** (preserved) | Was in the game before the redesign and is evaluated by the engine or stored by the app | Tool tray of legal interventions and budget; plan summary; Run, Pause/Resume, speed, Step, Skip; goal checklist and failure explanation; Retry, Levels, Next (only when unlocked); three-step hint ladder; personal best and "Load my best plan"; Continue; campaign lock/unlock including the three-failures unlock; Settings (sound, vibration, replay guided level, reset saved progress); How to play; About and privacy |
+| **Approved enhancement** (implemented) | New behaviour or presentation that uses only real game data | Explicit target-selection state; bottom-sheet configuration with an accurate target diagram; preview of the draft on the board; Edit and Remove per plan row; inline rejection reasons; "Board as text"; per-star result lines (tiers come from level data); tutorial Back/Next/Skip; studio opening screen; per-level briefing screen; adaptive Android icon |
+| **Visual-only concept** (must not be implemented) | Appeared in the supplied mockup but has no game behind it | Daily Puzzle and its dot, Challenges, Achievements, Profile and Stats icons, bottom navigation to those, city photograph behind chapters, currency and reward badges, invented star totals such as "15 / 18", "better than target" claims |
+| **Deferred feature** (excluded from this release) | Possible later, needs a separate product decision | A 50-level campaign; a Progress screen (D7: the persisted data is already shown on Home and Campaign); daily/weekly infrastructure; accounts, cloud sync, leaderboards; sharing; ads and purchases; analytics; level editor; the four built but held-back levels (D5) |
+
+## Measurable acceptance evidence for Planning and Configuration
+| Criterion | How it is measured | Where the evidence is |
+|---|---|---|
+| Whole board visible, at least 220 px wide in portrait (150 px in landscape), inside the viewport | geometry assertion on `#map` at 7 viewports and 4 levels | `tools/e2e-web.cjs` section 11 |
+| No overlapping regions, no page scroll during play | pairwise bounding-box overlap test; document scroll size | same |
+| RUN SIMULATION fully on screen | bounding box inside viewport | same |
+| Every control at least 44x44 CSS px | measured for every visible button, radio and summary on each screen | same, plus one check per screen |
+| Configuration sheet inside the viewport, Apply and Cancel visible without scrolling | bounding boxes after opening the tallest sheet (signal) | same |
+| Plan, preview, apply, cancel, edit, remove, budget, rejection | real taps through the UI | e2e sections 4 and 7 |
+| State is not colour alone | selected = check mark plus amber outline plus `aria-checked`; pass/fail = icon plus word | e2e and axe |
+| Screenshots at each required size | `tools/capture-evidence.cjs` writes Planning (level 12) and the signal sheet at 360x800, 375x812, 390x844, 412x915, 430x932, 667x375, 844x390 | `docs/evidence/viewports/` (14 images) |
+| Approval | no independent reviewer exists: this spec and these measurements are a self-review and stay UNVERIFIED until a person signs them off | `INTERNAL_QUALITY_GATE_REPORT.md` section 6 |

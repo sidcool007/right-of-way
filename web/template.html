@@ -114,6 +114,11 @@ details summary { cursor:pointer; min-height:44px; display:flex; align-items:cen
 /* sheets */
 .sheet { position:fixed; inset:0; z-index:10; display:none; align-items:flex-end; justify-content:center; background:rgba(11,18,32,.62); }
 .sheet .box { background:var(--surface2); border:1px solid var(--line-strong); border-bottom:0; border-radius:var(--r3) var(--r3) 0 0; padding:var(--s4) var(--s4) max(var(--s4), env(safe-area-inset-bottom)); width:min(560px,100%); max-height:88vh; max-height:88dvh; overflow-y:auto; }
+/* configuration sheet: header and Apply/Cancel stay on screen; only the option list scrolls (short landscape screens must never hide Apply) */
+#cfg .box { display:flex; flex-direction:column; overflow:hidden; }
+#cfg .cfghead, #cfg .cfgerr, #cfg .cfgacts { flex:none; }
+#cfg .opts { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+#cfg .opts:focus-visible { outline:3px solid var(--accent); outline-offset:-3px; }
 .sheet h2 { font-size:20px; } .sheet .sub { color:var(--text2); font-size:14px; margin:var(--s1) 0 var(--s3); }
 .cfghead { display:flex; gap:var(--s3); align-items:flex-start; } .cfghead canvas { flex:none; border-radius:var(--r1); border:1px solid var(--line-strong); background:var(--board-ground); }
 .opts { display:flex; flex-direction:column; gap:var(--s2); margin:var(--s3) 0; } .optgroup { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--text2); margin-top:var(--s2); }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.1 (branch quality-gate) - review follow-up
+- **Configuration sheet:** header and Apply/Cancel are pinned; only the option list scrolls, so Apply is never below the fold on short landscape screens (found from the new per-viewport screenshots; the test now requires Apply and Cancel visible without scrolling).
+- **Evidence:** `docs/evidence/viewports/` (Planning and the signal sheet at all seven required sizes, `tools/capture-evidence.cjs`); `SCREEN_DESIGN_SPEC.md` gains the four-way element classification and a measurable acceptance table.
+
 ## 0.17.0 (branch quality-gate) - studio opening screen and release pass
 - **Studio opening screen:** Nerd Fox Game Studio (original fox-with-glasses mark and wordmark), shown once per launch, auto-advances after 2.6 s (1.4 s and static under reduced motion), skipped by tap, Skip button, Escape or Android Back; axe-checked in its settled state.
 - Result screen: separate Goals and Stars cards with one line per star; Android adaptive icon and navy launch theme (see 0.16.0 notes below, which were written before these landed).

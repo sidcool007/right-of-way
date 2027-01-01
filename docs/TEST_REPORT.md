@@ -1,4 +1,4 @@
-# Test report and acceptance evidence (0.17.0, branch quality-gate)
+# Test report and acceptance evidence (0.17.1, branch quality-gate)
 
 Run on 2027-01-01 (UTC) in the build container: Linux 6.18, node v22.24.0, Python 3.13, Chromium (pre-installed) with Playwright 1.63.0, axe-core 4.14.1. Every line below is the output of the command beside it; counts are not copied from memory. The authoritative per-run count comes from the command itself.
 
@@ -15,7 +15,7 @@ Run on 2027-01-01 (UTC) in the build container: Linux 6.18, node v22.24.0, Pytho
 | Engine performance | `node --expose-gc tools/perf-check.mjs` | all budgets pass (200-vehicle run 6.5 ms; full search of L016 1,051 ms; no heap growth over 3,000 runs) |
 | Bundle | `node tools/build-web.mjs` twice, sha256 compare | byte-identical; `tests/web_bundle.test.js` compares the whole committed page and service worker with a fresh canonical build and fails on a deliberate mismatch (demonstrated) |
 | Design contrast | `node tools/contrast.mjs` | all declared pairs pass (road vs ground 1.91:1 is a documented exception) |
-| Android debug build | `python3 -I android/build_apk.py` | OK, self-audit passes (permissions exactly VIBRATE, version 0.17.0 / code 1700, bundled game identical to tested page) |
+| Android debug build | `python3 -I android/build_apk.py` | OK, self-audit passes (permissions exactly VIBRATE, version 0.17.1 / code 1701, bundled game identical to tested page) |
 
 ## Not run, and why
 - Physical Android device, real screen readers, human playtests: no hardware or people in this environment.

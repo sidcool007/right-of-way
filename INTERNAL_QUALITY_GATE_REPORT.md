@@ -113,7 +113,7 @@ Desktop Chromium, 4x CPU throttle, six-junction level with its reference plan: s
 
 - Web: single-file bundle is byte-identical across two builds; the browser engine's event hashes equal the Node golden hashes for all 12 levels (e2e).
 - PWA: `tools/pwa-check.cjs` passes (offline repeat launch, a level runs offline, update build works offline, cache recovery). Manifest theme and background equal the page meta.
-- Android (`docs/ANDROID.md`, status table): debug build OK, version 0.17.0 / 1700, permissions exactly VIBRATE, bundled game identical to the tested page. **Added after this report's first version:** adaptive icon and navy launch theme (packaging verified with `aapt2`; appearance on a real launcher NOT VERIFIED). **Open:** application ID `app.rightofway.game` not confirmed by the owner; APK is debug-signed; signed release NOT AVAILABLE (no keystore supplied); not installed on a device; pause/resume and process recreation NOT VERIFIED on a device. These are the brief's release-identity hard stops.
+- Android (`docs/ANDROID.md`, status table): debug build OK, version 0.17.1 / 1701, permissions exactly VIBRATE, bundled game identical to the tested page. **Added after this report's first version:** adaptive icon and navy launch theme (packaging verified with `aapt2`; appearance on a real launcher NOT VERIFIED). **Open:** application ID `app.rightofway.game` not confirmed by the owner; APK is debug-signed; signed release NOT AVAILABLE (no keystore supplied); not installed on a device; pause/resume and process recreation NOT VERIFIED on a device. These are the brief's release-identity hard stops.
 
 ## 11. CI results
 
