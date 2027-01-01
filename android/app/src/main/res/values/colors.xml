@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- values mirror docs/design-tokens.json: bg, surface1, accent -->
+    <color name="row_bg">#0b1220</color>
+    <color name="row_surface">#111a2e</color>
+    <color name="row_accent">#ffb020</color>
+</resources>

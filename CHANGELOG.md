@@ -7,6 +7,7 @@
 - **Saves:** loading never discards silently: the original is kept under `rowProgressBackup`, only bad entries are skipped, the player is told.
 - **Tooling:** e2e 410 checks, axe 19 states, persistence 46 checks, stability and PWA suites rewritten for the new UI.
 - **Result screen:** main goals and stars are separate cards; each star has its own line naming the condition that earned it (previously bonus goals were mixed into the goal list and summarised as "n of m bonus goals (k of 3 stars)"); "1 interventions" grammar fixed.
+- **Android:** adaptive launcher icon (navy, road crossing, amber priority diamond) and a navy launch theme with matching system bars; legacy PNG icons kept for API 24-25.
 - **Not done:** human playtests, physical-device tests, CI run on GitHub.
 
 ## 0.15.0 (branch quality/pre-playtest-9-plus) - full visual overhaul: "sunny toy city"

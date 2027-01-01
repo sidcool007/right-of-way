@@ -7,7 +7,7 @@ Branch `quality-gate` (created from `quality/pre-playtest-9-plus`, not from `mai
 **The internal gate is NOT PASSED.** The engine, validator, replay, level, save and bundle categories have passing automated evidence. The gate as written cannot pass yet, for four stated reasons:
 
 1. **No reviewer sign-off exists.** The brief requires reviewer sign-off for any score of 9.0 or above. The author of the code produced every score below; no independent reviewer has signed off. Every score is therefore **provisional**.
-2. **Android is not verified on a device, and there is no release build.** The APK is debug-signed, has no adaptive icon and no splash screen, and was never installed on hardware. The brief lists placeholder release identity and debug-only builds as hard stops.
+2. **Android is not verified on a device, and there is no release build.** The APK is debug-signed and was never installed on hardware. The brief lists placeholder release identity and debug-only builds as hard stops.
 3. **Performance, screen-reader and 200% text-scale checks lack the required environment** (named device, named screen reader, Android font scaling).
 4. **CI has never executed on GitHub.**
 
@@ -39,7 +39,7 @@ Scores are out of 10 and are evidence-based but self-assigned. "Sign-off" is the
 | Performance | 8.0 | NOT VERIFIED on device | `tools/stability-check.cjs`: startup 248 ms at 4x CPU throttle, p50/p95 frame 16.7/16.8 ms, draw 1.07 ms, heap +0.3 MB over 150 cycles; `tools/perf-check.mjs` | The brief requires a named mid-range Android device; desktop results are not a substitute |
 | Save integrity | 9.0 | PROVISIONAL | `tools/persistence-check.cjs`: 46 checks (corrupt, truncated, wrong types, newer version, partial, unknown fields, v1/v2/v3, idempotence, original kept under `rowProgressBackup`, player told) | none found |
 | Build reproducibility | 9.0 | PROVISIONAL | two builds byte-identical; `tests/web_bundle.test.js` compares whole page and service worker and fails on a deliberate mismatch (demonstrated) | Reproducible in one environment only |
-| Android/PWA engineering | 6.0 | FAIL | PWA: `tools/pwa-check.cjs` passes. Android: debug build self-audit passes | No adaptive icon, no splash, debug-signed, no release build, no device test, application ID not confirmed by owner |
+| Android/PWA engineering | 6.5 | FAIL | PWA: `tools/pwa-check.cjs` passes. Android: debug build self-audit passes; adaptive icon and navy launch theme packaged (`aapt2 dump badging`) | Debug-signed, no release build, no device test, application ID not confirmed by owner |
 | Documentation accuracy | 8.5 | UNVERIFIED | `QUALITY_GATE_EVIDENCE.md` section 2 | Historical docs (`BASELINE`, `LEVEL_AUDIT`, `PLAYER_STUDY`, `PERFORMANCE`) still describe earlier states; PERFORMANCE figures are from the 16-level set |
 | Privacy/security | 9.0 | PROVISIONAL | APK permissions exactly VIBRATE; e2e: a full journey makes 0 network requests and the page embeds no external URL; no accounts, analytics or ads | No external security review |
 
@@ -113,7 +113,7 @@ Desktop Chromium, 4x CPU throttle, six-junction level with its reference plan: s
 
 - Web: single-file bundle is byte-identical across two builds; the browser engine's event hashes equal the Node golden hashes for all 12 levels (e2e).
 - PWA: `tools/pwa-check.cjs` passes (offline repeat launch, a level runs offline, update build works offline, cache recovery). Manifest theme and background equal the page meta.
-- Android (`docs/ANDROID.md`, status table): debug build OK, version 0.16.0 / 1600, permissions exactly VIBRATE, bundled game identical to the tested page. **Open:** no adaptive icon; no splash; application ID `app.rightofway.game` not confirmed by the owner; APK is debug-signed; signed release NOT AVAILABLE (no keystore supplied); not installed on a device; pause/resume and process recreation NOT VERIFIED on a device. These are the brief's release-identity hard stops.
+- Android (`docs/ANDROID.md`, status table): debug build OK, version 0.16.0 / 1600, permissions exactly VIBRATE, bundled game identical to the tested page. **Added after this report's first version:** adaptive icon and navy launch theme (packaging verified with `aapt2`; appearance on a real launcher NOT VERIFIED). **Open:** application ID `app.rightofway.game` not confirmed by the owner; APK is debug-signed; signed release NOT AVAILABLE (no keystore supplied); not installed on a device; pause/resume and process recreation NOT VERIFIED on a device. These are the brief's release-identity hard stops.
 
 ## 11. CI results
 
@@ -148,7 +148,7 @@ Desktop Chromium, 4x CPU throttle, six-junction level with its reference plan: s
 
 Playtesting should start only when all of these hold:
 1. A reviewer other than the author signs off each category score of 9.0 or above.
-2. Android: a signed release build exists, the application ID is confirmed, adaptive icon and splash exist, and the build is installed and run on a named physical device with back button, pause/resume and process recreation recorded.
+2. Android: a signed release build exists, the application ID is confirmed, the launcher icon and launch screen are seen on the device, and the build is installed and run on a named physical device with back button, pause/resume and process recreation recorded.
 3. Device performance meets the brief's budgets on a named mid-range device, or the budgets are revised by the owner in writing.
 4. At least one real screen reader pass (named product and version) and an Android 200% font-scale pass are recorded.
 5. CI has run green on GitHub for the branch head.

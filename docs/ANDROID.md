@@ -48,8 +48,8 @@ bridge contract (`RowNative.vibrate`, `__rowBack`) in a real browser.
 | Version name/code | 0.16.0 / 1600 | build self-audit |
 | Permissions | exactly VIBRATE; no INTERNET | build self-audit, `tests/android_static.test.js` |
 | Back button on every screen and dialog | wired: `MainActivity.onBackPressed` calls `window.__rowBack()`; order dialog, targeting, running, screen, Home; e2e covers the function | covered in the browser, NOT VERIFIED on a device |
-| Launcher icon | legacy PNG icons in five densities | adaptive icons: NOT DONE |
-| Splash screen | none | NOT DONE |
+| Launcher icon | adaptive icon (vector: navy background, road crossing with amber priority diamond, inside the safe zone) plus legacy PNG fallback for API 24-25; packaged (`aapt2 dump badging` shows `mipmap-anydpi-v26/ic_launcher.xml`); rendered in circle, squircle and rounded masks in `docs/mockups/icon-preview.png` | not seen on a real launcher |
+| Launch screen | navy window background and matching system-bar colours (`AppTheme`), so launch shows the game's colour instead of a white flash; no custom animated splash | Android 12+ shows its system splash using the icon; NOT VERIFIED on a device |
 | Offline launch and gameplay | verified in headless Chromium (`tools/pwa-check.cjs`) and the page makes 0 network requests (e2e) | NOT VERIFIED on a device |
 | Pause/resume, process recreation | saves are written at each result; recovery tested in the browser | NOT VERIFIED on a device |
 | Signed release build | NOT AVAILABLE: no signing configuration supplied. The APK is debug-signed and for testing only | next action: owner supplies a keystore via the documented command |

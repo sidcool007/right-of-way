@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A road crossing with an amber priority diamond, sized to fill the 66dp adaptive-icon safe zone (centre of the 108dp canvas). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#c4d0e8" android:pathData="M44,22h20v64h-20z" />
+    <path android:fillColor="#c4d0e8" android:pathData="M22,44h64v20h-64z" />
+    <path android:fillColor="#3a4a66" android:pathData="M47,25h14v58h-14z" />
+    <path android:fillColor="#3a4a66" android:pathData="M25,47h58v14h-58z" />
+    <path android:fillColor="#ffb020" android:pathData="M54,35L73,54L54,73L35,54z" />
+    <path android:fillColor="#0b1220" android:pathData="M54,45L63,54L54,63L45,54z" />
+</vector>
