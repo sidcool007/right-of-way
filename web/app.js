@@ -64,22 +64,24 @@ function resize() {
   const lay = $('layout'), mc = $('mapcol'), wide = innerWidth >= 820 || (innerWidth > innerHeight && innerHeight <= 560);
   const h = (id) => { const e = $(id); return e && e.offsetParent !== null ? e.getBoundingClientRect().height + 6 : 0; };
   const cap = 2.5 * 12.5 * 1.25 + 3; // caption height
+  const ys = Object.values(level().layout).map((l) => l[1]), m = 0.085; OY = Math.max(0, Math.min(...ys) - m); const ratio = Math.max(0.6, Math.min(1, Math.max(...ys) + m) - OY);
   let w;
-  if (wide) { w = Math.min(lay.clientWidth * 0.55, lay.clientHeight - cap); }
+  if (wide) { w = Math.min(lay.clientWidth * 0.55, (lay.clientHeight - cap) / ratio); }
   else {
     const fixed = h('goals') + h('coach') + h('msg') + h('bar') + cap + 6;
     const base = innerHeight < 620 ? 120 : 150, need = state.selected ? $('inspector').scrollHeight + 4 : 0;
     const inspectorMin = Math.min(Math.max(base, need), Math.max(base, Math.floor(innerHeight * 0.36))); // an open rule panel gets the room it needs
-    w = Math.min(lay.clientWidth, lay.clientHeight - fixed - inspectorMin);
+    w = Math.min(lay.clientWidth, (lay.clientHeight - fixed - inspectorMin) / ratio);
   }
-  w = Math.floor(Math.max(220, Math.min(w, 720)));
+  w = Math.floor(Math.max(220, Math.min(w, 720))); H = Math.round(w * ratio);
   const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-  W = w; canvas.width = Math.round(w * dpr); canvas.height = Math.round(w * dpr);
-  canvas.style.width = w + 'px'; canvas.style.height = w + 'px'; mc.style.width = w + 'px';
+  W = w; canvas.width = Math.round(w * dpr); canvas.height = Math.round(H * dpr);
+  canvas.style.width = w + 'px'; canvas.style.height = H + 'px'; mc.style.width = w + 'px';
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
 }
 const FS = (n) => Math.round(Math.max(n, (W / 360) * n) * 10) / 10;
-const P = (id) => { const l = level().layout[id]; return [l[0] * W, l[1] * W]; };
+let H = 0, OY = 0; // canvas height and the layout's vertical offset: the map is cropped to the city's own extent
+const P = (id) => { const l = level().layout[id]; return [l[0] * W, (l[1] - OY) * W]; };
 const isIx = (id) => level().nodes.find((n) => n.id === id).kind === 'intersection';
 // Vehicles are drawn between "stop lines" just outside junction boxes, so queued vehicles on different roads never overlap.
 function edgeGeom(e) {
@@ -103,11 +105,11 @@ function chevron(x, y, ux, uy, size, color, alpha = 1) { ctx.save(); ctx.globalA
 function draw() {
   if (!graph) return;
   const L = level(), r = rules(), k = W / 360;
-  ctx.clearRect(0, 0, W, W); ctx.lineCap = 'round';
-  ctx.fillStyle = PAL.ground; ctx.fillRect(0, 0, W, W);
+  ctx.clearRect(0, 0, W, H); ctx.lineCap = 'round';
+  ctx.fillStyle = PAL.ground; ctx.fillRect(0, 0, W, H);
   // faint city blocks (urban ground texture; purely decorative)
   const bs = W / 8; ctx.fillStyle = PAL.block;
-  for (let gx = 0; gx < 8; gx++) for (let gy = 0; gy < 8; gy++) { ctx.beginPath(); ctx.roundRect(gx * bs + 5 * k, gy * bs + 5 * k, bs - 10 * k, bs - 10 * k, 7 * k); ctx.fill(); }
+  for (let gx = 0; gx < 8; gx++) for (let gy = 0; gy < Math.ceil(H / bs); gy++) { ctx.beginPath(); ctx.roundRect(gx * bs + 5 * k, gy * bs + 5 * k, bs - 10 * k, bs - 10 * k, 7 * k); ctx.fill(); }
   // roads: curb, asphalt, centre line
   for (const sg of L.segments) {
     const { a, b } = roadPoints(sg), sel = state.selected && state.selected.seg === sg.id;
@@ -158,7 +160,7 @@ function draw() {
     ctx.fillStyle = '#c3ccd8'; ctx.font = `${FS(10)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id.length > 3 ? n.id.slice(0, 3) : n.id, x, y);
     const starts = L.vehicles.filter((v) => v.origin === n.id).map((v) => v.id), ends = L.vehicles.filter((v) => v.destination === n.id).map((v) => v.id);
     const lab = (l) => (l.length > 3 ? `${l[0]}–${l[l.length - 1]}` : l.join(' '));
-    ctx.font = `${FS(9.5)}px system-ui`; const dy = 20 * k, ty = y < W / 2 ? y + dy : y - dy, stp = (y < W / 2 ? 1 : -1) * FS(11);
+    ctx.font = `${FS(9.5)}px system-ui`; const dy = 20 * k, ty = y < H / 2 ? y + dy : y - dy, stp = (y < H / 2 ? 1 : -1) * FS(11);
     let row = 0;
     if (starts.length) { ctx.fillStyle = '#7fbcff'; ctx.fillText('▶ ' + lab(starts), clampX(x), ty + stp * row++); }
     if (ends.length) { ctx.fillStyle = PAL.ok; ctx.fillText('⚑ ' + lab(ends), clampX(x), ty + stp * row); }
@@ -298,7 +300,7 @@ function announce(m) { const el = $('announce'); el.textContent = ''; setTimeout
 function hideResult() { closeSheet('result'); }
 
 // ---------- level chrome ----------
-function goalShort(o) { return ({ all_arrive: 'all arrive', completes_by: `done ≤${o.step}`, vehicle_arrives_by: `${o.vehicle} ≤${o.step}`, max_total_delay: `delay ≤${o.value}`, max_wait: `wait ≤${o.value}`, interventions_at_most: `≤${o.value} changes`, no_deadlock: 'no deadlock' })[o.type]; }
+function goalShort(o) { return ({ all_arrive: 'all arrive', completes_by: `all done by ${o.step}`, vehicle_arrives_by: `${o.vehicle} by ${o.step}`, max_total_delay: `delay ≤${o.value}`, max_wait: `wait ≤${o.value}`, interventions_at_most: `≤${o.value} changes`, no_deadlock: 'no deadlock' })[o.type]; }
 function objText(o) { return ({ all_arrive: 'Every vehicle reaches its destination', completes_by: `Everyone has arrived by step ${o.step}`, vehicle_arrives_by: `${o.vehicle} arrives by step ${o.step}`, max_total_delay: `Total waiting ≤ ${o.value}`, max_wait: `Nobody waits more than ${o.value} in a row`, interventions_at_most: `Use at most ${o.value} change(s)`, no_deadlock: 'No deadlock' })[o.type]; }
 function renderLevels() {
   const box = $('levels'); box.innerHTML = '';
@@ -397,7 +399,7 @@ function setIv(type, target, params) {
 }
 canvas.addEventListener('click', (ev) => {
   if (state.anim && state.anim.playing) return;
-  const rc = canvas.getBoundingClientRect(), x = (ev.clientX - rc.left) * (W / rc.width), y = (ev.clientY - rc.top) * (W / rc.height), L = level(), k = W / 360;
+  const rc = canvas.getBoundingClientRect(), x = (ev.clientX - rc.left) * (W / rc.width), y = (ev.clientY - rc.top) * (H / rc.height), L = level(), k = W / 360;
   for (const n of L.nodes) if (n.kind === 'intersection') { const [nx, ny] = P(n.id); if (Math.abs(x - nx) < 30 * k && Math.abs(y - ny) < 30 * k) { Sfx.click(); select({ ix: n.id }); return; } }
   for (const n of L.nodes) if (n.kind === 'terminal') {
     const [nx, ny] = P(n.id);

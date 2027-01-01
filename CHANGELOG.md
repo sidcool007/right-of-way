@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0 (branch quality/pre-playtest-9-plus) - player study + legibility
+- **Player study** (`docs/PLAYER_STUDY.md`, `tools/player-model.mjs`): scripted first-time-player walkthrough, guided/blind player model over all 16 levels, external research. Finding: L007-L009 and L013-L016 need 33-200 guided attempts, i.e. the wait list alone does not lead to the answer; flagged for human playtests.
+- **Map legibility:** the canvas is cropped to each city's own extent (no more dead space on the six-junction map), the 2x3 layout is compacted and inset so edge gates are no longer clipped; the rule panel gets the reclaimed room.
+- **Goal wording:** "V1 <=5" -> "V1 by 5", "done <=N" -> "all done by N".
+
 ## 0.13.0 (branch quality/pre-playtest-9-plus) - Phase 7 stability/performance + personal best
 - **Measured performance** (docs/PERFORMANCE.md): engine p95 0.31 ms per run; 200-vehicle stress 6 ms; 4x-CPU-throttled browser: startup 250 ms, p95 frame 16.8 ms, draw() 0.78 ms; no heap/DOM growth over 150 cycles. New tools: `perf-check.mjs`, `stability-check.cjs`; both added to CI with failing budgets.
 - **Personal best:** the best solution per level is stored (progress schema v3, migrates v1/v2); briefing and result show it; "Load my best solution" restores it for replay/improvement.

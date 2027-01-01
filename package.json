@@ -1,6 +1,6 @@
 {
   "name": "right-of-way",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "RIGHT OF WAY - deterministic traffic-rule puzzle. Engine-independent simulation core.",
   "type": "module",
   "private": true,
@@ -12,6 +12,7 @@
     "test:report": "node tools/test-report.mjs",
     "build:apk": "python3 -I android/build_apk.py",
     "perf": "node --expose-gc tools/perf-check.mjs",
-    "check:browser": "node tools/e2e-web.cjs && node tools/persistence-check.cjs && node tools/stability-check.cjs"
+    "check:browser": "node tools/e2e-web.cjs && node tools/persistence-check.cjs && node tools/stability-check.cjs",
+    "player-model": "node tools/player-model.mjs"
   }
 }

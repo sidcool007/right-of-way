@@ -67,8 +67,8 @@ export function grid2x3({ internalDuration = 2, terminalDuration = 1, internalCa
     junction('E', { N: 'BE', W: 'DE', E: 'EF', S: 'tES' }),
     junction('F', { N: 'CF', W: 'EF', E: 'tFE', S: 'tFS' }),
   ];
-  const cx = [0.2, 0.5, 0.8], ry = [0.36, 0.64];
+  const cx = [0.23, 0.5, 0.77], ry = [0.3, 0.62], tn = 0.13, ts = 0.79;
   const layout = { A: [cx[0], ry[0]], B: [cx[1], ry[0]], C: [cx[2], ry[0]], D: [cx[0], ry[1]], E: [cx[1], ry[1]], F: [cx[2], ry[1]],
-    AN: [cx[0], 0.1], BN: [cx[1], 0.1], CN: [cx[2], 0.1], DS: [cx[0], 0.9], ES: [cx[1], 0.9], FS: [cx[2], 0.9], AW: [0.05, ry[0]], DW: [0.05, ry[1]], CE: [0.95, ry[0]], FE: [0.95, ry[1]] };
+    AN: [cx[0], tn], BN: [cx[1], tn], CN: [cx[2], tn], DS: [cx[0], ts], ES: [cx[1], ts], FS: [cx[2], ts], AW: [0.075, ry[0]], DW: [0.075, ry[1]], CE: [0.925, ry[0]], FE: [0.925, ry[1]] };
   return { nodes, segments, intersections, layout };
 }

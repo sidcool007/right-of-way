@@ -1,0 +1,49 @@
+# Player study (desk research + simulated and scripted play)
+
+**Status: design evidence only. No human has played this game.** Everything below is either (a) me playing through the real mobile UI with a scripted touch browser and reading every screen as a first-time player, or (b) a computational player model. It can find friction and risks; it cannot measure fun, clarity or retention. Phase 11 human playtests remain required.
+
+## A. First-time-player walkthrough (360x740 touch browser, real UI only)
+| Moment | Observation | Action |
+|---|---|---|
+| Home -> Play -> welcome -> tutorial | Clear; tutorial adapts to my mistake ("the buses win at C... Tap junction C") | none |
+| Goal bar "V1 <=5 - V4 <=5" | Cryptic: the unit and meaning ("arrives by step 5") only appeared on the failure screen | **Fixed:** chips now read "V1 by 5", "all done by N" |
+| Press Run without changing anything | Failure screen says exactly who waited, where and why (names V2), plus Hint 1 | none (good) |
+| Welcome banner during a run | Stale "Press Run" text remained while running | open (low) |
+| Result sheet | Covers the map I would want to look at while reading | open (design choice: sheet vs. inline) |
+| Tap junction -> rule panel | Map shrinks when the panel opens (layout shift); "beats vehicle class" is jargon | open |
+| Biggest city on a 320x568 phone | Square map: 45% dead space, edge gates clipped, rule panel squeezed to one row | **Fixed:** map is cropped to the city's own extent, 2x3 layout compacted/inset; map 232 -> 280 px wide on the smallest phone, panel shows 3 rows of vehicles |
+| Touch targets / text | All buttons >= 44 px on 320/360/412 wide; smallest text 13 px in UI, 8.5 px in on-map ids (small) | on-map ids still small; open |
+| Gate labels | When several vehicles queue at a gate, labels overlap vehicle ids (V9 over its flag) | open (cosmetic) |
+
+## B. Player model (tools/player-model.mjs)
+*Guided player*: only tries changes at places named in the baseline "why traffic waited" list, fewest changes first. *Blind player*: expected attempts of random trying = (plans+1)/(winning+1).
+| Level | Budget | Possible plans | Winning | Guided-player attempts to first pass | Blind-player expected attempts |
+|---|---|---|---|---|---|
+| L001 First Junction | 1 | 4 | 2 | 1 | 1.7 |
+| L002 Detour | 1 | 8 | 2 | 2 | 3 |
+| L003 Crossroads | 1 | 16 | 2 | 1 | 5.7 |
+| L004 Sirens | 1 | 8 | 2 | 1 | 3 |
+| L005 Fair Share | 1 | 12 | 4 | 1 | 2.6 |
+| L006 Long Green | 1 | 32 | 2 | 13 | 11 |
+| L007 Two Steps | 2 | 136 | 2 | 33 | 45.7 |
+| L008 Commuters and Buses | 2 | 136 | 2 | 69 | 45.7 |
+| L009 Rush Hour | 2 | 300 | 2 | 57 | 100.3 |
+| L010 Crisis | 3 | 2324 | 30 | 33 | 75 |
+| L011 Wide Map | 1 | 24 | 2 | 1 | 8.3 |
+| L012 Two Routes | 1 | 14 | 2 | 1 | 5 |
+| L013 Domino | 2 | 300 | 2 | 37 | 100.3 |
+| L014 Green Wave | 2 | 528 | 4 | 130 | 105.8 |
+| L015 Cross-Town Run | 2 | 465 | 3 | 82 | 116.5 |
+| L016 City Exam | 3 | 7806 | 76 | 200 | 101.4 |
+
+**Reading.** Levels 1-5 and 11-12 are solved by a guided player on the first or second attempt, which matches "teach one idea at a time". Levels 7, 8, 9, 13, 14, 15, 16 need 33-200 guided attempts (blind: 45-116): on these, the wait list alone does **not** point at the answer, so the player must reason about downstream effects or lean on the hint ladder (hint 3 names the solution, shown after 3 failed attempts). L008's guided cost (69) is higher than blind (46): the reported waiting location is a symptom, not the lever.
+
+**Caveats.** The model is crude (no route-preview reasoning, no learning between attempts); humans are cleverer than both players and also worse (misreading, misclicks). It is a risk detector, not a difficulty rating.
+
+## C. External research (industry sources, weak evidence)
+Web search found practice articles, not rigorous studies: test difficulty with real players and watch fail rate/attempts/churn rather than trusting designer intuition (SayGames); controlled tension peaks; understanding *why* you failed matters most and guessing puzzles frustrate (a gamedev.net discussion); one anecdotal benchmark of about 1-3 attempts early and 5-15 later with periodic spikes. Sources: [SayGames on difficulty](https://blog.say.games/posts/how-to-work-with-difficulty-in-hybrid-puzzles-so-players-dont-leave--but-stay-and-pay), [Pocket Gamer: SayGames analytics](https://www.pocketgamer.biz/how-saygames-uses-game-analytics-to-balance-difficulty-in-hybrid-puzzle-games/), [gamedev.net discussion](https://gamedev.net/forums/topic/720143-what-makes-a-puzzle-game-feel-clever-instead-of-frustrating/5475426/), [Game Developer: designing levels for mobile puzzle games](https://gamedeveloper.com/design/the-player-s-progress-designing-levels-for-mobile-puzzle-games). No academic study of hint systems was found.
+
+## D. What this implies (decisions for playtesting, not conclusions)
+1. Human playtests should record attempts per level; the hypothesis to test is that L007-L009 and L013-L016 exceed the 5-15 attempt comfort range for most players.
+2. Candidate design fix if confirmed: make the post-failure feedback point at the *lever* (for example "the road into C is full: try limiting roads feeding it"), not just the symptom; and show hint 2 earlier on the hardest levels. Not built: changing hint pacing without player data would be guesswork.
+3. Keep the 3-failed-attempts unlock, which bounds frustration.
