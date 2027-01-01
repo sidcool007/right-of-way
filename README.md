@@ -10,7 +10,7 @@ Design: [docs/GDD.md](docs/GDD.md) - Architecture, decisions, risks: [docs/ARCHI
 - **Planning interaction:** tool tray, then target selection, then a bottom-sheet configuration with Apply/Cancel, then a plan summary with Edit/Remove, then RUN SIMULATION. Nothing enters the plan until Apply.
 - **Playable browser build:** open `web/index.html` (single file, no server, works offline, works in Android Chrome).
 - **Android APK:** buildable SDK-free and statically self-audited; **not run on a physical device**.
-- **Not validated:** fun, intuitiveness and appeal (no human playtests yet), on-device Android behaviour, store release, CI on GitHub (workflow written, never run there).
+- **Not validated:** fun, intuitiveness and appeal (no human playtests yet), on-device Android behaviour, store release. CI runs on GitHub for every push and pull request (unit, validation, bundle reproducibility, browser, accessibility, PWA, stability, Android debug build); device-only checks are reported as NOT RUN and remain release blockers.
 
 ## Screens
 Studio opening screen (Nerd Fox Game Studio, once per launch, skippable), Home, Campaign, Level briefing, Planning (with the configuration sheet), Simulation, Result (SUCCESS or PLAN FAILED), How to play, Settings, About and privacy. Specification: `SCREEN_DESIGN_SPEC.md`; images captured from the real build in `docs/mockups/`. Design system: `docs/DESIGN_SYSTEM.md`; tokens: `docs/design-tokens.json`.

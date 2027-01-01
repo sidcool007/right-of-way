@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.17.2 follow-up - CI evidence
+- Correction: earlier documents said CI had never run on GitHub. It had, successfully, on every push; documents and the workflow header now cite the runs.
+
 ## 0.17.2 (branch quality-gate) - reconciliation with the revised execution brief
 - **Validator:** search reports which limit ended it (`limitReached`), exports `SEARCH_LIMITS`, boundary tests (below, exact, one short).
 - **Vertical slice:** L016 journey in the browser suite; `docs/VERTICAL_SLICE.md`, decisions D9 (order deviation), D10 (GDD comparison), D11 (http origin for suites), `docs/MECHANIC_MATRIX.md` (generated), authoritative inventory in the spec.

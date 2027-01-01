@@ -6,12 +6,13 @@ Branch `quality-gate` (created from `quality/pre-playtest-9-plus`, not from `mai
 
 **Update for the revised brief (`..._PORTRAIT_UPDATED_1.md`, 0.17.2).** The revised brief moves the vertical-slice gate before the 12-level campaign. The campaign was built first, under the earlier brief; this is a recorded deviation (`docs/DECISIONS.md` D9), not compliance. The missing artefacts now exist: slice record (`docs/VERTICAL_SLICE.md`, L016 City Exam, automated journey), GDD comparison (D10), mechanic dependency matrix (`docs/MECHANIC_MATRIX.md`, generated and freshness-tested), authoritative inventory (`SCREEN_DESIGN_SPEC.md`). The verdict is unchanged: the gate is NOT PASSED.
 
-**The internal gate is NOT PASSED.** The engine, validator, replay, level, save and bundle categories have passing automated evidence. The gate as written cannot pass yet, for four stated reasons:
+**The internal gate is NOT PASSED.** The engine, validator, replay, level, save and bundle categories have passing automated evidence. The gate as written cannot pass yet, for three stated reasons:
 
 1. **No reviewer sign-off exists.** The brief requires reviewer sign-off for any score of 9.0 or above. The author of the code produced every score below; no independent reviewer has signed off. Every score is therefore **provisional**.
 2. **Android is not verified on a device, and there is no release build.** The APK is debug-signed and was never installed on hardware. The brief lists placeholder release identity and debug-only builds as hard stops.
 3. **Performance, screen-reader and 200% text-scale checks lack the required environment** (named device, named screen reader, Android font scaling).
-4. **CI has never executed on GitHub.**
+
+Correction to earlier versions of this report: I stated that CI had never executed on GitHub. That was wrong; I could not see Actions from the build environment and assumed. CI has run on every push and all four jobs concluded `success` on commit `bc2dd6a` (section 11). It is therefore no longer a reason the gate fails.
 
 Fun, intuitiveness, perceived fairness, retention and market appeal are **NOT VALIDATED**. They need human playtests, which the brief defers until the hard stops clear.
 
@@ -40,7 +41,7 @@ Scores are out of 10 and are evidence-based but self-assigned. "Sign-off" is the
 | Accessibility | 8.0 | UNVERIFIED in part | axe 20 states 0 serious/critical; keyboard trap/return, inert background, announcements, reduced motion in e2e; text view of board and legal interventions | No screen reader test (NOT VERIFIED); no Android font-scale test (180 px wide layout used as a zoom proxy); focus-ring contrast checked by token arithmetic, not a dedicated test |
 | Performance | 8.0 | NOT VERIFIED on device | `tools/stability-check.cjs`: startup 248 ms at 4x CPU throttle, p50/p95 frame 16.7/16.8 ms, draw 1.07 ms, heap +0.3 MB over 150 cycles; `tools/perf-check.mjs` | The brief requires a named mid-range Android device; desktop results are not a substitute |
 | Save integrity | 9.0 | PROVISIONAL | `tools/persistence-check.cjs`: 46 checks (corrupt, truncated, wrong types, newer version, partial, unknown fields, v1/v2/v3, idempotence, original kept under `rowProgressBackup`, player told) | none found |
-| Build reproducibility | 9.0 | PROVISIONAL | two builds byte-identical; `tests/web_bundle.test.js` compares whole page and service worker and fails on a deliberate mismatch (demonstrated) | Reproducible in one environment only |
+| Build reproducibility | 9.0 | PROVISIONAL | two builds byte-identical; `tests/web_bundle.test.js` compares whole page and service worker and fails on a deliberate mismatch (demonstrated) | Reproduced in a second environment: CI rebuilds the bundle and `git diff --exit-code` shows it equals the committed file |
 | Android/PWA engineering | 6.5 | FAIL | PWA: `tools/pwa-check.cjs` passes. Android: debug build self-audit passes; adaptive icon and navy launch theme packaged (`aapt2 dump badging`) | Debug-signed, no release build, no device test, application ID not confirmed by owner |
 | Documentation accuracy | 8.5 | UNVERIFIED | `QUALITY_GATE_EVIDENCE.md` section 2 | Historical docs (`BASELINE`, `LEVEL_AUDIT`, `PLAYER_STUDY`, `PERFORMANCE`) still describe earlier states; PERFORMANCE figures are from the 16-level set |
 | Privacy/security | 9.0 | PROVISIONAL | APK permissions exactly VIBRATE; e2e: a full journey makes 0 network requests and the page embeds no external URL; no accounts, analytics or ads | No external security review |
@@ -130,9 +131,9 @@ Desktop Chromium, 4x CPU throttle, six-junction level with its reference plan: s
 
 ## 11. CI results
 
-`device-only` job added: it prints **NOT RUN - RUNNER CAPABILITY** (device performance, lifecycle, TalkBack, signed release) to the job summary with a warning annotation, so those checks cannot read as passes. Procedure: `docs/DEVICE_VERIFICATION.md`. `pipefail` is now enabled for all steps (see section 4). The workflow has still not executed on GitHub.
+`device-only` job added: it prints **NOT RUN - RUNNER CAPABILITY** (device performance, lifecycle, TalkBack, signed release) to the job summary with a warning annotation, so those checks cannot read as passes. Procedure: `docs/DEVICE_VERIFICATION.md`. `pipefail` is now enabled for all steps (see section 4). 
 
-`.github/workflows/ci.yml` now triggers on pull requests and on pushes to `main`, `quality/**` and `quality-gate`. Jobs: unit and generated-artefact checks (including bundle reproducibility and the contrast check), browser suites (e2e, PWA, persistence, engine performance, stability, axe), Android debug build. Each step was run locally and the file parses as YAML. **It has not executed on GitHub**, so there are no CI results. Not done: lint (none configured) and install from a lockfile (the project has no dependencies; test tools are installed with pinned versions and `--no-save`).
+`.github/workflows/ci.yml` now triggers on pull requests and on pushes to `main`, `quality/**` and `quality-gate`. Jobs: unit and generated-artefact checks (including bundle reproducibility and the contrast check), browser suites (e2e, PWA, persistence, engine performance, stability, axe), Android debug build. **It has executed on GitHub.** Commit `bc2dd6a`, run 53158659714 (push to `quality-gate`) and run https://github.com/sidcool007/right-of-way/actions/runs/53158707444 (push to `main`): jobs `Unit, level validation, determinism, generated artefacts`, `Browser end-to-end + accessibility (Chromium)`, `Device-only checks (NOT RUN - RUNNER CAPABILITY)` and `Android APK build + self-audit` all concluded `success`; the browser job took about 3 minutes. Earlier runs on `42a6991`, `5a9843a`, `4b62440` also succeeded; the run on `5737114` was cancelled by a newer push. Limits: the `device-only` job's green tick means the checks were reported as not run, not that they passed; lint does not exist; a pull-request run is being added to exercise the `pull_request` trigger. Not done: lint (none configured) and install from a lockfile (the project has no dependencies; test tools are installed with pinned versions and `--no-save`).
 
 ## 12. Known limitations
 
@@ -160,7 +161,7 @@ Desktop Chromium, 4x CPU throttle, six-junction level with its reference plan: s
 | Device performance and input latency | NOT VERIFIED | no device | named mid-range Android device |
 | Android install, back button, pause/resume, process recreation | NOT VERIFIED | no device | install the debug APK on hardware |
 | Signed release build | NOT AVAILABLE | no keystore supplied | owner supplies signing configuration |
-| CI passes on GitHub | NOT VERIFIED | never run there | push and read the run |
+| CI passes on GitHub | VERIFIED for the jobs it contains | run on `bc2dd6a` succeeded; device-only checks are NOT RUN by design | none for the jobs that exist; add lint if wanted |
 | Gameplay Planning approval | UNVERIFIED | self-review only | reviewer reads `SCREEN_DESIGN_SPEC.md` and the captures |
 
 ## 14. Human playtesting entry criteria
@@ -170,13 +171,13 @@ Playtesting should start only when all of these hold:
 2. Android: a signed release build exists, the application ID is confirmed, the launcher icon and launch screen are seen on the device, and the build is installed and run on a named physical device with back button, pause/resume and process recreation recorded.
 3. Device performance meets the brief's budgets on a named mid-range device, or the budgets are revised by the owner in writing.
 4. At least one real screen reader pass (named product and version) and an Android 200% font-scale pass are recorded.
-5. CI has run green on GitHub for the branch head.
+5. CI has run green on GitHub for the branch head (met on `bc2dd6a`, section 11).
 6. No P0 item in section 4 is open.
 
 ## 15. Recommended next action
 
 1. Owner decisions needed: confirm or change the application ID; supply a keystore through the documented command; name a reviewer.
 2. Install the current debug APK on a physical Android device and record: cold launch time, back button on every screen, rotate, background and resume, 50 retries.
-3. Push `quality-gate` (done) and read the first GitHub Actions run; fix what it finds without weakening any test.
+3. CI is green on GitHub (section 11); keep it green and add a lint job only if a linter is approved.
 4. Record TalkBack and NVDA passes against `SCREEN_DESIGN_SPEC.md`.
 5. Then run the playtests the brief defers, with the sessions observed and recorded.
