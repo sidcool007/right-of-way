@@ -53,3 +53,9 @@ The brief says not to invent stars. Stars here are not invented: the engine defi
 ## D11 - Browser suites run from a local http origin
 Chromium drops a localStorage write that is followed at once by a reload on `file://` pages (measured with a key the app never touches: 6 of 20 immediate reloads, 2 of 20 after a 250 ms wait; 0 of 40 over `http://127.0.0.1`). The app was not at fault. Suites that reload after writing (`tools/e2e-web.cjs`, `tools/persistence-check.cjs`) therefore use `tools/static-server.cjs`. This is a test-infrastructure change only: assertions were not relaxed.
 
+## D12 - First-time comprehension is a product defect, not polish (player feedback on 0.17.2)
+**Situation.** The first human player could not say what the game is, what the goal is or why they were acting, after two levels. My earlier "gameplay clarity 8/10" was wrong because it measured layout and labels, not understanding.
+**Decision.** Treat it as a release-blocking defect and fix the premise first, before any further polish: (1) a four-panel intro once before Level 1, reopenable from How to play, skipped for players with progress; (2) plain-language briefing with the mission stated first; (3) goal strip as a sentence; (4) tutorial that says why, labelled "Tutorial n of 5" so "step" means only time; (5) a coaching card after the first failed run; (6) each tool's purpose shown when it is picked; (7) larger destination flags; (8) "commuter" replaced by "cars".
+**Deliberately not done.** Renaming "step" to "turn" (it is now defined where first used and in the intro; a rename would touch level text and many tests); adding a voice-over or video; changing the engine.
+**Risk.** These changes are untested with people. The next evidence must be observed first-time players (see `docs/PLAYER_STUDY.md` section F).
+

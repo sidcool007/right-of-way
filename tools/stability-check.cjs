@@ -8,7 +8,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m);
   const b = await chromium.launch({ args: ['--enable-precise-memory-info', '--js-flags=--expose-gc'] });
   const ctx = await b.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, deviceScaleFactor: 2 });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-  await p.addInitScript(() => { localStorage.setItem('rowTutorial', '"done"'); sessionStorage.setItem('rowSplash', '1'); });
+  await p.addInitScript(() => { localStorage.setItem('rowTutorial', '"done"'); localStorage.setItem('rowIntro', '"done"'); sessionStorage.setItem('rowSplash', '1'); });
   const cdp = await ctx.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   // startup (throttled)
   const t0 = Date.now(); await p.goto(URL_, { waitUntil: 'load' }); await p.waitForSelector('#homePlay'); const startup = Date.now() - t0;
@@ -48,7 +48,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m);
   // and mean of the last 10 samples no more than 0.75 MB above the mean of the first 10 (no sustained upward trend). Desktop Chromium only: NOT a device result.
   const MEM = { growthMB: 1.5, slopeMBPerRetry: 0.02, tailMB: 0.75, runs: 3, retries: 50, warmup: 5 }; const allRuns = [];
   for (let run = 1; run <= MEM.runs; run++) {
-    const q = await ctx.newPage(); const qerrs = []; q.on('pageerror', (e) => qerrs.push(e.message)); await q.addInitScript(() => { localStorage.setItem('rowTutorial', '"done"'); sessionStorage.setItem('rowSplash', '1'); });
+    const q = await ctx.newPage(); const qerrs = []; q.on('pageerror', (e) => qerrs.push(e.message)); await q.addInitScript(() => { localStorage.setItem('rowTutorial', '"done"'); localStorage.setItem('rowIntro', '"done"'); sessionStorage.setItem('rowSplash', '1'); });
     const qc = await ctx.newCDPSession(q); await q.goto(URL_); await q.waitForSelector('#homePlay'); await q.evaluate(() => __row.loadLevel(11)); await q.evaluate(() => __row.showView('game'));
     const qheap = async () => { await qc.send('HeapProfiler.collectGarbage'); await qc.send('HeapProfiler.collectGarbage'); return q.evaluate(() => performance.memory.usedJSHeapSize / 1048576); };
     const cycle = async () => { await q.click('#run'); await q.click('#skip'); await q.click('#retryBtn'); };

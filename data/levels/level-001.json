@@ -3,7 +3,7 @@
   "id": "L001",
   "chapter": "C1",
   "title": "First Junction",
-  "scenario": "Two buses win every crossing against the commuter cars, so the commuters always arrive late. Give the commuters the way through - the buses can spare a step.",
+  "scenario": "Four vehicles are driving home. At the crossing the two buses always go first, so the two cars have to wait and arrive late. Let the cars go first - the buses can afford to wait a little.",
   "learningOutcome": "When paths cross only one vehicle goes. Buses win by default; a priority change overrides that.",
   "difficulty": 1,
   "nodes": [
@@ -369,12 +369,12 @@
       "priority"
     ],
     "prerequisites": [],
-    "objective": "Get all four vehicles home, with the two commuter cars arriving by step 5 and the two buses by step 6.",
-    "commonFailure": "Leaving the defaults: buses win the crossing, so the commuter cars wait a step and arrive late."
+    "objective": "Get all four vehicles home, with the two cars arriving by step 5 and the two buses by step 6.",
+    "commonFailure": "Leaving the defaults: buses win the crossing, so the cars wait a step and arrive late."
   },
   "hints": [
     "When two vehicles want to cross each other's path, only one goes.",
     "Buses beat cars by default - so which vehicles are being held back?",
-    "Give priority to the road the late commuter cars come from (east or west)."
+    "Give priority to the road the late cars come from (east or west)."
   ]
 }

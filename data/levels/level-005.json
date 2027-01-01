@@ -3,7 +3,7 @@
   "id": "L005",
   "chapter": "C3",
   "title": "Fair Share",
-  "scenario": "Buses and commuters stream through the same crossing. Buses win by default, so commuters pile up - and giving commuters priority just starves the buses. Nobody should wait more than 7 steps in a row.",
+  "scenario": "Buses and cars stream through the same crossing. Buses go first by default, so cars pile up - and giving cars priority just starves the buses. Nobody should wait more than 7 steps in a row.",
   "learningOutcome": "A signal makes flows take turns; no one waits too long.",
   "difficulty": 3,
   "nodes": [

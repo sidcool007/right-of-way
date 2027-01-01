@@ -41,11 +41,11 @@ bridge contract (`RowNative.vibrate`, `__rowBack`) in a real browser.
 - Signed with the v2 scheme only (valid for Android 7.0+, which is minSdk). The bundled old `apksig` cannot produce v1 signatures on JDK 21.
 - Launcher icon is a legacy square icon (no adaptive/themed icon yet). No tablet-specific or foldable testing. No Play-style crash reporting (by design: no telemetry).
 
-## Quality-gate status (0.17.2, 2027-01-01)
+## Quality-gate status (0.18.0, 2027-01-01)
 | Brief item | Status | Evidence / reason |
 |---|---|---|
 | Application ID | `app.rightofway.game` (set in `AndroidManifest.xml`); whether it is the final production identity is an owner decision | not verified as deliberate by the owner |
-| Version name/code | 0.17.2 / 1702 | build self-audit |
+| Version name/code | 0.18.0 / 1800 | build self-audit |
 | Permissions | exactly VIBRATE; no INTERNET | build self-audit, `tests/android_static.test.js` |
 | Back button on every screen and dialog | wired: `MainActivity.onBackPressed` calls `window.__rowBack()`; order dialog, targeting, running, screen, Home; e2e covers the function | covered in the browser, NOT VERIFIED on a device |
 | Launcher icon | adaptive icon (vector: navy background, road crossing with amber priority diamond, inside the safe zone) plus legacy PNG fallback for API 24-25; packaged (`aapt2 dump badging` shows `mipmap-anydpi-v26/ic_launcher.xml`); rendered in circle, squircle and rounded masks in `docs/mockups/icon-preview.png` | not seen on a real launcher |

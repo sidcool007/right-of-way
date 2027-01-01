@@ -7,7 +7,7 @@ const SIZES = [[360, 800], [375, 812], [390, 844], [412, 915], [430, 932], [667,
   const b = await chromium.launch();
   for (const [w, h] of SIZES) {
     const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, deviceScaleFactor: 1 }); const p = await c.newPage();
-    await p.addInitScript(() => { localStorage.setItem('rowTutorial', '"done"'); sessionStorage.setItem('rowSplash', '1'); });
+    await p.addInitScript(() => { localStorage.setItem('rowTutorial', '"done"'); localStorage.setItem('rowIntro', '"done"'); sessionStorage.setItem('rowSplash', '1'); });
     await p.goto(URL_); await p.waitForSelector('#homePlay');
     await p.evaluate(() => __row.openBriefing(11)); await p.tap('#startBtn'); await p.waitForTimeout(250);
     await p.screenshot({ path: `${OUT}/${w}x${h}-planning-L12.png` });

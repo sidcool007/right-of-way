@@ -53,3 +53,11 @@ The owner judged the UI "not at all appealing" and said the moving arrows did no
 What the walkthrough items became: jargon ("V1 <=5", "beats vehicle class", V-ids) -> removed (names, colours, icons); on-map ids too small -> replaced by colour + large roof numbers and matching flags; gate-label overlaps -> flags and stacked gate queues;
 "map shrinks when the panel opens" and "result sheet covers the map" -> still open; stale welcome banner during a run -> still open.
 **Not verified:** that players actually find it attractive. That needs real players; suggested first test: show five strangers the Home screen and level 1 for ten seconds and ask what the game is about and whether they would tap Play.
+
+## F. First real-player feedback on 0.17.2 (owner)
+Verbatim: "This is very difficult to understand, I played 2 levels still did not understand, what is the goal, or what is this game or what am I doing and why."
+**What this is.** One person, one session, no recorded observation. It is the first evidence from a human and it contradicts the internal assessment ("gameplay clarity 8/10"), which rested on automated checks of labels and layout.
+**What the replay of the first-run flow showed (by the author, as a stranger).** Home described the mechanism in the abstract ("change the rules at each junction, run the simulation and see why traffic moves or stalls"); nothing said a vehicle is driving to the flag of its colour; deadlines were "by step 5" with "step" undefined; "Changes 0 / 1", "Priority" and "Bonus goals (stars)" were unexplained; tutorial 1 said only "Press Run Simulation to watch what happens"; the tiny flags were the only place the goal was drawn; the first failure ended in "Red car waits at C: its path crosses Blue bus's" with no instruction.
+**Response (0.18.0, decision D12).** See `INTERNAL_QUALITY_GATE_REPORT.md` section 6.
+**Not established.** That the new version is understood. Procedure for the next round: give a new player the APK with no instructions; do not help; record whether they can say, after Level 1, (1) what the cars are trying to do, (2) what they changed and why, (3) what a "step" is. Three players minimum before any clarity claim.
+
