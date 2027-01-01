@@ -9,7 +9,7 @@
 import { simulate } from './simulation.js';
 import { evaluateObjectives } from './objectives.js';
 import { INTERVENTION_DEFS, applyInterventions } from './rules.js';
-import { schemaIssues, INTERVENTION_TYPES } from './schema.js';
+import { schemaIssues, decorateIssue, INTERVENTION_TYPES } from './schema.js';
 import { buildGraph } from './roadGraph.js';
 import { planRoute } from './routePlanner.js';
 
@@ -63,6 +63,8 @@ function semanticIssues(level) {
         if (seen.has(sid)) bad(`${p}/signalGroups/${j}/${k}`, sid, `Approach appears in two places (first in group ${seen.get(sid)}); an approach can belong to one group only.`); else seen.set(sid, j);
       }));
       if (ix.signalGroups.some((g) => g.length === 0)) bad(`${p}/signalGroups`, ix.signalGroups, 'Both signal groups need at least one approach.');
+      const grouped = new Set(ix.signalGroups.flat()), missing = [...approaches].filter((a) => !grouped.has(a));
+      if (missing.length) bad(`${p}/signalGroups`, missing, `Signal groups must cover every approach of the junction; missing: ${missing.join(', ')} (an ungrouped approach would silently be always green).`);
     }
   });
   level.vehicles.forEach((v, i) => {
@@ -83,7 +85,7 @@ function semanticIssues(level) {
       if (!INTERVENTION_TYPES.includes(a.type)) return;
       const def = INTERVENTION_DEFS[a.type];
       const exists = def.targetKind === 'segment' ? segs.has(t) : ixIds.has(t);
-      if (!exists) return bad(`${p}/targets/${j}`, t, `Not a ${def.targetKind} in this level.`);
+      if (!exists) { const other = def.targetKind === 'segment' ? ixIds.has(t) : segs.has(t); return bad(`${p}/targets/${j}`, t, other ? `Target "${t}" is a ${def.targetKind === 'segment' ? 'junction' : 'road'}, but ${a.type} needs a ${def.targetKind === 'segment' ? 'road' : 'junction'}.` : `Not a ${def.targetKind} in this level.`); }
       if (def.enumerate(level, t).length === 0) bad(`${p}/targets/${j}`, t, a.type === 'one_way' ? 'Road is already one-way; a one-way intervention would be illegal here.' : a.type === 'signal' ? 'Intersection has no signalGroups, so a signal is impossible here.' : 'No legal parameters exist for this target.');
     });
   });
@@ -103,7 +105,7 @@ function semanticIssues(level) {
 }
 
 /** All structural + semantic problems as {path, value, message}. Never throws. */
-export function levelIssues(level) {
+function rawLevelIssues(level) {
   let issues;
   try { issues = schemaIssues(level); } catch (e) { return [{ path: '', value: undefined, message: `Schema check crashed (${e.message}); this is a validator bug.` }]; }
   if (issues.length) return issues;
@@ -117,6 +119,12 @@ export function levelIssues(level) {
   } catch (e) {
     return [{ path: '', value: undefined, message: `Semantic check crashed (${e.message}); the level data is malformed in a way the validator did not anticipate.` }];
   }
+}
+
+/** All problems, each decorated with { levelId, path, code, message, expected, value }. Never throws. */
+export function levelIssues(level) {
+  const id = level !== null && typeof level === 'object' && typeof level.id === 'string' ? level.id : 'UNKNOWN';
+  return rawLevelIssues(level).map((i) => decorateIssue(i, id));
 }
 
 /** String form kept for callers that only need messages. */
@@ -141,17 +149,17 @@ export function minimalSolutions(solutions) {
 
 /**
  * Exhaustive search over all legal intervention sets of size 0..budget (no pruning).
- * Returns { solutions, evaluated, totalSets, status } where status is:
+ * Returns { solutions, evaluated, totalSets, candidates, elapsedMs, status, verdict } where verdict is SOLVED | UNSOLVABLE (completed search, none) | INCOMPLETE (stopped early, none) and status is:
  *   'complete'         - every set was evaluated: `solutions` is the full answer (empty => PROVEN unsolvable within budget)
  *   'budget_exhausted' - stopped after `maxEvaluations`: absence of solutions proves nothing
  */
-export function findSolutions(level, { maxEvaluations = DEFAULT_SEARCH_BUDGET } = {}) {
-  const cands = candidateInterventions(level);
+export function findSolutions(level, { maxEvaluations = DEFAULT_SEARCH_BUDGET, maxMillis = Infinity } = {}) {
+  const t0 = Date.now(), cands = candidateInterventions(level);
   const budget = level.interventions?.budget ?? 0;
   const solutions = [];
   let evaluated = 0, stopped = false;
   const consider = (set) => {
-    if (evaluated >= maxEvaluations) { stopped = true; return; }
+    if (evaluated >= maxEvaluations || Date.now() - t0 > maxMillis) { stopped = true; return; }
     evaluated++;
     const result = simulate(level, set);
     if (result.outcome === 'invalid_interventions') return;
@@ -166,7 +174,10 @@ export function findSolutions(level, { maxEvaluations = DEFAULT_SEARCH_BUDGET } 
   };
   rec(0, []);
   let totalSets = 1, c = 1; for (let k = 1; k <= Math.min(budget, cands.length); k++) { c = (c * (cands.length - k + 1)) / k; totalSets += c; }
-  return { solutions, evaluated, totalSets: Math.round(totalSets), status: stopped ? 'budget_exhausted' : 'complete' };
+  const status = stopped ? 'budget_exhausted' : 'complete';
+  // SOLVED: a winning set was found. UNSOLVABLE: the search COMPLETED with none (a proof). INCOMPLETE: it stopped early with none (proves nothing).
+  const verdict = solutions.length ? 'SOLVED' : status === 'complete' ? 'UNSOLVABLE' : 'INCOMPLETE';
+  return { solutions, evaluated, totalSets: Math.round(totalSets), candidates: cands.length, elapsedMs: Date.now() - t0, status, verdict };
 }
 
 /** Full validation. Returns { errors: string[], issues, warnings, solutions, search }. */
