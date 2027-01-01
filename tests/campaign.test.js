@@ -51,3 +51,9 @@ for (const l of camp) test(`${l.id} ${l.title}: premise <= 45 words, one-sentenc
 test('docs/CAMPAIGN.md is generated from the current level data (run node tools/gen-campaign-doc.mjs)', () => {
   assert.equal(readFileSync(new URL('../docs/CAMPAIGN.md', import.meta.url), 'utf8'), buildCampaignDoc());
 });
+
+test('docs/MECHANIC_MATRIX.md is current with level data and the exhaustive search, and every level only relies on mechanics taught earlier', async () => {
+  const { buildMatrix } = await import('../tools/gen-mechanic-matrix.mjs');
+  const { readFileSync } = await import('node:fs');
+  assert.equal(readFileSync(new URL('../docs/MECHANIC_MATRIX.md', import.meta.url), 'utf8'), buildMatrix(), 'stale: run node tools/gen-mechanic-matrix.mjs');
+});

@@ -43,6 +43,27 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m);
   const h1 = await heap();
   console.log(`  JS heap after ${BUDGET.restarts} restart+run cycles: ${h0.toFixed(1)} MB -> ${h1.toFixed(1)} MB (growth ${(h1 - h0).toFixed(1)} MB)`);
   ok(h1 - h0 <= BUDGET.heapGrowthMB, `heap growth ${(h1 - h0).toFixed(1)} MB <= ${BUDGET.heapGrowthMB} MB across ${BUDGET.restarts} cycles`);
+  // ---- 50-retry memory protocol (brief section 12): 3 independent runs x 50 retries, heap sampled after EVERY retry (GC first), thresholds fixed in advance ----
+  // Thresholds (set before measuring; documented in docs/PERFORMANCE.md): post-warm-up growth <= 1.5 MB, least-squares slope <= 0.02 MB per retry,
+  // and mean of the last 10 samples no more than 0.75 MB above the mean of the first 10 (no sustained upward trend). Desktop Chromium only: NOT a device result.
+  const MEM = { growthMB: 1.5, slopeMBPerRetry: 0.02, tailMB: 0.75, runs: 3, retries: 50, warmup: 5 }; const allRuns = [];
+  for (let run = 1; run <= MEM.runs; run++) {
+    const q = await ctx.newPage(); const qerrs = []; q.on('pageerror', (e) => qerrs.push(e.message)); await q.addInitScript(() => { localStorage.setItem('rowTutorial', '"done"'); sessionStorage.setItem('rowSplash', '1'); });
+    const qc = await ctx.newCDPSession(q); await q.goto(URL_); await q.waitForSelector('#homePlay'); await q.evaluate(() => __row.loadLevel(11)); await q.evaluate(() => __row.showView('game'));
+    const qheap = async () => { await qc.send('HeapProfiler.collectGarbage'); await qc.send('HeapProfiler.collectGarbage'); return q.evaluate(() => performance.memory.usedJSHeapSize / 1048576); };
+    const cycle = async () => { await q.click('#run'); await q.click('#skip'); await q.click('#retryBtn'); };
+    for (let i = 0; i < MEM.warmup; i++) await cycle();
+    const baseline = await qheap(), samples = [];
+    for (let i = 0; i < MEM.retries; i++) { await cycle(); samples.push(+(await qheap()).toFixed(3)); }
+    const n = samples.length, mx = (n - 1) / 2, my = samples.reduce((x, y) => x + y, 0) / n; let num = 0, den = 0; samples.forEach((y, i) => { num += (i - mx) * (y - my); den += (i - mx) ** 2; }); const slope = num / den;
+    const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, tail = mean(samples.slice(-10)) - mean(samples.slice(0, 10)), growth = samples[n - 1] - baseline;
+    allRuns.push({ run, baselineMB: +baseline.toFixed(3), samplesMB: samples, growthMB: +growth.toFixed(3), slopeMBPerRetry: +slope.toFixed(5), tailMinusHeadMB: +tail.toFixed(3) });
+    console.log(`  memory run ${run}: baseline ${baseline.toFixed(2)} MB, after ${MEM.retries} retries ${samples[n - 1].toFixed(2)} MB (growth ${growth.toFixed(2)} MB, slope ${slope.toFixed(4)} MB/retry, tail-head ${tail.toFixed(2)} MB)`);
+    ok(growth <= MEM.growthMB && slope <= MEM.slopeMBPerRetry && tail <= MEM.tailMB && qerrs.length === 0, `memory run ${run}: growth <= ${MEM.growthMB} MB, slope <= ${MEM.slopeMBPerRetry} MB/retry, no sustained trend, no page errors`);
+    await q.close();
+  }
+  require('fs').mkdirSync(path.resolve(__dirname, '../docs/evidence'), { recursive: true });
+  require('fs').writeFileSync(path.resolve(__dirname, '../docs/evidence/memory-samples.json'), JSON.stringify({ note: 'Desktop Chromium, headless, JS heap after GC. Not a device measurement.', date: new Date().toISOString().slice(0, 10), chromium: b.version(), thresholds: MEM, level: 'L016 City Exam (retry = run, skip, retry)', runs: allRuns }, null, 1));
   const nodes = await p.evaluate(() => document.getElementsByTagName('*').length); const listeners = await cdp.send('Memory.getDOMCounters');
   console.log(`  DOM nodes ${nodes}, JS event listeners ${listeners.jsEventListeners}`);
   ok(nodes < 1200, `DOM stays small (${nodes} nodes) - no leaked elements`);

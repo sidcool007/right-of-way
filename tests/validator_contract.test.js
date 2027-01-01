@@ -122,3 +122,29 @@ test('one canonical definition: the engine, validator and enumerator accept and 
   }
   assert.ok(ix);
 });
+
+test('search limits are deterministic and the boundary is exact: below, at, and one short of exhaustive completion', () => {
+  const full = findSolutions(cross()); // 5 legal sets
+  assert.equal(full.limitReached, null); assert.equal(full.status, 'complete');
+  // unsolvable variant: nothing can win, so verdict depends entirely on whether the search finished
+  const imp = cross(); imp.objectives.primary = [{ type: 'completes_by', step: 1 }]; imp.objectives.secondary = [];
+  const total = findSolutions(imp).totalSets;
+  const at = findSolutions(imp, { maxEvaluations: total });
+  assert.equal(at.status, 'complete'); assert.equal(at.verdict, 'UNSOLVABLE'); assert.equal(at.evaluated, total); assert.equal(at.limitReached, null, 'limit equal to the space finishes');
+  const oneShort = findSolutions(imp, { maxEvaluations: total - 1 });
+  assert.equal(oneShort.status, 'budget_exhausted'); assert.equal(oneShort.verdict, 'INCOMPLETE', 'interrupted one set before completion is NOT a proof of impossibility');
+  assert.equal(oneShort.limitReached, 'evaluations'); assert.equal(oneShort.evaluated, total - 1);
+  const above = findSolutions(imp, { maxEvaluations: total + 100 });
+  assert.equal(above.verdict, 'UNSOLVABLE'); assert.equal(above.limitReached, null);
+  // the same input and configuration always give the same status and result
+  const strip = (r) => JSON.stringify({ ...r, elapsedMs: 0 });
+  assert.equal(strip(findSolutions(imp, { maxEvaluations: total - 1 })), strip(oneShort));
+  assert.equal(strip(findSolutions(grid(), { maxEvaluations: 7 })), strip(findSolutions(grid(), { maxEvaluations: 7 })));
+  // a winning set found before the limit still reports SOLVED, and says it stopped early
+  const early = findSolutions(grid(), { maxEvaluations: 6 }); assert.ok(['SOLVED', 'INCOMPLETE'].includes(early.verdict));
+  if (early.verdict === 'SOLVED') assert.equal(early.limitReached, 'evaluations');
+  // time limit is reported as a different limit
+  const big = load(16); const t = findSolutions(big, { maxMillis: 0 }); assert.equal(t.limitReached, 'time'); assert.notEqual(t.verdict, 'UNSOLVABLE');
+  // configuration is exported and frozen
+  return import('../src/core/validator.js').then((m) => { assert.ok(Object.isFrozen(m.SEARCH_LIMITS)); assert.equal(m.SEARCH_LIMITS.maxEvaluations, m.DEFAULT_SEARCH_BUDGET); });
+});

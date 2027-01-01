@@ -14,6 +14,8 @@ import { buildGraph } from './roadGraph.js';
 import { planRoute } from './routePlanner.js';
 
 export const DEFAULT_SEARCH_BUDGET = 200000; // simulations per level
+/** Search limits (configuration). `maxEvaluations` is deterministic: the same level and limit always give the same status and result. `maxMillis` is a wall-clock guard and is NOT deterministic, so it is Infinity by default and only for interactive tools. */
+export const SEARCH_LIMITS = Object.freeze({ maxEvaluations: DEFAULT_SEARCH_BUDGET, maxMillis: Infinity });
 
 export const formatIssue = (i) => `${i.path || '/'}: ${i.message}${i.value === undefined ? '' : ` (got ${JSON.stringify(i.value)})`}`;
 
@@ -153,13 +155,15 @@ export function minimalSolutions(solutions) {
  *   'complete'         - every set was evaluated: `solutions` is the full answer (empty => PROVEN unsolvable within budget)
  *   'budget_exhausted' - stopped after `maxEvaluations`: absence of solutions proves nothing
  */
-export function findSolutions(level, { maxEvaluations = DEFAULT_SEARCH_BUDGET, maxMillis = Infinity } = {}) {
+export function findSolutions(level, { maxEvaluations = SEARCH_LIMITS.maxEvaluations, maxMillis = SEARCH_LIMITS.maxMillis } = {}) {
   const t0 = Date.now(), cands = candidateInterventions(level);
   const budget = level.interventions?.budget ?? 0;
   const solutions = [];
-  let evaluated = 0, stopped = false;
+  let evaluated = 0, stopped = false, limitReached = null;
   const consider = (set) => {
-    if (evaluated >= maxEvaluations || Date.now() - t0 > maxMillis) { stopped = true; return; }
+    // the limit is checked BEFORE evaluating a set, so a limit equal to the number of legal sets still completes (exact boundary) and one fewer stops one set short
+    if (evaluated >= maxEvaluations) { stopped = true; limitReached = 'evaluations'; return; }
+    if (Date.now() - t0 > maxMillis) { stopped = true; limitReached = 'time'; return; }
     evaluated++;
     const result = simulate(level, set);
     if (result.outcome === 'invalid_interventions') return;
@@ -177,7 +181,7 @@ export function findSolutions(level, { maxEvaluations = DEFAULT_SEARCH_BUDGET, m
   const status = stopped ? 'budget_exhausted' : 'complete';
   // SOLVED: a winning set was found. UNSOLVABLE: the search COMPLETED with none (a proof). INCOMPLETE: it stopped early with none (proves nothing).
   const verdict = solutions.length ? 'SOLVED' : status === 'complete' ? 'UNSOLVABLE' : 'INCOMPLETE';
-  return { solutions, evaluated, totalSets: Math.round(totalSets), candidates: cands.length, elapsedMs: Date.now() - t0, status, verdict };
+  return { solutions, evaluated, totalSets: Math.round(totalSets), candidates: cands.length, elapsedMs: Date.now() - t0, status, verdict, limitReached, limits: { maxEvaluations, maxMillis } };
 }
 
 /** Full validation. Returns { errors: string[], issues, warnings, solutions, search }. */

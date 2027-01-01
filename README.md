@@ -4,7 +4,7 @@ A Nerd Fox Game Studio game. A deterministic, single-player traffic-rule puzzle:
 changes, run the simulation, and see whether the network behaves as intended.
 Design: [docs/GDD.md](docs/GDD.md) - Architecture, decisions, risks: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - Evidence: [docs/TEST_REPORT.md](docs/TEST_REPORT.md)
 
-## Status: quality-gate build (0.17.1): verified engine, 12-level campaign, portrait-first planning UI (browser + Android APK)
+## Status: quality-gate build (0.17.2): verified engine, 12-level campaign, portrait-first planning UI (browser + Android APK)
 - Engine-independent deterministic simulation core with unit/property/integration tests and browser suites. Counts: run `npm run test:report` (unit/integration) and the `tools/*.cjs` suites (see `docs/TEST_REPORT.md`); those are the only authoritative sources.
 - **12 campaign levels** in four chapters (Foundations, Network thinking, Control mastery, Traffic crisis), generated from `tools/build-levels.mjs`; four further levels are built and validated but held back (`docs/CAMPAIGN.md`, `docs/DECISIONS.md` D5).
 - **Planning interaction:** tool tray, then target selection, then a bottom-sheet configuration with Apply/Cancel, then a plan summary with Edit/Remove, then RUN SIMULATION. Nothing enters the plan until Apply.

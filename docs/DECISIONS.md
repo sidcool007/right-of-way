@@ -37,3 +37,19 @@ The brief allows Progress only if meaningful data exists. Persisted data is per-
 
 ## D8 - Stars are kept
 The brief says not to invent stars. Stars here are not invented: the engine defines 1/2/3 tiers per level (`docs/SCORING.md`), evaluates them (`evaluateObjectives`) and tests them. They are shown as "Bonus goals met" in the result and as best result in the Campaign list, never as percentages or "better than target".
+
+## D9 - Order deviation: the 12-level campaign was built before the vertical-slice gate (revised brief 8.2 and section 20)
+**What the revised brief says.** Complete one end-to-end vertical slice on an existing level and pass its gate before building the campaign; then write the GDD decision record and the mechanic dependency matrix; "Do not treat a written decision record as a substitute for completing the vertical slice."
+**What actually happened.** The campaign (D5) and the portrait UI were built before the slice record existed, because the first version of the brief ordered the work that way. This is a deviation from the revised order and is recorded as such; it is not presented as compliance.
+**Remediation.** The slice journey now exists as an automated test on L016 (`tools/e2e-web.cjs`, section 12a), the slice record is `docs/VERTICAL_SLICE.md`, the matrix is `docs/MECHANIC_MATRIX.md` (generated, freshness-tested), and D10 below is the GDD comparison. The risk the order protects against (multiplying balancing problems across many levels before the core loop is proven) is reduced by the exhaustive search on every level and by the hold-back of four levels, but it was not removed: player difficulty is unmeasured.
+
+## D10 - GDD requirement versus campaign scope (revised brief 8.2)
+**Exact GDD requirement (`docs/GDD.md`, Milestone 4).** "Add: Polished UI. Audio feedback. Replay. Chapter progression. Local save. Basic analytics plan. Acceptance: Stable on target Android devices. No critical gameplay bugs. Tutorial completion and replay behaviour meet the team's initial test thresholds. Do not expand to a 100-level campaign until the vertical slice passes."
+**Evidence from the slice (`docs/VERTICAL_SLICE.md`).** Every flow item the brief lists passes in the browser journey on L016; no known crash, data-loss, desynchronisation, illegal-intervention or critical-layout defect remains. Android stability on devices, tutorial-completion thresholds and replay thresholds are NOT VERIFIED (no device, no players).
+**Campaign rationale.** 12 levels, not 100 and not 50; every one searched exhaustively; four more held back. The GDD's own limit is 100, so 12 is inside it, but its condition ("until the vertical slice passes") is only partly met: the slice passes its internal, automated conditions and fails its device and player conditions.
+**Trade-offs.** A small campaign cannot prove long-term progression; the chapter names are provisional and come from campaign data, not from the GDD's chapter list (which needs mechanics the engine lacks).
+**Approval decision.** No independent approver exists. The only authority is the owner's standing instruction to decide everything; the decision is therefore: keep 12 levels, expand no further, and revisit after device and player evidence. This is not an independent approval.
+
+## D11 - Browser suites run from a local http origin
+Chromium drops a localStorage write that is followed at once by a reload on `file://` pages (measured with a key the app never touches: 6 of 20 immediate reloads, 2 of 20 after a 250 ms wait; 0 of 40 over `http://127.0.0.1`). The app was not at fault. Suites that reload after writing (`tools/e2e-web.cjs`, `tools/persistence-check.cjs`) therefore use `tools/static-server.cjs`. This is a test-infrastructure change only: assertions were not relaxed.
+

@@ -1,7 +1,7 @@
 // Browser end-to-end suite for the portrait-first UI (real taps on a touch-enabled Chromium; no test-only shortcuts for the planning flow).
 // usage: NODE_PATH=$(npm root -g) node tools/e2e-web.cjs      Exits 1 on any failure.
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
-const URL_ = 'file://' + path.resolve(__dirname, '../web/index.html');
+let URL_ = 'file://' + path.resolve(__dirname, '../web/index.html'), ORIGIN = ''; // replaced by the local http server in main()
 const DATA = fs.readdirSync(path.resolve(__dirname, '../data/levels')).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.resolve(__dirname, '../data/levels', f), 'utf8'))).filter((l) => l.campaign.position !== null).sort((a, b) => a.campaign.position - b.campaign.position);
 const NLEV = DATA.length;
 let failed = 0, passed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? passed++ : failed++; };
@@ -10,6 +10,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); se
 const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${iv.target}`; const s = lv.segments.find((x) => x.id === iv.target); return `Road ${s.a}-${s.b}`; };
 
 (async () => {
+  const srv = await require('./static-server.cjs').start(); URL_ = srv.url; ORIGIN = srv.origin;
   const b = await chromium.launch();
   const mk = async (opts = {}) => { const c = await b.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, ...opts }); const p = await c.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && p.errs.push(m.text())); return p; };
   const fresh = async (opts, tut = true) => { const p = await mk(opts); if (tut) await p.addInitScript(TUT_DONE); else await p.addInitScript(SEEN); await p.goto(URL_); await p.waitForSelector('#homePlay'); return p; };
@@ -305,10 +306,61 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
   ok(/Road network for First Junction: 1 junction/.test(await p.locator('#map').getAttribute('aria-label')), 'Board: the canvas has a descriptive accessible name (and the text view lists the same information)');
   await p.context().close();
 
+  // ================= 12a. Vertical slice (brief 8.2): one complete journey on L016 City Exam, all three tools, budget 3 =================
+  { const VL = DATA[11], seed = { v: 3, best: Object.fromEntries(DATA.slice(0, 11).map((l) => [l.id, { stars: 3, changes: 1 }])), attempts: {} };
+    const c = await b.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true }); const v = await c.newPage(); v.errs = []; v.on('pageerror', (e) => v.errs.push(e.message)); v.on('console', (m) => m.type() === 'error' && v.errs.push(m.text()));
+    await v.addInitScript(([sd]) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('rowProgress', JSON.stringify(sd)); localStorage.setItem('rowTutorial', '"done"'); sessionStorage.setItem('rowSplash', '1'); } }, [seed]);
+    await v.goto(URL_); await v.waitForSelector('#homePlay');
+    ok(/CONTINUE/.test(await v.locator('#homePlay').innerText()) && /Level 12 - City Exam/.test(await v.locator('#homePlay').innerText()), 'Slice: Home offers CONTINUE into the right level');
+    await v.tap('#homeLevels'); await v.locator('.lrow').nth(11).tap(); await v.waitForTimeout(80);
+    ok((await view(v)) === 'briefing' && /City Exam/.test(await v.locator('#briefTitle').innerText()), 'Slice: selecting the level in the Campaign opens its briefing');
+    const bt2 = await v.locator('#briefBody').innerText(); ok(/up to 3 changes/.test(bt2) && /One-way/i.test(bt2) && /Priority/.test(bt2) && /Signal/.test(bt2), 'Slice: briefing shows the exact budget and all three interventions');
+    await v.tap('#startBtn'); await v.waitForTimeout(80);
+    ok(JSON.stringify(await v.evaluate(() => [...document.querySelectorAll('#tray .tool')].map((t) => t.dataset.type).sort())) === JSON.stringify(['one_way', 'priority', 'signal']), 'Slice: the tray offers exactly the three legal tools');
+    // partial configuration, preview, cancel
+    await v.tap('#tool-signal'); await v.getByRole('button', { name: 'Junction B', exact: true }).tap(); await v.getByRole('radio', { name: '2 steps', exact: true }).tap();
+    ok(await v.locator('#cfgApply').isDisabled() && await v.evaluate(() => document.getElementById('app').hasAttribute('inert') && __row.state.draft === null), 'Slice: a partial configuration cannot be applied or run (Apply disabled, page inert, no preview)');
+    await v.getByRole('radio', { name: 'Vertical roads', exact: true }).tap();
+    ok(await v.evaluate(() => !!__row.state.draft && __row.state.ivs.length === 0), 'Slice: a complete choice previews on the board without touching the plan');
+    await v.tap('#cfgCancel'); ok((await plan(v)) === '[]', 'Slice: Cancel leaves the plan unchanged');
+    // apply all three, undo one, re-add
+    for (const iv of VL.referenceSolution) await applyUI(v, VL, iv);
+    ok((await v.locator('.prow').count()) === 2 && /Changes 2 \/ 3/.test(await v.locator('#budget').innerText()), 'Slice: the two reference one-way changes are applied, appear in the plan, and 2 of 3 budget is shown');
+    await v.getByRole('button', { name: /^Remove / }).first().tap(); await v.waitForTimeout(50);
+    ok((await v.locator('.prow').count()) === 1 && /Changes 1 \/ 3/.test(await v.locator('#budget').innerText()), 'Slice: undo (Remove) restores the budget immediately');
+    const have = JSON.parse(await plan(v)).map((x) => x.type + x.target); for (const iv of VL.referenceSolution) if (!have.includes(iv.type + iv.target)) await applyUI(v, VL, iv);
+    ok((await v.locator('.prow').count()) === 2 && (await plan(v)) !== '[]', 'Slice: the removed change is re-applied through the same flow');
+    // run, pause, resume, success
+    await v.tap('#run'); await v.waitForTimeout(400); await v.tap('#pause'); const ta = await v.evaluate(() => __row.state.anim.t); await v.waitForTimeout(200);
+    ok(ta === (await v.evaluate(() => __row.state.anim.t)), 'Slice: Pause preserves the exact simulation state'); await v.tap('#pause'); await v.tap('#skip'); await v.waitForTimeout(120);
+    ok(/^SUCCESS/.test((await v.locator('#resultBody').innerText()).trim()) && /3 of 3 stars/.test(await v.locator('#resultBody').innerText()), 'Slice: the reference plan succeeds with 3 stars');
+    ok((await v.locator('#nextBtn').count()) === 0, 'Slice: last level has no NEXT LEVEL');
+    // failure and retry
+    await v.tap('#retryBtn'); await v.evaluate(() => { __row.state.ivs = []; __row.showView('game'); }); await v.tap('#run'); await v.tap('#skip'); await v.waitForTimeout(100);
+    const vf = await v.locator('#resultBody').innerText(); ok(/^PLAN FAILED/.test(vf.trim()) && /First decisive failure/.test(vf) && /Hint 1 of 3/.test(vf), 'Slice: an empty plan fails with the first decisive failure and a hint');
+    await v.tap('#retryBtn'); ok((await view(v)) === 'game' && await v.locator('#tray').isVisible(), 'Slice: Retry returns to planning with editing enabled');
+    // save and reload
+    await v.reload(); await v.waitForSelector('#homePlay'); await v.tap('#homeLevels');
+    ok(/Completed - best 3 of 3 stars, 2 changes/.test(await v.locator('.lrow').nth(11).innerText()), 'Slice: the best result survives a reload');
+    await v.locator('.lrow').nth(11).tap(); await v.tap('#startBtn'); await v.waitForTimeout(80);
+    ok(await v.locator('#loadBest').isVisible(), 'Slice: after reload the saved best plan can be loaded'); await v.tap('#loadBest'); await v.waitForTimeout(80);
+    ok((await v.locator('.prow').count()) === 2 && !(await v.locator('#loadBest').isVisible()), 'Slice: loading restores both saved changes');
+    // keyboard-only change and the text representation
+    // keyboard-only: add a Priority change (third tool) without touching the pointer, reaching the full budget
+    await v.focus('#tool-priority'); await v.keyboard.press('Enter'); await v.waitForTimeout(60);
+    await v.locator('#targets button:not(#tgtCancel)').first().focus(); await v.keyboard.press('Enter'); await v.waitForTimeout(80);
+    await v.getByRole('radio').first().focus(); await v.keyboard.press('Enter'); await v.locator('#cfgApply').focus(); await v.keyboard.press('Enter'); await v.waitForTimeout(80);
+    ok((await v.locator('.prow').count()) === 3 && /Changes 3 \/ 3/.test(await v.locator('#budget').innerText()) && await v.evaluate(() => document.activeElement && !!document.activeElement.closest('#plan, #tray')), 'Slice: a Priority change is added with the keyboard alone, fills the budget to 3 of 3, and focus returns into the plan or tray');
+    ok(await v.locator('#tool-signal').isDisabled() && /no changes left/i.test(await v.locator('#tool-signal').getAttribute('aria-label')) && await v.locator('#tool-one_way').isEnabled(), 'Slice: with the budget spent, Signal (no change applied) is disabled and says why, while One-way stays enabled so its changes can be edited');
+    await v.locator('#boardText summary').press('Enter'); await v.waitForTimeout(60);
+    const sv = await v.locator('#textView').innerText(); ok(/Legal interventions \(up to 3\)/.test(sv) && /Current plan/.test(sv) && /Vehicles/.test(sv), 'Slice: the text representation lists vehicles, legal interventions with the budget, and the plan');
+    ok(!(await v.evaluate(() => document.documentElement.scrollHeight > innerHeight + 1)) && v.errs.length === 0, 'Slice: no page scroll at 360x800 and no console errors in the whole journey ' + JSON.stringify(v.errs.slice(0, 2)));
+    await c.close(); }
+
   // ================= 12b. Privacy: a full journey makes no network request at all =================
-  { const c = await b.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true }); const q1 = await c.newPage(); q1.errs = []; q1.on('pageerror', (e) => q1.errs.push(e.message)); const reqs = []; q1.on('request', (r) => { if (!/^(file|data|blob|about):/.test(r.url())) reqs.push(r.url()); });
+  { const c = await b.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true }); const q1 = await c.newPage(); q1.errs = []; q1.on('pageerror', (e) => q1.errs.push(e.message)); const reqs = []; q1.on('request', (r) => { if (!/^(file|data|blob|about):/.test(r.url()) && !r.url().startsWith(ORIGIN)) reqs.push(r.url()); });
     await q1.addInitScript(TUT_DONE); await q1.goto(URL_); await q1.waitForSelector('#homePlay'); await open(q1, 0); await applyUI(q1, DATA[0], DATA[0].referenceSolution[0]); await q1.tap('#run'); await q1.tap('#skip'); await q1.waitForTimeout(300);
-    ok(reqs.length === 0 && q1.errs.length === 0, `Privacy: a complete journey (home, level, plan, run, result) makes 0 network requests (saw ${reqs.length}: ${reqs.slice(0, 2).join(', ')})`);
+    ok(reqs.length === 0 && q1.errs.length === 0, `Privacy: a complete journey (home, level, plan, run, result) makes 0 requests to any other origin (saw ${reqs.length}: ${reqs.slice(0, 2).join(', ')})`);
     ok(await q1.evaluate(() => !/(https?:)?\/\/(?!www\.w3\.org)[a-z0-9.-]+\.[a-z]{2,}\//i.test(document.documentElement.outerHTML.replace(/xmlns="[^"]*"/g, ''))), 'Privacy: the page source embeds no external URL'); await c.close(); }
 
   // ================= 12c. Studio opening screen =================
@@ -344,7 +396,7 @@ const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${
   ok(drawn.opaque > 500 && drawn.colours >= 6 && q.errs.length === 0, `Compatibility: the board still draws without native canvas roundRect (${drawn.colours} colours, errors: ${q.errs.length})`);
   await q.context().close();
 
-  await b.close();
+  await b.close(); await srv.close();
   console.log(`\n${passed} passed, ${failed} failed`);
   console.log(failed ? `${failed} CHECK(S) FAILED` : 'ALL CHECKS PASSED'); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error('E2E CRASHED:', e); process.exit(2); });

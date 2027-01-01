@@ -41,11 +41,11 @@ bridge contract (`RowNative.vibrate`, `__rowBack`) in a real browser.
 - Signed with the v2 scheme only (valid for Android 7.0+, which is minSdk). The bundled old `apksig` cannot produce v1 signatures on JDK 21.
 - Launcher icon is a legacy square icon (no adaptive/themed icon yet). No tablet-specific or foldable testing. No Play-style crash reporting (by design: no telemetry).
 
-## Quality-gate status (0.17.1, 2027-01-01)
+## Quality-gate status (0.17.2, 2027-01-01)
 | Brief item | Status | Evidence / reason |
 |---|---|---|
 | Application ID | `app.rightofway.game` (set in `AndroidManifest.xml`); whether it is the final production identity is an owner decision | not verified as deliberate by the owner |
-| Version name/code | 0.17.1 / 1701 | build self-audit |
+| Version name/code | 0.17.2 / 1702 | build self-audit |
 | Permissions | exactly VIBRATE; no INTERNET | build self-audit, `tests/android_static.test.js` |
 | Back button on every screen and dialog | wired: `MainActivity.onBackPressed` calls `window.__rowBack()`; order dialog, targeting, running, screen, Home; e2e covers the function | covered in the browser, NOT VERIFIED on a device |
 | Launcher icon | adaptive icon (vector: navy background, road crossing with amber priority diamond, inside the safe zone) plus legacy PNG fallback for API 24-25; packaged (`aapt2 dump badging` shows `mipmap-anydpi-v26/ic_launcher.xml`); rendered in circle, squircle and rounded masks in `docs/mockups/icon-preview.png` | not seen on a real launcher |
@@ -54,3 +54,13 @@ bridge contract (`RowNative.vibrate`, `__rowBack`) in a real browser.
 | Pause/resume, process recreation | saves are written at each result; recovery tested in the browser | NOT VERIFIED on a device |
 | Signed release build | NOT AVAILABLE: no signing configuration supplied. The APK is debug-signed and for testing only | next action: owner supplies a keystore via the documented command |
 | Physical-device test and device performance | NOT VERIFIED | no hardware here |
+
+## What each kind of Android evidence does and does not prove (revised brief 15)
+| Level | Meaning | Status |
+|---|---|---|
+| (a) Unsigned or release-variant compilation | the project compiles as a release variant | **NOT AVAILABLE**: the SDK-free builder produces one debug-signed variant only; there is no release variant to compile |
+| (b) Signed release artifact verification | a release APK or bundle signed with the owner's key passes signature and audit | **NOT AVAILABLE**: no signing configuration supplied; never commit keys |
+| (c) Physical-device installation and runtime verification | installed and exercised on a named device | **NOT RUN**: procedure in `docs/DEVICE_VERIFICATION.md` |
+| (d) Store submission readiness | listing, policy, support contact, data-safety form, target API rules | **NOT ASSESSED**; the About screen says a support contact and store listing are still to be added |
+What exists today is a debug-signed APK that builds, passes a static self-audit (permissions, version, alignment, dex, bundle identity) and is **not** evidence for (a) to (d).
+

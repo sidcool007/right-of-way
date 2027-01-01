@@ -7,6 +7,10 @@ on:
     branches: [main, 'quality/**', quality-gate]
 permissions:
   contents: read
+defaults:
+  run:
+    # an explicit `shell: bash` turns on `-o pipefail`; without it `node tool | tee log` would hide a failing tool behind tee's exit code
+    shell: bash
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -63,7 +67,7 @@ jobs:
         run: npm install --no-save "playwright@${PLAYWRIGHT_VERSION}" "axe-core@${AXE_VERSION}"
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Mobile end-to-end suite (node tools/e2e-web.cjs)
+      - name: Mobile end-to-end suite (node tools/e2e-web.cjs; serves web/ from a local http origin)
         run: NODE_PATH="$PWD/node_modules" node tools/e2e-web.cjs | tee e2e.log
       - name: PWA offline / update / recovery behaviour (node tools/pwa-check.cjs)
         run: NODE_PATH="$PWD/node_modules" node tools/pwa-check.cjs | tee pwa.log
@@ -87,6 +91,7 @@ jobs:
             perf.log
             stability.log
             a11y.log
+            docs/evidence/memory-samples.json
           retention-days: 14
 
   android:
@@ -120,3 +125,25 @@ jobs:
           name: right-of-way-debug-apk
           path: android/build/right-of-way-debug.apk
           retention-days: 7
+
+  device-only:
+    name: Device-only checks (NOT RUN - RUNNER CAPABILITY)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report checks this runner cannot run
+        run: |
+          {
+            echo "## NOT RUN - RUNNER CAPABILITY"
+            echo
+            echo "These checks need hardware or software a hosted runner does not have. They are **release blockers**, not passes."
+            echo
+            echo "- Physical-device install, cold launch, input latency, frame rate and 50-retry native memory (no Android device)"
+            echo "- Back button, lifecycle and process recreation on a device"
+            echo "- TalkBack / screen-reader pass (no screen reader)"
+            echo "- Signed release build (no signing configuration is supplied to CI)"
+            echo
+            echo "Procedure and result table: docs/DEVICE_VERIFICATION.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=NOT RUN - RUNNER CAPABILITY::Device-only checks were not run; see docs/DEVICE_VERIFICATION.md. They remain release blockers."
+

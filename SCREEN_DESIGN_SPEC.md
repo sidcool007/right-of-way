@@ -119,3 +119,23 @@ Nerd Fox Game Studio mark (original fox-with-glasses vector) and wordmark on the
 | State is not colour alone | selected = check mark plus amber outline plus `aria-checked`; pass/fail = icon plus word | e2e and axe |
 | Screenshots at each required size | `tools/capture-evidence.cjs` writes Planning (level 12) and the signal sheet at 360x800, 375x812, 390x844, 412x915, 430x932, 667x375, 844x390 | `docs/evidence/viewports/` (14 images) |
 | Approval | no independent reviewer exists: this spec and these measurements are a self-review and stay UNVERIFIED until a person signs them off | `INTERNAL_QUALITY_GATE_REPORT.md` section 6 |
+
+## Authoritative screen and flow inventory (brief 9.3)
+Every design artefact, implementation task and navigation destination comes from this list; nothing is added to match a mockup.
+
+| Item | Kind | Implementation | Mockup / capture |
+|---|---|---|---|
+| Home | core screen | `#home` | `docs/mockups/01-home.png` |
+| Campaign / level selection | core screen | `#campaign` | `02-campaign.png` |
+| Level briefing | core screen | `#briefing` | `03-briefing.png` |
+| Gameplay planning | core screen (highest priority) | `#app`, phase `plan` / `targeting` | `04-gameplay-planning.png`; `docs/evidence/viewports/*-planning-L12.png` |
+| Simulation | core screen (same `#app`, phase `running`; plan editing disabled) | `#app`, `#playback` | `06-simulation-running.png` |
+| Result | core screen | `#resultView` | `07-result-success.png`, `08-result-failed.png` |
+| Intervention configuration | contextual panel (bottom sheet inside Gameplay planning) | `#cfg` | `05-intervention-configuration.png`; `docs/evidence/viewports/*-sheet-signal.png` |
+| Pause | state inside Simulation, not a screen | `#pause` | shown by the control in `06` |
+| Tutorial / how to play | audited: the guided first level is a five-step banner flow (`#banner`, Back/Next/Skip) and there is a dedicated How to play screen (`#help`) | specified and tested as a flow (e2e section 9), How to play is a dedicated screen | no separate mockup: banner states are documented in section "Tutorial" above; How to play is text |
+| Settings | audited: a modal panel (`#settings`: sound, vibration, replay guided level, reset saved progress, About), not a screen | contextual panel | documented here, no standalone mockup |
+| About and privacy | dedicated screen reached from Settings | `#about` | text only |
+| Studio opening screen | approved enhancement, once per launch | `#splash` | `00-studio-splash.png` |
+| Progress | conditional; **omitted** (D7): the persisted data (best stars and changes) is already shown on Home and Campaign and no separate destination is approved | none | none (a concept mockup, if ever requested, must be labelled `NON-SHIPPING CONCEPT — NOT IN APPROVED SCOPE`) |
+

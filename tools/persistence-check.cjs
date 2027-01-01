@@ -3,9 +3,10 @@
 // usage: NODE_PATH=$(npm root -g) node tools/persistence-check.cjs
 const { chromium } = require('playwright'); const path = require('path');
 let f = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) f++; };
-const url = 'file://' + path.resolve(__dirname, '../web/index.html');
+let url = 'file://' + path.resolve(__dirname, '../web/index.html'); // replaced by the local http server (file:// drops localStorage writes followed by a reload)
 const KEY = 'rowProgress', BK = 'rowProgressBackup';
 (async () => {
+  const srv = await require('./static-server.cjs').start(); url = srv.url;
   const b = await chromium.launch();
   const page = async (seed) => { const ctx = await b.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true }); const p = await ctx.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message)); await p.addInitScript(([k, v]) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('rowTutorial', '"done"'); sessionStorage.setItem('rowSplash', '1'); if (v !== null) localStorage.setItem(k, v); } }, [KEY, seed]); await p.goto(url); await p.waitForSelector('#homePlay'); return p; };
   const best = (p) => p.evaluate(() => JSON.stringify(__row.state.progress.best));
@@ -72,5 +73,5 @@ const KEY = 'rowProgress', BK = 'rowProgressBackup';
   await p.evaluate(() => __row.showView('home')); ok(await p.locator('#storageNotice').isVisible(), 'storage failure: Home explains that progress is not being saved');
   ok(p.errs.length === 0, 'storage failure: no page errors ' + JSON.stringify(p.errs)); await p.context().close();
 
-  await b.close(); console.log(`\n${n - f} passed, ${f} failed`); process.exit(f ? 1 : 0);
+  await b.close(); await srv.close(); console.log(`\n${n - f} passed, ${f} failed`); process.exit(f ? 1 : 0);
 })();

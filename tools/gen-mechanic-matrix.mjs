@@ -1,0 +1,66 @@
+// Generates docs/MECHANIC_MATRIX.md: the mechanic dependency matrix required before authoring campaign levels (execution brief 8.2).
+// Columns: level ID; primary mechanic; mechanics already taught; prerequisite level IDs; new player knowledge required; teaching method; objective;
+// intervention set; validator proof; reason for placement. Everything except "reason" and the two knowledge/method maps is computed from level data and
+// the exhaustive search. usage: node tools/gen-mechanic-matrix.mjs [--check]
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { findSolutions, minimalSolutions } from '../src/core/validator.js';
+
+const dir = new URL('../data/levels/', import.meta.url);
+const all = readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(new URL(f, dir), 'utf8')));
+const camp = all.filter((l) => l.campaign.position !== null).sort((a, b) => a.campaign.position - b.campaign.position);
+
+const KNOWLEDGE = {
+  priority: 'At a junction the vehicle from the chosen road goes first; buses otherwise win crossings by default.',
+  one_way: 'Closing a road in one direction makes routes choose another way; the detour must have room.',
+  emergency: 'Ambulances win every junction but cannot overtake, so a queue in front still blocks them.',
+  big_map: 'On a larger map only one junction usually matters; find where the waiting happens before changing anything.',
+  multi_change: 'Two changes can depend on each other: fixing one conflict can move the next.',
+  signal: 'A signal alternates two groups of roads; one group is green while the other waits.',
+  signal_timing: 'Phase length trades fairness against letting a platoon clear in one go.',
+  signal_coordination: 'Two signals must be timed against each other; timing one alone leaves the clump unsolved.',
+};
+const METHOD = (l, i, taught) => {
+  const m = l.campaign.introduces.length ? l.campaign.introduces : null;
+  if (i === 0) return 'Guided first-level tutorial (five steps naming each control), premise text, three-step hint ladder';
+  if (!m) return 'Practice: no new mechanic; premise text and three-step hint ladder; failure explanation names the vehicle, junction and step';
+  return `Briefing premise states the new idea; safe first use (budget of ${l.interventions.budget}); three-step hint ladder; failure explanation names the vehicle, junction and step`;
+};
+const REASON = {
+  L001: 'Smallest possible board (one junction, budget 1). Teaches the whole plan-run-read loop with priority, the simplest rule.',
+  L002: 'Second independent rule (one-way) with an equally small board, so the player meets a rule that changes routes, not waiting order.',
+  L004: 'Adds the emergency rule after both basic rules; it needs one-way, which is already taught, and shows that priority is not a cure-all.',
+  L011: 'Reuses priority (L001) on a six-junction map: the new skill is finding the one relevant junction, not a new control.',
+  L012: 'Reuses one-way (L002) where the wrong choice (a crowded detour) is plausible; practice, no new mechanic.',
+  L013: 'First budget of 2 and first dependent change; comes after the big-map lesson so the extra change is the only new idea.',
+  L005: 'Signals are the largest conceptual step; they come after six levels of single rules and only offer one signal plus priority on a small board.',
+  L006: 'Adds phase length to the signal the player has just met; budget 1 on a small board keeps it to one new idea.',
+  L014: 'Coordination needs timing (L006) and multi-change reasoning (L013); it is the first level needing two signals.',
+  L010: 'Crisis chapter starts with all three controls on one map after each has been taught separately; wide solution space by design.',
+  L015: 'Combines emergency priority with network-wide choices after L004 and L010.',
+  L016: 'Final exam: all three tools, budget 3, largest map; introduces nothing new.',
+};
+export function buildMatrix() {
+  const taught = []; const rows = [];
+  camp.forEach((l, i) => {
+    const s = findSolutions(l), min = minimalSolutions(s.solutions);
+    const intro = l.campaign.introduces.length ? l.campaign.introduces : null, primary = intro ? intro.join(' + ') : 'none (practice)';
+    rows.push(`| ${l.id} ${l.title} | ${l.campaign.position} | ${primary} | ${taught.length ? taught.join(', ') : '-'} | ${l.campaign.prerequisites.length ? l.campaign.prerequisites.join(', ') : '-'} | ${intro ? intro.map((k) => KNOWLEDGE[k]).join(' ') : 'Applies already-taught rules in a new situation.'} | ${METHOD(l, i, taught)} | ${l.campaign.objective} | ${l.interventions.available.map((a) => a.type).join(' + ')} (budget ${l.interventions.budget}) | ${s.verdict}; search ${s.status} ${s.evaluated}/${s.totalSets}; ${s.solutions.length} winning, ${min.length} minimal | ${REASON[l.id]} |`);
+    if (intro) taught.push(...intro);
+  });
+  return `# Mechanic dependency matrix (12-level campaign)
+
+Generated by \`node tools/gen-mechanic-matrix.mjs\` from level data and the exhaustive validator; the freshness test in \`tests/campaign.test.js\` fails if this file is stale. The knowledge, teaching-method and placement columns are authored text, reviewed by the same author as the levels (no independent review). A mechanic is "new" when the player has not been explicitly taught it or given a safe first use. Player difficulty is not measured here.
+
+| Level | Pos. | Primary mechanic | Mechanics already taught | Prerequisite level IDs | New player knowledge required | Teaching method | Objective | Intervention set | Validator proof | Reason for placement |
+|---|---|---|---|---|---|---|---|---|---|---|
+${rows.join('\n')}
+
+## Transition notes (brief 8.1: L004 to L005)
+In the shipped campaign the emergency level L004 is position 3 and the first signal level L005 is position 7, so they are not adjacent. The jump the audit worried about (depth 1 to depth 2 in the old numbering) is now spread over L011, L012 and L013, which are practice for priority, practice for one-way, and the first two-change level. L005 itself is a single-change level (budget 1) that introduces signals, its teaching method being the briefing premise, the hint ladder and the text view of the board. Whether the step feels right to players is NOT VALIDATED.
+`;
+}
+if (import.meta.url === new URL(process.argv[1], 'file:///').href || process.argv[1]?.endsWith('gen-mechanic-matrix.mjs')) {
+  const out = new URL('../docs/MECHANIC_MATRIX.md', import.meta.url), text = buildMatrix();
+  if (process.argv.includes('--check')) { const cur = readFileSync(out, 'utf8'); if (cur !== text) { console.error('docs/MECHANIC_MATRIX.md is stale: run node tools/gen-mechanic-matrix.mjs'); process.exit(1); } console.log('mechanic matrix up to date'); }
+  else { writeFileSync(out, text); console.log('wrote docs/MECHANIC_MATRIX.md'); }
+}

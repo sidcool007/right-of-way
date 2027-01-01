@@ -36,3 +36,7 @@ All figures below were **measured in this repository's CI-like container** (soft
 - Any physical Android device: real GPU, thermal throttling, WebView version spread (minSdk 24 devices ship old WebViews), battery, 30-minute sessions on hardware.
 - Cold-start time of the installed APK; memory on a 2 GB device; app-switch/low-memory kill and restore on a phone.
 - Large system font scale and TalkBack (manual review).
+
+## Memory protocol (revised brief section 12; desktop Chromium only)
+Set before measuring: three independent runs, each 5 warm-up retries then 50 measured retries of L016 (retry = run, skip, retry), JS heap sampled after garbage collection following every retry. A run passes when post-warm-up growth is at most 1.5 MB, the least-squares slope is at most 0.02 MB per retry, the mean of the last 10 samples is no more than 0.75 MB above the mean of the first 10, and no page error occurs. Raw samples, date and Chromium version: `docs/evidence/memory-samples.json`, written by `tools/stability-check.cjs`. **This is not the device measurement the brief requires**: on a named Android device the same protocol must be repeated with native memory included. Device performance remains NOT VERIFIED.
+

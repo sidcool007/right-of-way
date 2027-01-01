@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.2 (branch quality-gate) - reconciliation with the revised execution brief
+- **Validator:** search reports which limit ended it (`limitReached`), exports `SEARCH_LIMITS`, boundary tests (below, exact, one short).
+- **Vertical slice:** L016 journey in the browser suite; `docs/VERTICAL_SLICE.md`, decisions D9 (order deviation), D10 (GDD comparison), D11 (http origin for suites), `docs/MECHANIC_MATRIX.md` (generated), authoritative inventory in the spec.
+- **Memory protocol:** 3 x 50 retries with per-retry samples and preset thresholds (`docs/evidence/memory-samples.json`).
+- **CI:** `pipefail` for all steps (a `| tee` could hide a failing tool), `device-only` job reporting NOT RUN - RUNNER CAPABILITY; `docs/DEVICE_VERIFICATION.md`; Android evidence levels (a) to (d) in `docs/ANDROID.md`.
+- **Tests:** browser suites served from a local http origin because Chromium drops some localStorage writes followed by a reload on `file://`; 375 unit tests, 449 browser checks.
+
 ## 0.17.1 (branch quality-gate) - review follow-up
 - **Configuration sheet:** header and Apply/Cancel are pinned; only the option list scrolls, so Apply is never below the fold on short landscape screens (found from the new per-viewport screenshots; the test now requires Apply and Cancel visible without scrolling).
 - **Evidence:** `docs/evidence/viewports/` (Planning and the signal sheet at all seven required sizes, `tools/capture-evidence.cjs`); `SCREEN_DESIGN_SPEC.md` gains the four-way element classification and a measurable acceptance table.
