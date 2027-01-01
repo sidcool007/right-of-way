@@ -2,7 +2,6 @@
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'rowProgress', SET_KEY = 'rowSettings', TUT_KEY = 'rowTutorial';
 const TYPE_LABEL = { car: 'car', bus: 'bus', emergency: 'ambulance', heavy: 'truck' };
-const TYPE_COLOR = { car: '#5aa9ff', bus: '#ff9f43', emergency: '#f4f6f8', heavy: '#b58cff' };
 const CROSS = 0.45; // visual junction-crossing time in steps (presentation only)
 const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -52,134 +51,176 @@ const buzz = (p) => {
 document.addEventListener('pointerdown', () => Sfx.unlock(), { passive: true });
 
 const state = { levelIdx: 0, ivs: [], selected: null, result: null, anim: null, routeFocus: null, progress: loadProgress(), pulse: null };
-const level = () => LEVELS[state.levelIdx];
 const isSolved = (id) => !!(state.progress.best[id] && state.progress.best[id].stars >= 1);
 const unlocked = (i) => i === 0 || isSolved(LEVELS[i - 1].id) || (state.progress.attempts[LEVELS[i - 1].id] || 0) >= 3;
 function saveProgress() { writeJSON(SAVE_KEY, state.progress); }
 
 // ---------- geometry ----------
-const canvas = $('map'); const ctx = canvas.getContext('2d');
-let W = 360, graph = null;
+// A "scene" is everything the renderer needs: canvas context, size, level, graph and play state. The game board and the animated Home city are both scenes.
+const canvas = $('map'); const ctx0 = canvas.getContext('2d');
+let ctx = ctx0, W = 360, H = 0, OY = 0, K = 1, DPR = 1, graph = null, LV = null, S = state; // K: art scale (shrinks on crowded maps)
+const level = () => LV || LEVELS[state.levelIdx];
+function sceneFit(L, w) {
+  const ys = Object.values(L.layout).map((l) => l[1]), m = 0.085, oy = Math.max(0, Math.min(...ys) - m), ratio = Math.max(0.6, Math.min(1, Math.max(...ys) + m) - oy);
+  const minSeg = Math.min(...L.segments.map((s) => Math.hypot(L.layout[s.a][0] - L.layout[s.b][0], L.layout[s.a][1] - L.layout[s.b][1])));
+  return { ratio, OY: oy, W: w, H: Math.round(w * ratio), K: (w / 360) * Math.max(0.78, Math.min(1.3, minSeg / 0.27)) };
+}
+function withScene(sc, fn) { const sv = { ctx, W, H, OY, K, DPR, graph, LV, S }; ({ ctx, W, H, OY, K, DPR, graph, LV, S } = sc); try { return fn(); } finally { ({ ctx, W, H, OY, K, DPR, graph, LV, S } = sv); } }
 function resize() {
   const lay = $('layout'), mc = $('mapcol'), wide = innerWidth >= 820 || (innerWidth > innerHeight && innerHeight <= 560);
-  const h = (id) => { const e = $(id); return e && e.offsetParent !== null ? e.getBoundingClientRect().height + 6 : 0; };
-  const cap = 2.5 * 12.5 * 1.25 + 3; // caption height
-  const ys = Object.values(level().layout).map((l) => l[1]), m = 0.085; OY = Math.max(0, Math.min(...ys) - m); const ratio = Math.max(0.6, Math.min(1, Math.max(...ys) + m) - OY);
+  const h = (id) => { const e = $(id); return e && e.offsetParent !== null ? e.getBoundingClientRect().height + 8 : 0; };
+  const cap = $('caption').getBoundingClientRect().height + 8; // caption height
+  const ratio = sceneFit(level(), 360).ratio;
   let w;
   if (wide) { w = Math.min(lay.clientWidth * 0.55, (lay.clientHeight - cap) / ratio); }
   else {
-    const fixed = h('goals') + h('coach') + h('msg') + h('bar') + cap + 6;
-    const base = innerHeight < 620 ? 120 : 150, need = state.selected ? $('inspector').scrollHeight + 4 : 0;
+    const fixed = h('goals') + h('coach') + h('msg') + h('bar') + cap + 16;
+    const base = innerHeight < 620 ? 120 : 146, need = state.selected ? $('inspector').scrollHeight + 4 : 0;
     const inspectorMin = Math.min(Math.max(base, need), Math.max(base, Math.floor(innerHeight * 0.36))); // an open rule panel gets the room it needs
     w = Math.min(lay.clientWidth, (lay.clientHeight - fixed - inspectorMin) / ratio);
   }
-  w = Math.floor(Math.max(220, Math.min(w, 720))); H = Math.round(w * ratio);
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-  W = w; canvas.width = Math.round(w * dpr); canvas.height = Math.round(H * dpr);
-  canvas.style.width = w + 'px'; canvas.style.height = H + 'px'; mc.style.width = w + 'px';
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
+  w = Math.floor(Math.max(220, Math.min(w, 720)));
+  const f = sceneFit(level(), w); DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  W = f.W; H = f.H; OY = f.OY; K = f.K; canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px'; mc.style.width = W + 'px';
+  ctx0.setTransform(DPR, 0, 0, DPR, 0, 0); draw();
 }
 const FS = (n) => Math.round(Math.max(n, (W / 360) * n) * 10) / 10;
-let H = 0, OY = 0; // canvas height and the layout's vertical offset: the map is cropped to the city's own extent
 const P = (id) => { const l = level().layout[id]; return [l[0] * W, (l[1] - OY) * W]; };
 const isIx = (id) => level().nodes.find((n) => n.id === id).kind === 'intersection';
+// Geometry constants (units of K): road 28 wide (two 14-wide lanes), sidewalk 36, junction box half-size 14.
+const G = { road: 28, walk: 36, box: 14, lane: 7, stop: 19.7, zebraIn: 15, zebraOut: 18.6, gap: 32.5, carLen: 22 };
 // Vehicles are drawn between "stop lines" just outside junction boxes, so queued vehicles on different roads never overlap.
 function edgeGeom(e) {
   let a = P(e.from), b = P(e.to); const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; const ux = dx / L, uy = dy / L;
-  const gap = W * 0.066;
-  if (isIx(e.from)) a = [a[0] + ux * gap, a[1] + uy * gap];
-  if (isIx(e.to)) b = [b[0] - ux * gap, b[1] - uy * gap];
-  return { a, b, ux, uy, off: [-uy * W * 0.017, ux * W * 0.017] };
+  if (isIx(e.from)) a = [a[0] + ux * G.gap * K, a[1] + uy * G.gap * K];
+  if (isIx(e.to)) b = [b[0] - ux * G.gap * K, b[1] - uy * G.gap * K];
+  return { a, b, ux, uy, off: [-uy * G.lane * K, ux * G.lane * K], len: Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1])) };
 }
 function distToSeg(px, py, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1]; const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy); }
 
 // ---------- rules view ----------
-const rules = () => applyInterventions(level(), state.ivs);
+const rules = () => applyInterventions(level(), S.ivs);
 function plannedRoute(v) { const r = rules(); return r.errors.length ? null : planRoute(graph, r, v.origin, v.destination); }
 
+// ---------- vehicle identity: one colour per route group, a number on the roof, a spoken name everywhere ----------
+const VIC = {};
+function vinfo(L) {
+  if (VIC[L.id]) return VIC[L.id];
+  const m = {}, groups = {}; let ci = 0, amb = 0;
+  for (const v of L.vehicles) {
+    const num = v.id.replace(/\D/g, '') || v.id;
+    if (v.type === 'emergency') { amb++; m[v.id] = { color: '#ffffff', name: amb > 1 ? `Ambulance ${amb}` : 'Ambulance', num, type: v.type, gkey: v.id }; continue; }
+    const gk = `${v.type}|${v.origin}|${v.destination}`;
+    if (!(gk in groups)) groups[gk] = ci++ % VEH_COLORS.length;
+    const c = groups[gk]; m[v.id] = { color: VEH_COLORS[c], name: `${VEH_NAMES[c]} ${TYPE_LABEL[v.type]}`, num, type: v.type, gkey: gk };
+  }
+  const size = {}; for (const id in m) size[m[id].gkey] = (size[m[id].gkey] || 0) + 1;
+  for (const id in m) if (size[m[id].gkey] > 1) m[id].name += ` ${m[id].num}`; // convoys of identical vehicles are told apart by number
+  return (VIC[L.id] = m);
+}
+const vname = (id) => (vinfo(level())[id] || { name: id }).name;
+const vtext = (s) => { const ids = level().vehicles.map((v) => v.id).sort((a, b) => b.length - a.length); return ids.length ? String(s).replace(new RegExp(`\\b(${ids.join('|')})\\b`, 'g'), (m) => vname(m)) : String(s); }; // presentation-only: engine text keeps ids, players read names
+const ico = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
+const starsHTML = (n, total = 3, cls = '') => Array.from({ length: total }, (_, i) => `<svg class="st ${i < n ? 'on' : ''} ${cls}" style="--i:${i}" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-star"/></svg>`).join('');
+function vIcon(type, color, h = 17) { // small side-view silhouette used in chips and goals
+  const d = shade(color === '#ffffff' ? '#cfd6e2' : color, -0.35), g = '#21395f', w = h * 2;
+  const body = { car: `<rect x="5" y="3" width="34" height="16" rx="7" fill="${color}" stroke="${d}" stroke-width="1.6"/><rect x="22" y="5.5" width="10" height="11" rx="2.5" fill="${g}"/><rect x="10" y="6.5" width="5" height="9" rx="2" fill="${g}"/>`,
+    bus: `<rect x="1" y="3" width="42" height="16" rx="6" fill="${color}" stroke="${d}" stroke-width="1.6"/>${[6, 13, 20, 27].map((x) => `<rect x="${x}" y="6" width="5" height="10" rx="1.4" fill="${g}"/>`).join('')}<rect x="35" y="5.5" width="5" height="11" rx="1.6" fill="${g}"/>`,
+    heavy: `<rect x="1" y="3" width="28" height="16" rx="3" fill="#eef2f7" stroke="#9fb0c4" stroke-width="1.6"/><rect x="3" y="9" width="24" height="4" fill="${color}"/><rect x="30" y="3" width="13" height="16" rx="5" fill="${color}" stroke="${d}" stroke-width="1.6"/><rect x="36" y="5.5" width="4" height="11" rx="1.4" fill="${g}"/>`,
+    emergency: `<rect x="2" y="3" width="40" height="16" rx="6" fill="#fff" stroke="#9fb0c4" stroke-width="1.6"/><rect x="5" y="9.4" width="34" height="3.2" fill="#e5484d"/><rect x="10" y="6" width="3.4" height="10" fill="#e5484d"/><rect x="6.7" y="9.3" width="10" height="3.4" fill="#e5484d"/><rect x="31" y="5.5" width="6" height="11" rx="1.6" fill="${g}"/>` }[type];
+  return `<svg class="vi" viewBox="0 0 44 22" width="${w}" height="${h}" aria-hidden="true" focusable="false">${body}</svg>`;
+}
+
 // ---------- drawing ----------
-// Palette mirrors the CSS tokens in docs/DESIGN_SYSTEM.md. Colour is never the only carrier of meaning (shape/glyph/label accompany it).
-const PAL = { ground: '#0e1218', block: '#10161d', curb: '#1a2029', asphalt: '#2b323d', asphaltSel: '#3a4658', centre: '#6b7688', plaza: '#394353', plazaEdge: '#7b879b', gold: '#ffc83d', ok: '#4cd08a', bad: '#ff6b6b', ink: '#0b0e13' };
-function roadPoints(s) { const a = P(s.a), b = P(s.b), dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1; return { a, b, ux: dx / d, uy: dy / d, len: d }; }
-function chevron(x, y, ux, uy, size, color, alpha = 1) { ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = Math.max(2, size * 0.28); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(x - ux * size - uy * size, y - uy * size + ux * size); ctx.lineTo(x + ux * size * 0.4, y + uy * size * 0.4); ctx.lineTo(x - ux * size + uy * size, y - uy * size - ux * size); ctx.stroke(); ctx.restore(); }
+const BG = {};
+function bgLayer(L) { // ground + scenery never change during play: draw once per size
+  const key = `${L.id}|${W}|${H}|${DPR}`; if (BG[key]) return BG[key];
+  if (Object.keys(BG).length > 10) for (const k in BG) delete BG[k];
+  const c = document.createElement('canvas'); c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); const g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.fillStyle = ART.grass; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,0.10)'; for (let y = 0; y < H; y += 26 * K) g.fillRect(0, y, W, 13 * K); // soft lawn stripes
+  const segs = L.segments.map((s) => [P(s.a), P(s.b)]), pts = L.nodes.map((n) => P(n.id)), cells = Math.max(7, Math.round(W / (44 * K)));
+  drawScenery(g, W, H, cells, L.id.split('').reduce((a, ch) => a + ch.charCodeAt(0), 0), K, (x, y, m) => segs.some(([a, b]) => distToSeg(x, y, a, b) < 22 * K + m) || pts.some((p) => Math.hypot(p[0] - x, p[1] - y) < 30 * K + m));
+  return (BG[key] = c);
+}
+const sgnAt = (id) => rules().signals.get(id);
 function draw() {
   if (!graph) return;
-  const L = level(), r = rules(), k = W / 360;
-  ctx.clearRect(0, 0, W, H); ctx.lineCap = 'round';
-  ctx.fillStyle = PAL.ground; ctx.fillRect(0, 0, W, H);
-  // faint city blocks (urban ground texture; purely decorative)
-  const bs = W / 8; ctx.fillStyle = PAL.block;
-  for (let gx = 0; gx < 8; gx++) for (let gy = 0; gy < Math.ceil(H / bs); gy++) { ctx.beginPath(); ctx.roundRect(gx * bs + 5 * k, gy * bs + 5 * k, bs - 10 * k, bs - 10 * k, 7 * k); ctx.fill(); }
-  // roads: curb, asphalt, centre line
+  const L = level(), r = rules(), k = K, vi = vinfo(L), tNow = S.anim ? S.anim.t : undefined, reduced = REDUCED;
+  ctx.clearRect(0, 0, W, H); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.drawImage(bgLayer(L), 0, 0, W, H);
+  // roads: sidewalk, asphalt, markings
   for (const sg of L.segments) {
-    const { a, b } = roadPoints(sg), sel = state.selected && state.selected.seg === sg.id;
-    ctx.strokeStyle = PAL.curb; ctx.lineWidth = 28 * k; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
-    ctx.strokeStyle = sel ? PAL.asphaltSel : PAL.asphalt; ctx.lineWidth = 21 * k; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
-    if (sel) { ctx.strokeStyle = PAL.gold; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
-    ctx.strokeStyle = PAL.centre; ctx.lineWidth = 1.4; ctx.setLineDash([6 * k, 7 * k]); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.setLineDash([]);
+    const a = P(sg.a), b = P(sg.b), sel = S.selected && S.selected.seg === sg.id;
+    ctx.strokeStyle = ART.curbLine; ctx.lineWidth = (G.walk + 2.4) * k; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    ctx.strokeStyle = ART.sidewalk; ctx.lineWidth = G.walk * k; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    if (sel) { ctx.strokeStyle = ART.gold; ctx.lineWidth = (G.road + 4) * k; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
+    ctx.strokeStyle = sel ? ART.asphaltSel : ART.asphalt; ctx.lineWidth = G.road * k; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    const dirs = [...r.allowedDirs.get(sg.id)];
+    if (dirs.length === 2) { ctx.strokeStyle = ART.paint; ctx.lineWidth = 1.7 * k; ctx.setLineDash([8 * k, 8 * k]); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.setLineDash([]); }
   }
-  // one-way: repeating chevrons along the open direction (shape, not colour)
+  // one-way: painted arrows on the road + the real signs at both ends (blue arrow = enter here, red bar = no entry)
   for (const sg of L.segments) {
     const dirs = [...r.allowedDirs.get(sg.id)]; if (dirs.length !== 1) continue;
-    const { a, b, ux, uy, len } = roadPoints(sg), sgn = dirs[0] === 'ab' ? 1 : -1, step = 30 * k;
-    for (let t = step * 0.7; t < len - step * 0.4; t += step) { const c = sgn > 0 ? t : len - t; chevron(a[0] + ux * c, a[1] + uy * c, ux * sgn, uy * sgn, 5 * k, PAL.gold, 0.95); }
+    const a = P(sg.a), b = P(sg.b), dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len, sgn = dirs[0] === 'ab' ? 1 : -1, ang = Math.atan2(uy * sgn, ux * sgn);
+    for (const f of [0.38, 0.62]) { ctx.save(); ctx.translate(a[0] + dx * f, a[1] + dy * f); ctx.rotate(ang); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.moveTo(-7 * k, -2.4 * k); ctx.lineTo(1 * k, -2.4 * k); ctx.lineTo(1 * k, -6 * k); ctx.lineTo(8 * k, 0); ctx.lineTo(1 * k, 6 * k); ctx.lineTo(1 * k, 2.4 * k); ctx.lineTo(-7 * k, 2.4 * k); ctx.closePath(); ctx.fill(); ctx.restore(); }
+    const nx = -uy, ny = ux, inside = (p0, s) => [p0[0] + ux * s * 44 * k + nx * 26 * k, p0[1] + uy * s * 44 * k + ny * 26 * k];
+    const entry = dirs[0] === 'ab' ? a : b, closed = dirs[0] === 'ab' ? b : a, es = dirs[0] === 'ab' ? 1 : -1;
+    const pe = inside(entry, es), pc = inside(closed, -es);
+    drawOneWaySign(ctx, pe[0], pe[1], ang, k); drawNoEntrySign(ctx, pc[0], pc[1], k);
   }
-  // previewed route of the focused vehicle
-  if (state.routeFocus) {
-    const v = L.vehicles.find((x) => x.id === state.routeFocus), route = v && plannedRoute(v);
-    ctx.strokeStyle = TYPE_COLOR[v.type]; ctx.lineWidth = 4 * k; ctx.setLineDash([2 * k, 6 * k]);
-    if (route) for (const eid of route) { const g = edgeGeom(graph.edges.get(eid)); ctx.beginPath(); ctx.moveTo(g.a[0] + g.off[0], g.a[1] + g.off[1]); ctx.lineTo(g.b[0] + g.off[0], g.b[1] + g.off[1]); ctx.stroke(); }
-    ctx.setLineDash([]);
+  // previewed route of the focused vehicle (dotted line in the vehicle's own colour)
+  if (S.routeFocus) {
+    const v = L.vehicles.find((x) => x.id === S.routeFocus), route = v && plannedRoute(v);
+    if (route) { ctx.strokeStyle = 'rgba(29,42,68,0.35)'; ctx.lineWidth = 7 * k; ctx.setLineDash([0.1, 10 * k]); for (const eid of route) { const g = edgeGeom(graph.edges.get(eid)); ctx.beginPath(); ctx.moveTo(g.a[0] + g.off[0], g.a[1] + g.off[1]); ctx.lineTo(g.b[0] + g.off[0], g.b[1] + g.off[1]); ctx.stroke(); }
+      ctx.strokeStyle = vi[v.id].color === '#ffffff' ? '#ff5d5d' : vi[v.id].color; ctx.lineWidth = 5 * k; for (const eid of route) { const g = edgeGeom(graph.edges.get(eid)); ctx.beginPath(); ctx.moveTo(g.a[0] + g.off[0], g.a[1] + g.off[1]); ctx.lineTo(g.b[0] + g.off[0], g.b[1] + g.off[1]); ctx.stroke(); } ctx.setLineDash([]); }
   }
-  // junctions: crosswalk bars + stop line on each approach, then the plaza
+  // junctions: box, zebra crossings, stop lines, then rule furniture (priority sign, signals)
   for (const n of L.nodes) if (n.kind === 'intersection') {
-    const [x, y] = P(n.id), h = 15 * k;
+    const [x, y] = P(n.id), h = G.box * k, sel = S.selected && S.selected.ix === n.id;
+    ctx.fillStyle = ART.curbLine; ctx.beginPath(); ctx.roundRect(x - h - 2.6 * k, y - h - 2.6 * k, 2 * h + 5.2 * k, 2 * h + 5.2 * k, 9 * k); ctx.fill();
+    ctx.fillStyle = ART.sidewalk; ctx.beginPath(); ctx.roundRect(x - h - 1.2 * k, y - h - 1.2 * k, 2 * h + 2.4 * k, 2 * h + 2.4 * k, 8 * k); ctx.fill();
+    ctx.fillStyle = sel ? ART.asphaltSel : ART.asphalt; ctx.beginPath(); ctx.roundRect(x - h, y - h, 2 * h, 2 * h, 6 * k); ctx.fill();
+    if (sel) { ctx.strokeStyle = ART.gold; ctx.lineWidth = 3.2 * k; ctx.beginPath(); ctx.roundRect(x - h - 3 * k, y - h - 3 * k, 2 * h + 6 * k, 2 * h + 6 * k, 10 * k); ctx.stroke(); }
+    const pr = r.priority.get(n.id);
     for (const sg of L.segments) {
       if (sg.a !== n.id && sg.b !== n.id) continue;
-      const other = P(sg.a === n.id ? sg.b : sg.a), dx = other[0] - x, dy = other[1] - y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, px = -uy, py = ux;
-      ctx.strokeStyle = 'rgba(232,237,244,0.34)'; ctx.lineWidth = 2.2 * k;
-      for (let i = -2; i <= 2; i++) { const cx = x + ux * 24 * k + px * i * 4 * k, cy = y + uy * 24 * k + py * i * 4 * k; ctx.beginPath(); ctx.moveTo(cx - ux * 3 * k, cy - uy * 3 * k); ctx.lineTo(cx + ux * 3 * k, cy + uy * 3 * k); ctx.stroke(); }
-      ctx.strokeStyle = 'rgba(232,237,244,0.7)'; ctx.lineWidth = 2 * k; const sx = x + ux * 30 * k, sy = y + uy * 30 * k; ctx.beginPath(); ctx.moveTo(sx + px * 8 * k, sy + py * 8 * k); ctx.lineTo(sx - px * 8 * k, sy - py * 8 * k); ctx.stroke();
+      const other = P(otherEnd(sg, n.id)), dx = other[0] - x, dy = other[1] - y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, px = -uy, py = ux;
+      ctx.strokeStyle = 'rgba(255,255,255,0.88)'; ctx.lineWidth = 2.1 * k; ctx.lineCap = 'butt';
+      for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(x + ux * G.zebraIn * k + px * i * 5 * k, y + uy * G.zebraIn * k + py * i * 5 * k); ctx.lineTo(x + ux * G.zebraOut * k + px * i * 5 * k, y + uy * G.zebraOut * k + py * i * 5 * k); ctx.stroke(); }
+      ctx.lineWidth = 2 * k; const sx = x + ux * G.stop * k, sy = y + uy * G.stop * k; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - px * 13.4 * k, sy - py * 13.4 * k); ctx.stroke(); ctx.lineCap = 'round'; // stop line on the incoming lane only
+      if (pr === sg.id) { // priority road: soft glow on the road + the yellow diamond sign
+        ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(uy, ux)); ctx.strokeStyle = ART.gold; ctx.lineWidth = 2.4 * k; ctx.lineCap = 'butt'; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(G.stop * k + 3 * k, sd * (G.road / 2 - 2.2) * k); ctx.lineTo(56 * k, sd * (G.road / 2 - 2.2) * k); ctx.stroke(); } ctx.restore(); ctx.lineCap = 'round'; // gold edge lines mark the priority road
+        drawPrioritySign(ctx, x + ux * 29 * k + px * 25 * k, y + uy * 29 * k + py * 25 * k, k);
+      }
     }
-    const sel = state.selected && state.selected.ix === n.id;
-    ctx.fillStyle = PAL.plaza; ctx.strokeStyle = sel ? PAL.gold : PAL.plazaEdge; ctx.lineWidth = sel ? 3 : 2; ctx.beginPath(); ctx.roundRect(x - h, y - h, 2 * h, 2 * h, 6 * k); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#e8edf4'; ctx.font = `bold ${FS(12)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id, x, y);
-    const sgn = r.signals.get(n.id);
-    if (sgn) { ctx.fillStyle = PAL.ok; ctx.font = `bold ${FS(10)}px system-ui`; ctx.textAlign = 'left'; ctx.fillText('⏱' + sgn.period, x + h * 0.9, y - h * 1.35); }
-    const pr = r.priority.get(n.id);
-    if (pr) { // gold star on the plaza edge + chevrons flowing INTO the junction along the chosen road
-      const seg = L.segments.find((q) => q.id === pr), other = P(otherEnd(seg, n.id)), dx = other[0] - x, dy = other[1] - y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
-      for (let i = 0; i < 3; i++) chevron(x + ux * (44 + i * 13) * k, y + uy * (44 + i * 13) * k, -ux, -uy, 4.2 * k, PAL.gold, 1 - i * 0.22);
-      star(x + ux * 29 * k, y + uy * 29 * k, 8.5 * k);
-    }
+    ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.strokeStyle = ART.ink; ctx.lineWidth = 1.2 * k; ctx.beginPath(); ctx.arc(x, y, 7.4 * k, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = ART.ink; ctx.font = `700 ${FS(9.6)}px Fredoka, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id, x, y + 0.6 * k);
+    const sgn = sgnAt(n.id);
+    if (sgn) { drawBadge(ctx, x + 12.5 * k, y - 13.5 * k, String(sgn.period), k, '#2a3447', '#fff', 5.6); }
   }
-  // terminals: gate rings + start/destination markers
+  // terminals: stone gate pads, destination pennants
+  const flagsBy = {};
+  for (const v of L.vehicles) { const g = (flagsBy[v.destination] = flagsBy[v.destination] || {}); (g[vi[v.id].gkey] = g[vi[v.id].gkey] || []).push(v); }
   for (const n of L.nodes) if (n.kind === 'terminal') {
-    const [x, y] = P(n.id);
-    ctx.fillStyle = '#10161d'; ctx.strokeStyle = PAL.plazaEdge; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 11 * k, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#c3ccd8'; ctx.font = `${FS(10)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id.length > 3 ? n.id.slice(0, 3) : n.id, x, y);
-    const starts = L.vehicles.filter((v) => v.origin === n.id).map((v) => v.id), ends = L.vehicles.filter((v) => v.destination === n.id).map((v) => v.id);
-    const lab = (l) => (l.length > 3 ? `${l[0]}–${l[l.length - 1]}` : l.join(' '));
-    ctx.font = `${FS(9.5)}px system-ui`; const dy = 20 * k, ty = y < H / 2 ? y + dy : y - dy, stp = (y < H / 2 ? 1 : -1) * FS(11);
-    let row = 0;
-    if (starts.length) { ctx.fillStyle = '#7fbcff'; ctx.fillText('▶ ' + lab(starts), clampX(x), ty + stp * row++); }
-    if (ends.length) { ctx.fillStyle = PAL.ok; ctx.fillText('⚑ ' + lab(ends), clampX(x), ty + stp * row); }
+    const [x, y] = P(n.id), sg = L.segments.find((q) => q.a === n.id || q.b === n.id), o = P(otherEnd(sg, n.id)), dx = o[0] - x, dy = o[1] - y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, px = -uy, py = ux;
+    ctx.fillStyle = 'rgba(29,42,68,0.2)'; ctx.beginPath(); ctx.arc(x + 1.2 * k, y + 2.2 * k, 13.4 * k, 0, 7); ctx.fill();
+    ctx.fillStyle = ART.stoneEdge; ctx.beginPath(); ctx.arc(x, y, 13.6 * k, 0, 7); ctx.fill(); ctx.fillStyle = ART.stone; ctx.beginPath(); ctx.arc(x, y, 11.6 * k, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(29,42,68,0.42)'; ctx.font = `700 ${FS(8.6)}px Fredoka, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n.id.length > 3 ? n.id.slice(0, 3) : n.id, x, y + 0.5 * k);
+    const groups = Object.values(flagsBy[n.id] || {});
+    groups.forEach((gv, i) => { const col = vi[gv[0].id].color, lab = gv.length > 1 ? `×${gv.length}` : vi[gv[0].id].num; drawFlag(ctx, x + px * 25 * k + ux * (8 + i * 12) * k, y + py * 25 * k + uy * (8 + i * 12) * k, col === '#ffffff' ? '#ff5d5d' : col, lab, k); });
   }
-  if (state.anim) { drawLights(state.anim.t); drawVehicles(state.anim.t); }
-  if (state.pulse && state.pulse.ix) { const [x, y] = P(state.pulse.ix), ph = REDUCED ? 0.35 : (Date.now() % 1000) / 1000; /* static ring under reduced motion */ ctx.strokeStyle = `rgba(255,200,61,${1 - ph})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (24 + ph * 18) * k, 0, 7); ctx.stroke(); }
+  drawLights(tNow);
+  drawVehicles(tNow);
+  if (S.pulse && S.pulse.ix) { const [x, y] = P(S.pulse.ix), ph = REDUCED ? 0.35 : (Date.now() % 1000) / 1000; ctx.strokeStyle = `rgba(255,196,46,${1 - ph})`; ctx.lineWidth = 4 * k; ctx.beginPath(); ctx.arc(x, y, (24 + ph * 20) * k, 0, 7); ctx.stroke(); }
 }
-const clampX = (x) => Math.max(W * 0.1, Math.min(W * 0.9, x));
-function star(x, y, r) { ctx.fillStyle = PAL.gold; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1; ctx.stroke(); }
-function drawLights(t) { // signal heads at each approach stop line: glyph + colour
-  const step = Math.max(1, Math.floor(t)), r = rules(), k = W / 360;
+function drawLights(t) { // real signal heads at each approach: red lamp on top, green below (position + colour)
+  const step = Math.max(1, Math.floor(t === undefined ? 1 : t)), r = rules(), k = K;
   for (const [ixId, sg] of r.signals) {
     const ix = graph.intersections.get(ixId); if (!ix.signalGroups) continue;
     for (const grp of ix.signalGroups) for (const sid of grp) {
       const seg = level().segments.find((x) => x.id === sid), [cx, cy] = P(ixId), [ox, oy] = P(seg.a === ixId ? seg.b : seg.a), d = Math.hypot(ox - cx, oy - cy) || 1, ux = (ox - cx) / d, uy = (oy - cy) / d;
-      const x = cx + ux * 33 * k + uy * 15 * k, y = cy + uy * 33 * k - ux * 15 * k, g = signalGreen(ix, sg, sid, step);
-      ctx.fillStyle = '#10161d'; ctx.strokeStyle = PAL.plazaEdge; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x - 7 * k, y - 7 * k, 14 * k, 14 * k, 4 * k); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = g ? PAL.ok : PAL.bad; ctx.beginPath(); ctx.arc(x, y, 5 * k, 0, 7); ctx.fill();
-      ctx.fillStyle = PAL.ink; ctx.font = `bold ${FS(8)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(g ? '✓' : '✕', x, y + 0.5);
+      drawSignal(ctx, cx + ux * 27 * k + uy * 24 * k, cy + uy * 27 * k - ux * 24 * k, signalGreen(ix, sg, sid, step), k);
     }
   }
 }
@@ -195,57 +236,81 @@ function buildTracks(result) {
   }
   return tr;
 }
+const lenOf = (type) => VEH_LEN[type] * K, shiftOf = (type, p) => ((VEH_LEN[type] - G.carLen) / 2) * K * p; // longer vehicles stop further back so their nose meets the stop line
+const lerp2 = (a, b, q) => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q];
 function vehiclePose(tk, t) {
   if (tk.spawn === null || t < tk.spawn) return null;
-  if (tk.arrive !== null && t >= tk.arrive) return null;
+  if (tk.arrive !== null && t >= tk.arrive + 0.4) return null;
   let idx = -1; tk.moves.forEach((mv, i) => { if (mv.step <= t) idx = i; });
-  if (idx < 0) { const [x, y] = P(tk.v.origin); return { x, y, hx: 1, hy: 0, waiting: true, edge: null }; }
-  const m = tk.moves[idx], e = graph.edges.get(m.to), g = edgeGeom(e);
-  const start = [g.a[0] + g.off[0], g.a[1] + g.off[1]];
-  if (idx > 0 && t - m.step < CROSS) { // smooth visual crossing of the junction box
-    const pe = graph.edges.get(tk.moves[idx - 1].to), pg = edgeGeom(pe), from = [pg.b[0] + pg.off[0], pg.b[1] + pg.off[1]], q = (t - m.step) / CROSS, dx = start[0] - from[0], dy = start[1] - from[1], d = Math.hypot(dx, dy) || 1;
-    return { x: from[0] + dx * q, y: from[1] + dy * q, hx: q < 0.5 ? pg.ux : g.ux, hy: q < 0.5 ? pg.uy : g.uy, waiting: false, edge: m.to, crossing: true, p: 0, moveStep: m.step, g };
+  if (idx < 0) return { queued: true };
+  const m = tk.moves[idx], e = graph.edges.get(m.to), g = edgeGeom(e), start = [g.a[0] + g.off[0], g.a[1] + g.off[1]], type = tk.v.type;
+  if (idx > 0 && t - m.step < CROSS) { // smooth curved crossing of the junction box (quadratic curve through the junction centre)
+    const pe = graph.edges.get(tk.moves[idx - 1].to), pg = edgeGeom(pe), from = [pg.b[0] + pg.off[0], pg.b[1] + pg.off[1]], c = P(e.from), q = (t - m.step) / CROSS, iq = 1 - q;
+    const x = iq * iq * from[0] + 2 * iq * q * c[0] + q * q * start[0], y = iq * iq * from[1] + 2 * iq * q * c[1] + q * q * start[1];
+    const hx = 2 * iq * (c[0] - from[0]) + 2 * q * (start[0] - c[0]), hy = 2 * iq * (c[1] - from[1]) + 2 * q * (start[1] - c[1]), hl = Math.hypot(hx, hy) || 1;
+    return { x, y, hx: hx / hl, hy: hy / hl, waiting: false, edge: m.to, crossing: true, moveStep: m.step, g };
   }
-  const p = Math.max(0, Math.min(1, (t - m.step) / e.duration));
-  return { x: start[0] + (g.b[0] - g.a[0]) * p, y: start[1] + (g.b[1] - g.a[1]) * p, hx: g.ux, hy: g.uy, waiting: p >= 1, edge: m.to, p, moveStep: m.step, g };
+  const p = Math.max(0, Math.min(1, (t - m.step) / e.duration)), done = tk.arrive !== null && t >= tk.arrive;
+  return { p, hx: g.ux, hy: g.uy, waiting: p >= 1 && !done, edge: m.to, moveStep: m.step, g, fade: done ? Math.max(0, 1 - (t - tk.arrive) / 0.4) : 1, start };
 }
 function drawVehicles(t) {
-  const tracks = state.anim.tracks, poses = [];
-  for (const id in tracks) { const p = vehiclePose(tracks[id], t); if (p) poses.push({ id, v: tracks[id].v, p }); }
-  const byEdge = {};
+  const L = level(), vi = vinfo(L), k = K, tracks = S.anim ? S.anim.tracks : null, poses = [], queues = {};
+  for (const v of L.vehicles) {
+    const tk = tracks ? tracks[v.id] : null, p = tk ? vehiclePose(tk, t) : { queued: true };
+    if (!p) continue; if (p.queued) { (queues[v.origin] = queues[v.origin] || []).push({ id: v.id, v, p, spawn: tk ? tk.spawn : 0 }); continue; }
+    poses.push({ id: v.id, v, p });
+  }
+  const byEdge = {}, qbadges = [];
   for (const q of poses) if (q.p.edge && !q.p.crossing) (byEdge[q.p.edge] = byEdge[q.p.edge] || []).push(q);
-  for (const k in byEdge) {
-    byEdge[k].sort((a, b) => a.p.moveStep - b.p.moveStep || (a.id < b.id ? -1 : 1)).forEach((q, i) => {
-      const pp = Math.min(q.p.p, 1 - i * 0.16), g = q.p.g;
-      q.p.x = g.a[0] + g.off[0] + (g.b[0] - g.a[0]) * pp; q.p.y = g.a[1] + g.off[1] + (g.b[1] - g.a[1]) * pp;
+  for (const key in byEdge) { // queue on a road: front vehicle first, each behind the one ahead by the lengths of both
+    let prevC = null, prevL = 0; const list = byEdge[key].sort((a, b) => b.p.p - a.p.p || a.p.moveStep - b.p.moveStep || (a.id < b.id ? -1 : 1));
+    list.forEach((q, i) => {
+      const g = q.p.g, Lv = lenOf(q.v.type); let along = q.p.p * g.len - shiftOf(q.v.type, q.p.p);
+      if (prevC !== null) { // keep a proper gap; on a short road compress the queue into the room there is instead of spilling off the map
+        const room = (prevC + 0.2 * g.len) / (list.length - i), gap = Math.min((prevL + Lv) / 2 + 3 * k, Math.max(6 * k, room));
+        along = Math.min(along, prevC - gap);
+      } else along = Math.min(along, g.len - shiftOf(q.v.type, 1));
+      prevC = along; prevL = Lv; q.p.x = g.a[0] + g.off[0] + g.ux * along; q.p.y = g.a[1] + g.off[1] + g.uy * along;
     });
   }
-  const origin = {};
-  for (const q of poses) if (!q.p.edge) { const n = origin[q.v.origin] || 0; q.p.x += (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 13 * (W / 360); q.p.noLabel = n > 0; origin[q.v.origin] = n + 1; }
-  for (const q of poses) drawVehicle(q.p, q.v);
+  // vehicles still waiting at their start gate sit stacked on the gate pad (front one leaves first)
+  for (const o in queues) {
+    const n = queues[o].sort((a, b) => (a.id < b.id ? -1 : 1)), sg = L.segments.find((q) => q.a === o || q.b === o), [gx, gy] = P(o), [ox, oy] = P(otherEnd(sg, o)), d = Math.hypot(ox - gx, oy - gy) || 1, ux = (ox - gx) / d, uy = (oy - gy) / d;
+    n.slice(0, 4).forEach((q, i) => { q.p = { x: gx + ux * 0 - ux * i * 6 * k + -uy * G.lane * k, y: gy - uy * i * 6 * k + ux * G.lane * k, hx: ux, hy: uy, waiting: false, idle: true, z: -i }; });
+    if (n.length > 1) qbadges.push([o, n.length, gx, gy, ux, uy]);
+    for (const q of n.slice(0, 4).reverse()) poses.push(q);
+  }
+  // draw order: gate stacks first, then on-road vehicles by y so overlaps look natural
+  poses.sort((a, b) => (a.p.idle ? 0 : 1) - (b.p.idle ? 0 : 1) || (a.p.idle ? a.p.z - b.p.z : a.p.y - b.p.y));
+  for (const q of poses) drawOne(q.p, q.v, vi[q.id], t);
+  for (const b of qbadges) q_count(...b);
+  drawBursts(t);
 }
-function drawVehicle(p, v) {
-  const k = W / 360, ang = Math.atan2(p.hy, p.hx), col = TYPE_COLOR[v.type];
-  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
-  ctx.lineWidth = 1.4; ctx.strokeStyle = PAL.ink; ctx.fillStyle = col;
-  const body = (x, y, w, h, rad) => { ctx.beginPath(); ctx.roundRect(x * k, y * k, w * k, h * k, rad * k); ctx.fill(); ctx.stroke(); };
-  const glass = (x, y, w, h) => { ctx.fillStyle = 'rgba(11,14,19,0.78)'; ctx.fillRect(x * k, y * k, w * k, h * k); };
-  if (v.type === 'bus') { body(-13, -6.2, 26, 12.4, 3.2); for (let i = 0; i < 4; i++) glass(-10 + i * 5.4, -4.2, 3.6, 8.4); glass(9, -4.6, 2.4, 9.2); }
-  else if (v.type === 'emergency') { body(-11, -6, 22, 12, 3); ctx.fillStyle = '#d63a3a'; ctx.fillRect(-4.2 * k, -1.2 * k, 8.4 * k, 2.4 * k); ctx.fillRect(-1.2 * k, -4.2 * k, 2.4 * k, 8.4 * k); glass(6.5, -4.4, 3, 8.8); ctx.fillStyle = '#ff4d4d'; ctx.fillRect(2.4 * k, -5.2 * k, 2.6 * k, 3.4 * k); ctx.fillStyle = '#4da3ff'; ctx.fillRect(2.4 * k, 1.8 * k, 2.6 * k, 3.4 * k); }
-  else if (v.type === 'heavy') { body(-13, -6, 17, 12, 1.6); ctx.fillStyle = '#8a64d6'; ctx.beginPath(); ctx.roundRect(5 * k, -5 * k, 8 * k, 10 * k, 2 * k); ctx.fill(); ctx.stroke(); glass(9.4, -3.6, 2.6, 7.2); }
-  else { body(-9, -5.4, 18, 10.8, 3.4); glass(1.5, -4, 4.6, 8); glass(-6.4, -3.6, 2.4, 7.2); }
+function q_count(o, n, gx, gy, ux, uy) { const k = K, px = gx - ux * 13 * k - uy * 17 * k, py = gy - uy * 13 * k + ux * 17 * k; ctx.fillStyle = ART.ink; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.4 * k; ctx.beginPath(); ctx.roundRect(px - 8 * k, py - 5.6 * k, 16 * k, 11.2 * k, 5.6 * k); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = `700 ${FS(8)}px Fredoka, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`×${n}`, px, py + 0.5 * k); }
+function drawOne(p, v, info, t) {
+  const k = K, scale = p.fade === undefined ? 1 : p.fade, ang = Math.atan2(p.hy, p.hx), popIn = S.anim && S.anim.tracks[v.id] && S.anim.tracks[v.id].spawn !== null ? Math.min(1, 0.55 + (t - S.anim.tracks[v.id].spawn) * 3) : 1;
+  ctx.save(); ctx.translate(p.x, p.y); const sc = Math.max(0.01, scale * (p.idle ? 1 : popIn)); ctx.scale(sc, sc); ctx.globalAlpha = Math.max(0.2, scale);
+  ctx.save(); ctx.rotate(ang); drawVehicle(ctx, v.type, info.color, k, { waiting: p.waiting, t: REDUCED ? 0 : t }); ctx.restore();
+  if (v.type !== 'emergency') drawBadge(ctx, 0, 0, info.num, k * 0.9, ART.ink, '#fff', 5.6);
   ctx.restore();
-  if (p.waiting) { ctx.save(); ctx.strokeStyle = PAL.bad; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(p.x, p.y, 13 * k, 0, 7); ctx.stroke(); ctx.restore(); }
-  if (p.noLabel) return; // vehicles queued behind the front one at a start gate are listed by the gate label
-  ctx.fillStyle = '#f2f5f9'; ctx.strokeStyle = 'rgba(11,14,19,0.9)'; ctx.lineWidth = 2.4; ctx.font = `bold ${FS(8.5)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.strokeText(v.id, p.x, p.y - 12 * k); ctx.fillText(v.id, p.x, p.y - 12 * k);
+  if (p.waiting) { const bx = p.x, by = p.y - 17 * k; ctx.fillStyle = '#e5484d'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.arc(bx, by, 6 * k, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillRect(bx - 2.6 * k, by - 2.6 * k, 1.9 * k, 5.2 * k); ctx.fillRect(bx + 0.7 * k, by - 2.6 * k, 1.9 * k, 5.2 * k); }
+}
+function drawBursts(t) { // little celebration at a gate when a vehicle arrives
+  if (!S.anim || REDUCED) return; const k = K, vi = vinfo(level());
+  for (const id in S.anim.tracks) {
+    const tk = S.anim.tracks[id]; if (tk.arrive === null || t < tk.arrive || t > tk.arrive + 0.8) continue;
+    const q = (t - tk.arrive) / 0.8, [x, y] = P(tk.v.destination), col = vi[id].color === '#ffffff' ? '#ff5d5d' : vi[id].color;
+    ctx.strokeStyle = col; ctx.globalAlpha = 1 - q; ctx.lineWidth = 3.2 * k * (1 - q * 0.5); ctx.beginPath(); ctx.arc(x, y, (12 + q * 22) * k, 0, 7); ctx.stroke();
+    ctx.fillStyle = col; for (let i = 0; i < 7; i++) { const a = i * 0.898 + id.length; ctx.beginPath(); ctx.arc(x + Math.cos(a) * (10 + q * 26) * k, y + Math.sin(a) * (10 + q * 26) * k, (3.2 - q * 2) * k, 0, 7); ctx.fill(); } ctx.globalAlpha = 1;
+  }
 }
 
 // ---------- tutorial (guided first level) ----------
 const tut = { active: false, step: 0 };
 const TUT = [
   { html: '<b>Welcome.</b> Vehicles drive on their own. Press <b>Run</b> to watch what happens.', btn: 'run' },
-  { html: 'The commuter cars (blue) were late: the buses (orange) win at junction <b>C</b> by default. <b>Tap junction C</b>.', pulse: 'C' },
-  { html: 'Choose <b>★ from E</b> (or W): that road now goes first, even ahead of the buses.' },
+  { html: 'The commuter cars were late: the buses win at junction <b>C</b> by default. <b>Tap junction C</b>.', pulse: 'C' },
+  { html: 'Choose <b>From E</b> (or W): that road now goes first, even ahead of the buses.' },
   { html: 'Now press <b>Run</b> again.', btn: 'run' },
   { html: '<b>Solved!</b> Priority overrides vehicle type for ordinary traffic. Later levels add one-way roads, signals and ambulances.' },
 ];
@@ -264,7 +329,7 @@ function tutEvent(name, data) {
   if (!tut.active) return;
   if (name === 'run-finished') { if (tut.step === 0 && !data.valid) tut.step = 1; else if (tut.step === 3) tut.step = data.valid ? 4 : 1; else if (tut.step === 1 && data.valid) tut.step = 4; if (tut.step === 4) writeJSON(TUT_KEY, 'done'); }
   else if (name === 'select-ix' && data === 'C' && tut.step === 1) tut.step = 2;
-  else if (name === 'iv-set' && tut.step === 2 && data.type === 'priority' && data.target === 'C') { if (data.params && (data.params.approach === 'sE' || data.params.approach === 'sW')) tut.step = 3; else say('Try the east or west road: ★ from E / ★ from W.'); }
+  else if (name === 'iv-set' && tut.step === 2 && data.type === 'priority' && data.target === 'C') { if (data.params && (data.params.approach === 'sE' || data.params.approach === 'sW')) tut.step = 3; else say('Try the east or west road: From E / From W.'); }
   tutShow();
 }
 if (!REDUCED) setInterval(() => { if (state.pulse && !state.anim) draw(); }, 90);
@@ -297,35 +362,49 @@ document.addEventListener('keydown', (e) => {
   else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
 });
 function announce(m) { const el = $('announce'); el.textContent = ''; setTimeout(() => { el.textContent = m; }, 40); }
-function hideResult() { closeSheet('result'); }
+function hideResult() { closeSheet('result'); Confetti.stop(); }
 
 // ---------- level chrome ----------
-function goalShort(o) { return ({ all_arrive: 'all arrive', completes_by: `all done by ${o.step}`, vehicle_arrives_by: `${o.vehicle} by ${o.step}`, max_total_delay: `delay ≤${o.value}`, max_wait: `wait ≤${o.value}`, interventions_at_most: `≤${o.value} changes`, no_deadlock: 'no deadlock' })[o.type]; }
-function objText(o) { return ({ all_arrive: 'Every vehicle reaches its destination', completes_by: `Everyone has arrived by step ${o.step}`, vehicle_arrives_by: `${o.vehicle} arrives by step ${o.step}`, max_total_delay: `Total waiting ≤ ${o.value}`, max_wait: `Nobody waits more than ${o.value} in a row`, interventions_at_most: `Use at most ${o.value} change(s)`, no_deadlock: 'No deadlock' })[o.type]; }
+function goalShort(o) { return ({ all_arrive: 'All arrive', completes_by: `All done by ${o.step}`, vehicle_arrives_by: `${vname(o.vehicle)} by ${o.step}`, max_total_delay: `Waiting ≤ ${o.value}`, max_wait: `No wait > ${o.value}`, interventions_at_most: `≤ ${o.value} changes`, no_deadlock: 'No deadlock' })[o.type]; }
+function objText(o) { return ({ all_arrive: 'Every vehicle reaches its destination', completes_by: `Everyone has arrived by step ${o.step}`, vehicle_arrives_by: `${vname(o.vehicle)} arrives by step ${o.step}`, max_total_delay: `Total waiting ≤ ${o.value}`, max_wait: `Nobody waits more than ${o.value} in a row`, interventions_at_most: `Use at most ${o.value} change(s)`, no_deadlock: 'No deadlock' })[o.type]; }
+function goalChips(L, ev) { // one chip per distinct goal; vehicles sharing a deadline share a chip
+  const vi = vinfo(L), out = [], byStep = {}; let order = [];
+  L.objectives.primary.forEach((o, i) => {
+    const pass = ev ? ev.primary[i].passed : null;
+    if (o.type === 'vehicle_arrives_by') { if (!byStep[o.step]) { byStep[o.step] = { step: o.step, vs: [], pass: true }; order.push({ g: byStep[o.step] }); } const g = byStep[o.step]; g.vs.push(o.vehicle); if (pass === false) g.pass = false; if (pass === null) g.pass = null; }
+    else order.push({ o, pass });
+  });
+  const mk = (pass, inner) => `<span class="gchip ${pass === null ? '' : pass ? 'ok' : 'bad'}">${pass === null ? '' : ico(pass ? 'check' : 'x', 'mk')}${inner}</span>`;
+  for (const it of order) {
+    if (it.g) out.push(mk(it.g.pass, `${it.g.vs.map((id) => vIcon(vi[id].type, vi[id].color, 15)).join('')}${ico('clock')}by ${it.g.step}`));
+    else { const o = it.o; out.push(mk(it.pass, o.type === 'all_arrive' ? `${ico('flag')}All arrive` : o.type === 'completes_by' ? `${ico('clock')}All done by ${o.step}` : goalShort(o))); }
+  }
+  return out.join('');
+}
 function renderLevels() {
   const box = $('levels'); box.innerHTML = '';
   LEVELS.forEach((l, i) => {
     const b = document.createElement('button'), best = state.progress.best[l.id], lock = !unlocked(i), n = best ? best.stars : 0;
     b.className = i === state.levelIdx ? 'sel' : ''; b.disabled = lock;
-    b.innerHTML = `<span><b>${lock ? '🔒' : i + 1}</b> &nbsp;${l.title}</span><span class="stars">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span>`;
+    b.innerHTML = `<span class="lv"><b class="num">${lock ? ico('lock') : i + 1}</b> <span>${l.title}</span></span><span class="starrow" aria-hidden="true">${starsHTML(n)}</span>`;
     b.setAttribute('aria-label', `Level ${i + 1} ${l.title}${lock ? ', locked: solve the previous level or try it 3 times' : `, ${n} of 3 stars`}`);
     if (i === state.levelIdx) b.setAttribute('aria-current', 'true');
     b.onclick = () => { Sfx.click(); closeSheet('levelSheet'); loadLevel(i, true); }; box.appendChild(b);
   });
   const best = state.progress.best[level().id], n = best ? best.stars : 0;
   $('levelName').textContent = `${state.levelIdx + 1}. ${level().title}`;
-  $('levelStars').textContent = '★'.repeat(n) + '☆'.repeat(3 - n);
+  $('levelStars').innerHTML = starsHTML(n);
   $('levelSr').textContent = `, ${n} of 3 stars. Choose a level`;
 }
 function renderBrief(ev) {
   const L = level(), used = state.ivs.length, budget = L.interventions.budget;
   const mk = (i) => (ev ? (ev.primary[i].passed ? 'ok' : 'bad') : '');
-  $('goals').innerHTML = `<span class="g">${L.objectives.primary.map((o, i) => `<span class="${mk(i)}">${ev ? (ev.primary[i].passed ? '✓ ' : '✗ ') : ''}${goalShort(o)}</span>`).join(' · ')}</span><span class="c" aria-hidden="true">${used}/${budget} ⚙</span><span class="sr">. Goals in full: ${L.objectives.primary.map(objText).join('; ')}. Changes used ${used} of ${budget}. Opens the briefing.</span>`;
-  const sec = L.objectives.secondary.map((o) => `<li><span class="tier" aria-label="${o.tier} stars">${o.tier === 2 ? '★★' : '★★★'}</span>${objText(o)}</li>`).join('');
-  $('briefBody').innerHTML = `<div class="tag">Level ${state.levelIdx + 1}</div><h2>${L.title}</h2><div class="tag">${L.scenario}</div>
-    <ul>${L.objectives.primary.map((o) => `<li><span class="mark">•</span>${objText(o)}</li>`).join('')}</ul>
+  $('goals').innerHTML = `<span class="g">${goalChips(L, ev)}<span class="gchip bud" aria-hidden="true">Changes ${Array.from({ length: budget }, (_, i) => `<i class="pip ${i < used ? 'on' : ''}"></i>`).join('')}</span></span><span class="sr">. Goals in full: ${L.objectives.primary.map(objText).join('; ')}. Changes used ${used} of ${budget}. Opens the briefing.</span>`;
+  const sec = L.objectives.secondary.map((o) => `<li><span class="tier"><span class="sr">${o.tier} stars: </span>${starsHTML(o.tier, 3, 'sm')}</span>${objText(o)}</li>`).join('');
+  $('briefBody').innerHTML = `<div class="tag">Level ${state.levelIdx + 1}</div><h2>${L.title}</h2><div class="tag">${vtext(L.scenario)}</div>
+    <ul>${L.objectives.primary.map((o) => `<li><span class="mark">${ico('check')}</span>${objText(o)}</li>`).join('')}</ul>
     <div class="tag" style="margin-top:6px">Bonus stars</div><ul>${sec}</ul>
-    <div style="margin-top:8px"><b>You can make up to ${budget} change${budget > 1 ? 's' : ''}.</b></div>${state.progress.best[L.id] ? `<div class="tag" style="margin-top:6px">Your best: ${'★'.repeat(state.progress.best[L.id].stars)}${'☆'.repeat(3 - state.progress.best[L.id].stars)} with ${state.progress.best[L.id].changes} change${state.progress.best[L.id].changes === 1 ? '' : 's'}</div>` : ''}`;
+    <div style="margin-top:8px"><b>You can make up to ${budget} change${budget > 1 ? 's' : ''}.</b></div>${state.progress.best[L.id] ? `<div class="tag" style="margin-top:6px">Your best: <span class="starrow inl">${starsHTML(state.progress.best[L.id].stars)}</span> with ${state.progress.best[L.id].changes} change${state.progress.best[L.id].changes === 1 ? '' : 's'}</div>` : ''}`;
   if (!state.selected) inspect();
 }
 function say(m) { $('msg').textContent = m || ''; resize(); }
@@ -334,7 +413,8 @@ function axisOf(ixId, segIds) {
   const [cx, cy] = level().layout[ixId], seg = level().segments.find((x) => x.id === segIds[0]), [ox, oy] = level().layout[otherEnd(seg, ixId)];
   return Math.abs(oy - cy) >= Math.abs(ox - cx) ? 'vertical' : 'horizontal';
 }
-function chipBtn(parent, label, selected, fn) { const b = document.createElement('button'); b.className = 'chip' + (selected ? ' sel' : ''); b.textContent = label; b.setAttribute('aria-pressed', !!selected); b.onclick = () => { Sfx.click(); fn(); }; parent.appendChild(b); return b; }
+const DIAMOND = '<svg class="dia" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 1.5 22.5 12 12 22.5 1.5 12z" fill="#fff" stroke="#1d2a44" stroke-width="1.6"/><path d="M12 5.2 18.8 12 12 18.8 5.2 12z" fill="#ffc42e"/></svg>';
+function chipBtn(parent, label, selected, fn, html) { const b = document.createElement('button'); b.className = 'chip' + (selected ? ' sel' : ''); if (html) { b.innerHTML = html; b.setAttribute('aria-label', label); } else b.textContent = label; b.setAttribute('aria-pressed', !!selected); b.onclick = () => { Sfx.click(); fn(); }; parent.appendChild(b); return b; }
 function describeIv(iv) { const L = level(); if (iv.type === 'priority') { const seg = L.segments.find((x) => x.id === iv.params.approach); return `Priority set at junction ${iv.target}: the road from ${otherEnd(seg, iv.target)} goes first.`; } if (iv.type === 'signal') return `Signal set at junction ${iv.target}: ${iv.params.period} step phases.`; return `Road ${iv.target} is now one-way.`; }
 function select(sel) { state.selected = sel; if (sel && sel.ix) tutEvent('select-ix', sel.ix); inspect(); resize(); if (sel) announce(sel.ix ? `Junction ${sel.ix} selected. Rule options are below the map.` : `Road ${level().segments.find((x) => x.id === sel.seg).a} to ${level().segments.find((x) => x.id === sel.seg).b} selected. Options are below the map.`); }
 function scrollHint() { const e = $('inspector'); e.classList.toggle('more', e.scrollHeight > e.clientHeight + 4 && e.scrollTop + e.clientHeight < e.scrollHeight - 4); }
@@ -343,8 +423,10 @@ $('inspector').addEventListener('scroll', scrollHint);
 // ---------- inspector: default = vehicles + lists; selected = the rule panel ----------
 function defaultPanel(box) {
   const L = level();
-  box.innerHTML = '<span class="tag">Tap a junction (square) or a road on the map to change a rule. Tap a start circle to preview a route.</span><div class="chips" id="vchips"></div><details id="targets"><summary>All junctions and roads (list)</summary><div class="chips" id="targetChips"></div></details>';
-  for (const v of L.vehicles) { const b = document.createElement('button'); b.className = 'chip' + (state.routeFocus === v.id ? ' sel' : ''); b.textContent = `${v.id} ${TYPE_LABEL[v.type]} ${v.origin}→${v.destination}`; b.setAttribute('aria-pressed', state.routeFocus === v.id); b.onclick = () => { state.routeFocus = state.routeFocus === v.id ? null : v.id; inspect(); draw(); }; $('vchips').appendChild(b); }
+  box.innerHTML = '<span class="tag">Tap a junction or road to change a rule. Tap a vehicle to preview its route.</span><div class="chips" id="vchips"></div><details id="targets"><summary>All junctions and roads (list)</summary><div class="chips" id="targetChips"></div></details>';
+  const vis = vinfo(L), focus = state.routeFocus && vis[state.routeFocus];
+  if (focus) { const fv = L.vehicles.find((v) => v.id === state.routeFocus); box.querySelector('.tag').innerHTML = `<b>${focus.name}</b> · ${fv.origin} → ${fv.destination} · route shown on the map. Tap it again to hide.`; }
+  for (const v of L.vehicles) { const b = document.createElement('button'), vi = vis[v.id]; b.className = 'chip vchip' + (state.routeFocus === v.id ? ' sel' : ''); b.innerHTML = `${vIcon(v.type, vi.color, 18)}${v.type === 'emergency' ? '' : `<b>${vi.num}</b>`}`; b.setAttribute('aria-label', `${vi.name}${v.type === 'emergency' ? '' : `, number ${vi.num}`}, from ${v.origin} to ${v.destination}. Preview route`); b.setAttribute('aria-pressed', state.routeFocus === v.id); b.onclick = () => { Sfx.click(); state.routeFocus = state.routeFocus === v.id ? null : v.id; inspect(); draw(); }; $('vchips').appendChild(b); }
   const tc = $('targetChips');
   const add = (label, sel) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = label; b.onclick = () => select(sel); tc.appendChild(b); };
   for (const n of L.nodes) if (n.kind === 'intersection' && L.interventions.available.some((a) => (a.type === 'priority' || a.type === 'signal') && a.targets.includes(n.id))) add(`Junction ${n.id}`, { ix: n.id });
@@ -372,10 +454,10 @@ function inspect() {
     if (canSignal && hasPrio) box.insertAdjacentHTML('beforeend', '<hr style="border:0;border-top:1px solid var(--line);margin:8px 0">');
     if (hasPrio) {
       const wrap = document.createElement('div');
-      wrap.innerHTML = `<b>Junction ${sel.ix} — who goes first?</b> <span class="tag">beats vehicle class</span><div class="chips seg" id="opts"></div>`;
+      wrap.innerHTML = `<b>Junction ${sel.ix} — who goes first?</b><div class="chips seg" id="opts"></div>`;
       box.appendChild(wrap); const opts = wrap.querySelector('#opts');
       chipBtn(opts, 'Default', !cur, () => setIv('priority', sel.ix, null));
-      for (const ap of [...new Set(ix.movements.map((m) => m.from))].sort()) chipBtn(opts, `★ from ${otherEnd(L.segments.find((s) => s.id === ap), sel.ix)}`, cur && cur.params.approach === ap, () => setIv('priority', sel.ix, { approach: ap }));
+      for (const ap of [...new Set(ix.movements.map((m) => m.from))].sort()) { const from = otherEnd(L.segments.find((s) => s.id === ap), sel.ix); chipBtn(opts, `Priority from ${from}`, cur && cur.params.approach === ap, () => setIv('priority', sel.ix, { approach: ap }), `${DIAMOND}<span>From ${from}</span>`); }
     }
   } else {
     const seg = L.segments.find((s) => s.id === sel.seg), cur = state.ivs.find((i) => i.type === 'one_way' && i.target === seg.id);
@@ -442,11 +524,11 @@ function tick(now) {
   stepSounds(a); caption(); draw();
   if (state.anim && state.anim.playing) requestAnimationFrame(tick);
 }
-function describeWait(e) { const r = e.reason; return r.type === 'red' ? `${e.vehicle} waits at ${e.node}: red signal` : r.type === 'conflict' ? `${e.vehicle} waits at ${e.node}: its path crosses ${r.with}'s` : r.type === 'capacity' ? `${e.vehicle} waits at ${e.node}: road ${r.edge.split(':')[0]} is full` : `${e.vehicle} waits at ${e.node}`; }
+function describeWait(e) { const r = e.reason, n = vname(e.vehicle); return r.type === 'red' ? `${n} waits at ${e.node}: red signal` : r.type === 'conflict' ? `${n} waits at ${e.node}: its path crosses ${vname(r.with)}'s` : r.type === 'capacity' ? `${n} waits at ${e.node}: road ${r.edge.split(':')[0]} is full` : `${n} waits at ${e.node}`; }
 function caption() {
   const a = state.anim; if (!a) return; const s = Math.floor(a.t);
   const evs = state.result.events.filter((e) => e.step === s && ['wait', 'arrive', 'deadlock', 'no_route'].includes(e.type));
-  $('caption').innerHTML = `<b>Step ${s}</b> · ` + (evs.map((e) => (e.type === 'wait' ? describeWait(e) : e.type === 'arrive' ? `${e.vehicle} arrives` : e.type === 'deadlock' ? 'DEADLOCK' : '')).filter(Boolean).slice(0, 3).join(' · ') || 'moving');
+  $('caption').innerHTML = `<b>Step ${s}</b> · ` + (evs.map((e) => (e.type === 'wait' ? describeWait(e) : e.type === 'arrive' ? `${vname(e.vehicle)} arrives` : e.type === 'deadlock' ? 'DEADLOCK' : '')).filter(Boolean).slice(0, 3).join(' · ') || 'moving');
 }
 function finish() {
   const a0 = state.anim; if (!a0 || a0.finished) return; // idempotent: Skip/Step/animation end can all reach here for one run
@@ -459,22 +541,25 @@ function finish() {
   saveProgress(); renderLevels(); if (saveFailed) say("Couldn't save your progress (storage is full or blocked). You can keep playing.");
   const groups = {};
   for (const e of res.events) if (e.type === 'wait') { const k = `${e.vehicle}|${e.node}|${e.reason.type}|${e.reason.with || e.reason.edge || e.reason.approach}`; (groups[k] = groups[k] || { e, n: 0 }).n++; }
-  const why = Object.values(groups).sort((x, y) => y.n - x.n).slice(0, 4).map((g) => `<li>${describeWait(g.e)} <span class="tag">(${g.n} step${g.n > 1 ? 's' : ''})</span></li>`).join('');
-  const lines = (ev.valid ? ev.primary.concat(ev.secondary) : ev.primary).map((o) => `<li><span class="mark ${o.passed ? 'ok' : 'bad'}">${o.passed ? '✓' : '✗'}</span>${o.detail}</li>`).join('');
-  const headline = ev.valid ? `<span class="big stars pop">${'★'.repeat(ev.stars)}${'☆'.repeat(3 - ev.stars)}</span> Solved${improved ? ' <span class="tag">· new best</span>' : ''}` : '<span class="big bad">Not yet</span>';
-  const pb = state.progress.best[L.id], pbLine = pb ? `<div class="tag" id="pbLine">Personal best: ${'★'.repeat(pb.stars)}${'☆'.repeat(3 - pb.stars)} with ${pb.changes} change${pb.changes === 1 ? '' : 's'}${ev.valid && !improved ? ' · this run did not beat it' : ''}</div>` : '';
+  const vi = vinfo(L), why = Object.values(groups).sort((x, y) => y.n - x.n).slice(0, 4).map((g) => `<li class="why">${vIcon(vi[g.e.vehicle].type, vi[g.e.vehicle].color, 15)}<span>${describeWait(g.e)} <span class="tag">(${g.n} step${g.n > 1 ? 's' : ''})</span></span></li>`).join('');
+  const lines = (ev.valid ? ev.primary.concat(ev.secondary) : ev.primary).map((o) => `<li><span class="mark ${o.passed ? 'ok' : 'bad'}">${ico(o.passed ? 'check' : 'x')}</span>${vtext(o.detail)}</li>`).join('');
+  const pb = state.progress.best[L.id], pbLine = pb ? `<div class="tag pbline" id="pbLine">Personal best: <span class="starrow inl">${starsHTML(pb.stars)}</span><span class="sr">${pb.stars} of 3 stars</span> with ${pb.changes} change${pb.changes === 1 ? '' : 's'}${ev.valid && !improved ? ' · this run did not beat it' : ''}</div>` : '';
   const canLoadBest = pb && pb.ivs && JSON.stringify(pb.ivs) !== JSON.stringify(state.ivs);
-  const noRoute = res.vehicles.filter((v) => v.failReason === 'no_route').map((v) => `${v.id} has no legal route`).join(', ');
+  const noRoute = res.vehicles.filter((v) => v.failReason === 'no_route').map((v) => `${vname(v.id)} has no legal route`).join(', ');
   const next = state.levelIdx + 1 < LEVELS.length ? state.levelIdx + 1 : null, tries = state.progress.attempts[L.id] || 0;
+  const cheer = ev.stars === 3 ? 'Perfect' : ev.stars === 2 ? 'Great work' : 'Nice one';
+  const headline = ev.valid
+    ? `<div class="rhead win"><div class="rstars" aria-hidden="true">${starsHTML(ev.stars, 3, 'big')}</div><h2 class="rtitle">Solved!${improved ? ' <span class="badge">New best</span>' : ''}</h2><div class="cheer">${cheer}: ${ev.stars} of 3 stars</div></div>`
+    : '<div class="rhead lose"><h2 class="rtitle">Not yet</h2><div class="cheer">So close. Read what held traffic up, then adjust.</div></div>';
   let foot = '';
-  if (ev.valid && next !== null) foot = `<div class="row" style="margin-top:10px">${ev.stars < 3 ? '<button id="retryBtn">Try for more stars</button>' : ''}<button id="nextBtn" class="primary">Next level →</button></div>`;
-  else if (ev.valid) foot = `<div class="tag" style="margin-top:8px">That's every level. Replay any of them for 3★ with fewer changes.</div><div class="row" style="margin-top:8px"><button id="retryBtn">Close</button></div>`;
-  else foot = `${next !== null && tries >= 3 && !isSolved(L.id) ? `<div class="tag" style="margin-top:8px">Stuck? Level ${next + 1} is unlocked - you can come back to this one.</div>` : ''}<div class="row" style="margin-top:10px"><button id="retryBtn" class="primary">Adjust rules</button></div>`;
-  $('resultBody').innerHTML = `${headline}<div class="tag">${res.outcome === 'completed' ? `Finished in ${res.steps} steps` : `Run ended: ${res.outcome}`} · ${state.ivs.length} change(s) · total waiting ${res.metrics.totalDelay}</div>
-    ${pbLine}<ul>${lines}</ul>${ev.valid ? '' : '<div class="tag">Bonus stars are judged once the main goals are met.</div>'}${noRoute ? `<div class="bad">${noRoute}</div>` : ''}<div class="tag" style="margin-top:8px">Why traffic waited</div><ul>${why || '<li>Nobody waited.</li>'}</ul>${canLoadBest ? '<button id="loadBest" class="chip" style="margin-top:8px">Load my best solution</button>' : ''}${ev.valid ? '' : `<div class="hint">Hint ${Math.min(tries, 3)} of 3: ${L.hints[Math.min(tries, 3) - 1]}</div>`}${foot}`;
+  if (ev.valid && next !== null) foot = `<div class="row" style="margin-top:12px">${ev.stars < 3 ? '<button id="retryBtn">Try for more stars</button>' : ''}<button id="nextBtn" class="primary">Next level ${ico('chev')}</button></div>`;
+  else if (ev.valid) foot = `<div class="tag" style="margin-top:8px">That's every level. Replay any of them for 3 stars with fewer changes.</div><div class="row" style="margin-top:8px"><button id="retryBtn">Close</button></div>`;
+  else foot = `${next !== null && tries >= 3 && !isSolved(L.id) ? `<div class="tag" style="margin-top:8px">Stuck? Level ${next + 1} is unlocked - you can come back to this one.</div>` : ''}<div class="row" style="margin-top:12px"><button id="retryBtn" class="primary">Adjust rules</button></div>`;
+  $('resultBody').innerHTML = `${headline}<div class="tag rstat">${res.outcome === 'completed' ? `Finished in ${res.steps} steps` : `Run ended: ${res.outcome}`} · ${state.ivs.length} change(s) · total waiting ${res.metrics.totalDelay}</div>
+    ${pbLine}<ul class="goalist">${lines}</ul>${ev.valid ? '' : '<div class="tag">Bonus stars are judged once the main goals are met.</div>'}${noRoute ? `<div class="bad">${noRoute}</div>` : ''}<div class="tag" style="margin-top:10px"><b>Why traffic waited</b></div><ul>${why || '<li>Nobody waited.</li>'}</ul>${canLoadBest ? `<button id="loadBest" class="chip" style="margin-top:8px">${ico('undo')}Load my best solution</button>` : ''}${ev.valid ? '' : `<div class="hint">${ico('help')}<span>Hint ${Math.min(tries, 3)} of 3: ${vtext(L.hints[Math.min(tries, 3) - 1])}</span></div>`}${foot}`;
   openSheet('result'); $('resultBody').scrollTop = 0;
-  if (ev.valid) { Sfx.win(ev.stars); buzz([30, 60, 30]); } else { Sfx.fail(); buzz(60); }
-  announce(ev.valid ? `Solved with ${ev.stars} of 3 stars. ${res.outcome === 'completed' ? `Finished in ${res.steps} steps.` : ''}` : `Not yet. ${ev.primary.filter((o) => !o.passed).map((o) => o.detail).join(' ')} Hint ${Math.min(tries, 3)} of 3: ${L.hints[Math.min(tries, 3) - 1]}`);
+  if (ev.valid) { Sfx.win(ev.stars); buzz([30, 60, 30]); if (!REDUCED) Confetti.burst(ev.stars === 3 ? 150 : ev.stars === 2 ? 100 : 60); } else { Sfx.fail(); buzz(60); }
+  announce(ev.valid ? `Solved with ${ev.stars} of 3 stars. ${res.outcome === 'completed' ? `Finished in ${res.steps} steps.` : ''}` : `Not yet. ${ev.primary.filter((o) => !o.passed).map((o) => vtext(o.detail)).join(' ')} Hint ${Math.min(tries, 3)} of 3: ${vtext(L.hints[Math.min(tries, 3) - 1])}`);
   const nb = $('nextBtn'); if (nb) nb.onclick = () => { Sfx.click(); hideResult(); loadLevel(next, true); };
   const lb = $('loadBest'); if (lb) lb.onclick = () => { const r = applyInterventions(L, pb.ivs); if (r.errors.length) { say('That saved solution no longer fits this level.'); return; } Sfx.click(); hideResult(); stopAnim(); state.ivs = JSON.parse(JSON.stringify(pb.ivs)); state.result = null; say(''); renderBrief(); inspect(); draw(); announce('Your best solution is loaded. Press Run to replay it.'); };
   const rb = $('retryBtn'); if (rb) rb.onclick = () => { Sfx.click(); hideResult(); stopAnim(); renderBrief(); };
@@ -487,7 +572,7 @@ $('pause').onclick = () => { const a = state.anim; if (!a) return; if (a.t >= st
 $('step').onclick = () => { const a = state.anim; if (!a) return; a.playing = false; $('pause').textContent = 'Play'; a.t = Math.min(state.result.steps + 0.6, Math.floor(a.t) + 1); stepSounds(a); caption(); draw(); if (a.t >= state.result.steps + 0.6) finish(); };
 $('speed').onclick = () => { const a = state.anim; if (!a) return; a.speed = a.speed === 1 ? 2 : a.speed === 2 ? 4 : 1; $('speed').textContent = a.speed + '×'; };
 $('skip').onclick = () => { const a = state.anim; if (!a) return; a.t = state.result.steps + 0.6; a.playing = false; caption(); draw(); finish(); };
-document.addEventListener('visibilitychange', () => { const a = state.anim; if (document.hidden && a && a.playing) { a.playing = false; $('pause').textContent = 'Play'; } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.view === 'home') heroStart(); const a = state.anim; if (document.hidden && a && a.playing) { a.playing = false; $('pause').textContent = 'Play'; } });
 
 // ---------- level picker / briefing / settings ----------
 $('levelBtn').onclick = () => { Sfx.unlock(); Sfx.click(); renderLevels(); openSheet('levelSheet'); };
@@ -518,7 +603,7 @@ $('optReset').onclick = () => {
 function howTo() {
   const box = $('howto'); if (readJSON(TUT_KEY) === 'done') { box.style.display = 'none'; return false; }
   box.style.display = 'flex'; $('app').setAttribute('inert', ''); $('app').setAttribute('aria-hidden', 'true');
-  box.firstElementChild.innerHTML = '<b>How to play</b><ul><li><b>1.</b> Read the goals. Vehicles (▶ start, ⚑ destination) drive on their own.</li><li><b>2.</b> Change one or two rules: who goes first, one-way roads, signals.</li><li><b>3.</b> Press Run. Red rings mark waiting vehicles; afterwards the list says why.</li></ul><button id="gotit" class="primary" style="margin-top:10px;width:100%">Got it - guide me through level 1</button>';
+  box.firstElementChild.innerHTML = '<b>How to play</b><ul><li><b>1.</b> Read the goals. Each vehicle has a colour and a number; the flag of its colour marks where it is going. Vehicles drive on their own.</li><li><b>2.</b> Change one or two rules: who goes first, one-way roads, signals.</li><li><b>3.</b> Press Run. A red pause badge marks a waiting vehicle; afterwards the list says why.</li></ul><button id="gotit" class="primary" style="margin-top:10px;width:100%">Got it - guide me through level 1</button>';
   $('gotit').onclick = () => { box.style.display = 'none'; $('app').removeAttribute('inert'); $('app').removeAttribute('aria-hidden'); tutStart(); };
   box.firstElementChild.focus({ preventScroll: true }); // synchronous: no window in which focus is still on the hidden Home button
   return true;
@@ -533,7 +618,7 @@ function loadLevel(i, showBriefing) {
   if (document.body.dataset.view === 'game') announce(`Level ${i + 1} of ${LEVELS.length}: ${level().title}. ${level().scenario} Goals: ${level().objectives.primary.map(objText).join('; ')}. You can make up to ${level().interventions.budget} change${level().interventions.budget > 1 ? 's' : ''}.`);
   if (showBriefing && !tut.active) openSheet('briefing');
 }
-function sizeSoon() { resize(); setTimeout(resize, 150); }
+function sizeSoon() { resize(); setTimeout(resize, 150); if (document.body.dataset.view === 'home') { hero.sc = null; heroStart(); } }
 window.addEventListener('resize', sizeSoon);
 window.addEventListener('orientationchange', sizeSoon);
 // Android back button: close the top-most overlay / stop playback first; returning false lets the app exit.
@@ -545,39 +630,58 @@ window.__rowBack = () => {
   if (document.body.dataset.view !== 'home') { showView('home'); return true; } // game/chapters/help/about -> home; from home the app may exit
   return false;
 };
-window.__row = { state, loadLevel, run, setIv, tut, draw, get level() { return level(); }, settings };
+window.__row = { state, loadLevel, run, setIv, tut, draw, vinfo, get level() { return level(); }, settings };
 // ---------- views: home | chapters | help | about | game ----------
 const storageOk = (() => { try { localStorage.setItem('rowProbe', '1'); localStorage.removeItem('rowProbe'); return true; } catch (e) { return false; } })();
 function continueIndex() { const i = LEVELS.findIndex((l) => !isSolved(l.id)); return i < 0 ? LEVELS.length - 1 : i; }
 function starsTotal() { return LEVELS.reduce((n, l) => n + ((state.progress.best[l.id] || { stars: 0 }).stars), 0); }
 function renderHome() {
   const idx = continueIndex(), started = Object.keys(state.progress.best).length > 0 || Object.keys(state.progress.attempts).length > 0, total = starsTotal(), max = 3 * LEVELS.length;
-  $('homePlay').textContent = started ? `Continue · ${idx + 1}. ${LEVELS[idx].title}` : 'Play';
-  $('homeStars').textContent = `★ ${total}/${max}`; $('homeStarsSr').textContent = `${total} of ${max} stars earned`;
+  $('homePlay').innerHTML = `${ico('play', 'f')}<span>${started ? `Continue · ${idx + 1}. ${LEVELS[idx].title}` : 'Play'}</span>`;
+  $('homeStars').innerHTML = `${starsHTML(1, 1)}<span class="fr">${total}/${max}</span>`; $('homeStarsSr').textContent = `${total} of ${max} stars earned`;
   $('storageNotice').hidden = storageOk && !saveFailed; $('aboutVersion').textContent = `Version ${APP_VERSION} · simulation ruleset ${SIM_VERSION} · ${LEVELS.length} levels`;
 }
 const CHAPTERS = { C1: ['Foundations', 'priority, one-way roads, ambulances, signals and combinations'], C2: ['Network thinking', 'a six-junction city: downstream effects, reroutes, coordinated signals, the ambulance across town'] };
 function renderChapters() {
-  const total = starsTotal(), max = 3 * LEVELS.length, box = $('chapterBody'); box.innerHTML = '';
-  const sum = document.createElement('div'); sum.className = 'tag'; sum.style.margin = '0 0 8px'; sum.innerHTML = `<span class="stars">★ ${total}/${max}</span> overall · ${LEVELS.length} levels`; box.appendChild(sum);
+  const total = starsTotal(), max = 3 * LEVELS.length, box = $('chapterBody'), cur = continueIndex(); box.innerHTML = '';
+  const sum = document.createElement('div'); sum.className = 'tag'; sum.style.margin = '0 0 10px'; sum.innerHTML = `<span class="starrow inl">${starsHTML(1, 1)}</span> <b>${total}/${max}</b> stars · ${LEVELS.length} levels`; box.appendChild(sum);
   for (const ch of Object.keys(CHAPTERS)) {
     const idxs = LEVELS.map((l, i) => i).filter((i) => LEVELS[i].chapter === ch); if (!idxs.length) continue;
     const got = idxs.reduce((n, i) => n + ((state.progress.best[LEVELS[i].id] || { stars: 0 }).stars), 0);
-    const card = document.createElement('div'); card.className = 'card'; card.style.marginBottom = '10px';
-    card.innerHTML = `<h3 style="margin:0">Chapter ${ch.slice(1)} · ${CHAPTERS[ch][0]}</h3><div class="tag">${idxs.length} levels · <span class="stars">★ ${got}/${3 * idxs.length}</span> · ${CHAPTERS[ch][1]}</div><div class="tiles"></div>`;
+    const card = document.createElement('div'); card.className = 'card chap';
+    card.innerHTML = `<h3>Chapter ${ch.slice(1)} · ${CHAPTERS[ch][0]}</h3><div class="tag">${idxs.length} levels · <span class="starrow inl">${starsHTML(1, 1)}</span> ${got}/${3 * idxs.length} · ${CHAPTERS[ch][1]}</div><div class="tiles"></div>`;
     box.appendChild(card);
     for (const i of idxs) {
-      const l = LEVELS[i], b = document.createElement('button'), best = state.progress.best[l.id], lock = !unlocked(i), n = best ? best.stars : 0; b.className = 'tile'; b.disabled = lock;
-      b.innerHTML = `<b>${lock ? '🔒' : i + 1}</b><small aria-hidden="true">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</small>`;
+      const l = LEVELS[i], b = document.createElement('button'), best = state.progress.best[l.id], lock = !unlocked(i), n = best ? best.stars : 0; b.className = 'tile' + (i === cur ? ' cur' : ''); b.disabled = lock;
+      b.innerHTML = `<b class="num">${lock ? ico('lock') : i + 1}</b><span class="starrow" aria-hidden="true">${starsHTML(n)}</span>`;
       b.setAttribute('aria-label', `Level ${i + 1}, ${l.title}${lock ? ', locked: solve the previous level or try it 3 times' : `, ${n} of 3 stars`}`);
       b.onclick = () => { Sfx.click(); showView('game'); loadLevel(i, true); }; card.querySelector('.tiles').appendChild(b);
     }
   }
-  const more = document.createElement('div'); more.className = 'card'; more.innerHTML = '<b>More chapters</b><div class="tag">Control mastery, traffic crises and mastery puzzles are in design. They appear here when they meet the same quality checks as the chapters above.</div>'; box.appendChild(more);
+  const more = document.createElement('div'); more.className = 'card chap'; more.innerHTML = '<h3>More chapters</h3><div class="tag">Control mastery, traffic crises and mastery puzzles are in design. They appear here when they meet the same quality checks as the chapters above.</div>'; box.appendChild(more);
+}
+// ---------- Home hero: the real renderer running a looping demo of level 1 ----------
+const hero = { cv: $('heroCanvas'), sc: null, t: 0, raf: 0, last: 0, res: null };
+function heroSetup() {
+  const L = LEVELS[0], cv = hero.cv, w = Math.max(220, Math.min(($('home').clientWidth || 360) - 42, 380, Math.floor(innerHeight * 0.4))), f = sceneFit(L, w), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cv.width = Math.round(f.W * dpr); cv.height = Math.round(f.H * dpr); cv.style.width = f.W + 'px'; cv.style.height = f.H + 'px';
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  hero.sc = { ctx: c, W: f.W, H: f.H, OY: f.OY, K: f.K, DPR: dpr, graph: buildGraph(L), LV: L, S: { ivs: L.referenceSolution, anim: null, selected: null, routeFocus: null, pulse: null } };
+  hero.res = simulate(L, L.referenceSolution); hero.sc.S.anim = { t: 0, tracks: withScene(hero.sc, () => buildTracks(hero.res)) };
+}
+function heroFrame(now) {
+  hero.raf = 0; if (document.body.dataset.view !== 'home' || document.hidden) return;
+  hero.t += Math.min(0.05, (now - hero.last) / 1000) / 0.7 * 0.85; hero.last = now; if (hero.t > hero.res.steps + 1.8) hero.t = 0;
+  hero.sc.S.anim.t = hero.t; withScene(hero.sc, draw); hero.raf = requestAnimationFrame(heroFrame);
+}
+function heroStart() {
+  if (!hero.sc) heroSetup();
+  if (REDUCED) { hero.sc.S.anim.t = 2.2; withScene(hero.sc, draw); return; }
+  if (!hero.raf) { hero.last = performance.now(); hero.raf = requestAnimationFrame(heroFrame); }
 }
 function showView(v) {
   if (state.anim) stopAnim(); closeSheets(); document.body.dataset.view = v;
-  if (v === 'home') renderHome(); if (v === 'chapters') renderChapters(); if (v === 'game') sizeSoon();
+  if (v === 'home') { renderHome(); heroStart(); } if (v === 'chapters') renderChapters(); if (v === 'game') sizeSoon();
   const h = document.querySelector(v === 'game' ? '#main h1' : `#${v} h1, #${v} h2`); if (h && v !== 'game') { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
   window.scrollTo(0, 0);
 }

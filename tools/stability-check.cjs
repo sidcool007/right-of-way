@@ -18,10 +18,10 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m);
   // frame times while animating the busiest board (L016 with its solution), x3 runs
   await p.evaluate(() => __row.loadLevel(15)); await p.evaluate(() => { for (const iv of __row.level.referenceSolution) __row.setIv(iv.type, iv.target, iv.params); });
   const frames = [];
-  for (let run = 0; run < 3; run++) {
+  for (let run = -1; run < 3; run++) { // run -1 is an unmeasured warm-up (JIT, font and layer caches), as in any frame-time benchmark
     await p.evaluate(() => { window.__ft = []; let last = performance.now(); const f = (t) => { window.__ft.push(t - last); last = t; if (window.__ftOn) requestAnimationFrame(f); }; window.__ftOn = true; requestAnimationFrame(f); });
-    await p.click('#run'); await p.waitForFunction(() => !__row.state.anim || __row.state.anim.finished || (document.getElementById('result').style.display === 'flex'), null, { timeout: 60000 });
-    frames.push(...await p.evaluate(() => { window.__ftOn = false; return window.__ft.slice(2); })); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    await p.click('#run'); await p.waitForFunction(() => !__row.state.anim || __row.state.anim.finished || (document.getElementById('result').style.display === 'flex'), null, { timeout: 60000, polling: 100 }); // not per-frame polling: the observer must not add work to the frames being measured
+    const got = await p.evaluate(() => { window.__ftOn = false; return window.__ft.slice(2); }); if (run >= 0) frames.push(...got); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
   }
   const sorted = frames.slice().sort((x, y) => x - y), p50 = sorted[Math.floor(sorted.length * 0.5)], p95 = sorted[Math.floor(sorted.length * 0.95)], mx = sorted[sorted.length - 1];
   console.log(`  animation frame time at 4x throttle over ${frames.length} frames: p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, max ${mx.toFixed(1)} ms`);

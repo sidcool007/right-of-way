@@ -29,8 +29,8 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   await p.click('#retryBtn');
   ok(/Tap junction C/.test(await p.locator('#coach').innerText()), 'coach step 2 points at junction C');
   await tapMap(p, 0.5, 0.5);
-  ok(/from E/.test(await p.locator('#coach').innerText()), 'tapping C advances the coach');
-  await p.getByRole('button', { name: /★ from E/ }).click();
+  ok(/from e/i.test(await p.locator('#coach').innerText()), 'tapping C advances the coach');
+  await p.getByRole('button', { name: /Priority from E/ }).click();
   ok(/Run.*again/.test(await p.locator('#coach').innerText()), 'choosing E advances the coach to "Run again"');
   await p.click('#run'); await p.click('#skip');
   ok(/Solved/.test(await p.locator('#result').innerText()), 'tutorial path solves level 1');
@@ -84,11 +84,17 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
     const f = await p.locator('#result').innerText(); await p.click('#retryBtn');
     await p.evaluate(() => { __row.state.ivs = []; for (const iv of __row.level.referenceSolution) __row.setIv(iv.type, iv.target, iv.params); });
     await p.click('#run'); await p.click('#skip');
-    const t = (await p.locator('#result').innerText()).split('\n')[0];
+    const t = await p.locator('#result').innerText();
+    await p.waitForTimeout(420); // the sheet slides up for 0.28s; measure the settled layout
     const fit = await p.evaluate(() => { const r = document.getElementById('resultBody').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; });
-    ok(/Hint 1 of 3:/.test(f) && /Not yet/.test(f) && /★★★ Solved/.test(t) && fit, `level ${i + 1}: failing run shows hint, reference solution earns 3 stars, result sheet fits the screen`);
+    ok(!/\b[VBC]\d+\b/.test(f.replace(/\bFinished in \d+/, '')), `level ${i + 1}: no raw engine vehicle ids in the failure text the player reads`);
+    ok(/Hint 1 of 3:/.test(f) && /Not yet/.test(f) && /Solved/.test(t) && !/Not yet/.test(t) && /3 of 3 stars/.test(t) && fit, `level ${i + 1}: failing run shows hint, reference solution earns 3 stars, result sheet fits the screen`);
     await p.keyboard.press('Escape'); // the real user path to dismiss the result sheet
   }
+  const idn = await p.evaluate(() => LEVELS.map((l) => { const vi = __row.vinfo(l), names = l.vehicles.map((v) => vi[v.id].name), nums = l.vehicles.map((v) => vi[v.id].color + '|' + vi[v.id].num); return { id: l.id, unique: new Set(names).size === names.length, colors: new Set(l.vehicles.filter((v) => v.type !== 'emergency').map((v) => vi[v.id].color)).size, nums: new Set(nums).size === nums.length }; }));
+  ok(idn.every((x) => x.unique), 'vehicle identity: every vehicle in every level has a unique spoken name');
+  ok(idn.every((x) => x.colors <= 8), `vehicle identity: no level needs more colours than the palette has (max ${Math.max(...idn.map((x) => x.colors))} of 8)`);
+  ok(idn.every((x) => x.nums), 'vehicle identity: colour + roof number is unique for every vehicle in every level');
   // accessible-list path (no canvas tapping)
   await p.evaluate(() => __row.loadLevel(1)); await p.locator('#targets summary').click();
   await p.getByRole('button', { name: 'Road A–C' }).click();
@@ -123,7 +129,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
     await q.click('#aboutBack'); await q.click('#homeSettings'); ok(await q.locator('#settings').isVisible(), 'Settings opens from Home'); await q.keyboard.press('Escape'); ok(await q.evaluate(() => document.activeElement && document.activeElement.id) === 'homeSettings', 'focus returns to the Settings button on Home');
     // progress shows on Home after solving
     await q.click('#homePlay'); await dismiss(q); await q.evaluate(() => { for (const iv of __row.level.referenceSolution) __row.setIv(iv.type, iv.target, iv.params); }); await q.click('#run'); await q.click('#skip'); await q.keyboard.press('Escape'); await q.click('#homeBtn');
-    ok(new RegExp(`★ 3/${NLEV * 3}`).test(await q.locator('#homeStars').innerText()), `Home shows total stars out of ${NLEV * 3} after a 3-star solve`); ok(/Continue · 2\. Detour/.test((await q.locator('#homePlay').innerText()).replace(/\s+/g, ' ')), 'Continue points to the next unsolved level');
+    ok(new RegExp(`3/${NLEV * 3}`).test(await q.locator('#homeStars').innerText()), `Home shows total stars out of ${NLEV * 3} after a 3-star solve`); ok(/Continue · 2\. Detour/.test((await q.locator('#homePlay').innerText()).replace(/\s+/g, ' ')), 'Continue points to the next unsolved level');
     const blocked = await mk(); await blocked.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; }); await blocked.goto(URL_);
     ok(await blocked.locator('#storageNotice').isVisible(), 'a blocked-storage browser sees an explicit "progress cannot be saved" notice'); await blocked.click('#homePlay'); ok(await blocked.locator('#howto').isVisible() || await blocked.locator('#briefing').isVisible(), 'the game is still playable when storage is blocked'); }
 
@@ -207,8 +213,12 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   ok(vis.mapW >= 220, `360x640 L5: map still >= 220px with the signal panel open (${Math.round(vis.mapW)})`);
   // sheets fit small screens and can scroll
   p = await fresh({ viewport: { width: 320, height: 568 } });
-  await p.click('#levelBtn'); const sh = await p.evaluate(() => { const r = document.querySelector('#levelSheet .box').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; });
+  await p.click('#levelBtn'); await p.waitForTimeout(420); const sh = await p.evaluate(() => { const r = document.querySelector('#levelSheet .box').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; });
   ok(sh, '320x568: level picker sheet fits the screen');
+  // old Android System WebViews (Chromium < 99) have no canvas roundRect: the board must still draw (art.js fallback)
+  { const q = await mk(); await q.addInitScript(() => { delete CanvasRenderingContext2D.prototype.roundRect; }); await q.addInitScript(TUT_DONE); await q.goto(URL_); await q.click('#homePlay'); await dismiss(q);
+    const drawn = await q.evaluate(() => { const cv = document.getElementById('map'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let opaque = 0, colours = new Set(); for (let i = 0; i < d.length; i += 4 * 97) { if (d[i + 3] > 200) { opaque++; colours.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); } } return { opaque, colours: colours.size }; });
+    ok(drawn.opaque > 500 && drawn.colours >= 8 && q.errs.length === 0, `compat: board still draws without native canvas roundRect (${drawn.colours} colours, errors: ${q.errs.length})`); }
   await b.close();
   console.log(failed ? `\n${failed} CHECK(S) FAILED` : '\nALL CHECKS PASSED'); process.exit(failed ? 1 : 0);
 })();

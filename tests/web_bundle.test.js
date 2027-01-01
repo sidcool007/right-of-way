@@ -49,5 +49,7 @@ test('PWA policy: orientation "any" (layout supports both), standalone, icons de
   assert.equal(m.orientation, 'any');
   assert.equal(m.display, 'standalone');
   assert.ok(m.icons.every((i) => i.purpose === 'any'));
-  assert.equal(m.theme_color, '#14181f');
+  const meta = /<meta name="theme-color" content="(#[0-9a-fA-F]{6})">/.exec(readFileSync(new URL('../web/index.html', import.meta.url), 'utf8'));
+  assert.ok(meta, 'page declares a theme-color');
+  assert.equal(m.theme_color, meta[1], 'manifest theme_color matches the page <meta name="theme-color"> (single source of truth)');
 });

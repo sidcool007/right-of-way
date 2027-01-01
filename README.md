@@ -12,7 +12,7 @@ Design: [docs/GDD.md](docs/GDD.md) - Architecture, decisions, risks: [docs/ARCHI
 - **Not done:** human playtests (the key unproven claim), on-device Android testing, engine decision (Godot spike), store release.
 
 ## Screens
-Home (Continue/Play, Levels, How the rules work, Settings, About & privacy) - Chapters/level select - the game (board, rule panel, Run bar; sheets for briefing, results, settings) - Help - About. Design: `docs/DESIGN_SYSTEM.md`.
+Home (Continue/Play, Levels, How the rules work, Settings, About & privacy) - Chapters/level select - the game (board, rule panel, Run bar; sheets for briefing, results, settings) - Help - About. Design: `docs/DESIGN_SYSTEM.md` (sunny toy-city art direction), assets and licences: `docs/ASSETS.md`.
 
 ## Play
 Open `web/index.html` in a browser, or serve the `web/` folder over https (any static host) and use "Add to Home screen" in Android Chrome: it installs as an app and works fully offline (manifest + service worker; verified offline in headless Chromium).

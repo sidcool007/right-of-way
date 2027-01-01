@@ -47,3 +47,9 @@ Web search found practice articles, not rigorous studies: test difficulty with r
 1. Human playtests should record attempts per level; the hypothesis to test is that L007-L009 and L013-L016 exceed the 5-15 attempt comfort range for most players.
 2. Candidate design fix if confirmed: make the post-failure feedback point at the *lever* (for example "the road into C is full: try limiting roads feeding it"), not just the symptom; and show hint 2 earlier on the hardest levels. Not built: changing hint pacing without player data would be guesswork.
 3. Keep the 3-failed-attempts unlock, which bounds frustration.
+
+## E. Follow-up: the 0.15.0 redesign (owner feedback)
+The owner judged the UI "not at all appealing" and said the moving arrows did not help. I treated that as the most important finding of the project so far and redesigned the presentation end to end (see `docs/DESIGN_SYSTEM.md`, CHANGELOG 0.15.0).
+What the walkthrough items became: jargon ("V1 <=5", "beats vehicle class", V-ids) -> removed (names, colours, icons); on-map ids too small -> replaced by colour + large roof numbers and matching flags; gate-label overlaps -> flags and stacked gate queues;
+"map shrinks when the panel opens" and "result sheet covers the map" -> still open; stale welcome banner during a run -> still open.
+**Not verified:** that players actually find it attractive. That needs real players; suggested first test: show five strangers the Home screen and level 1 for ten seconds and ask what the game is about and whether they would tap Play.

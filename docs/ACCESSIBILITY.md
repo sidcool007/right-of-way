@@ -23,3 +23,11 @@ Target: WCAG 2.2 AA for the applicable criteria of a game UI. Evidence below is 
 3. **Colour-blindness simulation** beyond the shape/glyph redundancy (not simulated).
 4. Switch/keyboard-only play on Android was not tested; the desktop keyboard path is scripted.
 5. The map itself is a canvas image: its non-visual equivalent is the list + live announcements, not a spatial description of the network. A richer textual board description is a candidate improvement.
+
+## Update: toy-city redesign (0.15.0)
+- **Colour is not the only carrier.** Each vehicle has a colour, a roof number and a spoken name ("Red bus 2") used in every caption, goal, result line and screen-reader announcement; engine ids (V1, B6) never reach the player (e2e checks all 16 levels). Vehicle type is shape. Waiting = brake lights + red pause badge + text. Signals = lamp position + colour. Pass/fail = icon + colour + text.
+- **Accessible names match visible text** (WCAG 2.5.3): vehicle chips are announced "Red car, number 2, from DE to AN. Preview route"; level tiles and picker rows include their visible number and title. The audit found and we fixed two mismatches and one illegal `aria-label` on a `<span>`.
+- **Automated audit:** axe-core (WCAG 2.0/2.1/2.2 A/AA + best practice) on 17 states of the light theme: 0 serious/critical (tools/a11y-check.cjs waits for sheet animations to settle so it audits what users see).
+- **Contrast:** body text `#1d2a44` / secondary `#4a5c7d` on white, primary button text `#06361b` on `#36c56e`; status text `#14683a` / `#c62f36` on their tinted pills.
+- **Motion:** `prefers-reduced-motion` = no confetti, no pop/slide animations, static Home city, step-by-step playback.
+- **Still unverified:** TalkBack/VoiceOver on a device, large system font scaling, a colour-blind (deuteranopia/protanopia) simulation of the vehicle palette (mitigated by numbers and shapes, not yet reviewed).

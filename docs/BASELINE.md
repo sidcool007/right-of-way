@@ -95,3 +95,7 @@ Duplicated rule constants found: signal period range lives in three places (`rul
 - Performance/stability: **measured in-container** (docs/PERFORMANCE.md) with failing budgets in CI. Real-device profiling still open.
 - Phase 6 (replayability): personal-best storage + load/replay **done**; replay comparison against a reference, daily puzzle and sharing are **not** done.
 - Save/recovery: validated loading + v3 migration + storage-failure messaging **done**; interrupted-write atomicity is browser-localStorage-level only (single key write is atomic per spec; not tested on Android WebView).
+
+## Status after the toy-city redesign (0.15.0)
+- R06 (UI looks prototype-like / unappealing): **redesigned end to end** (board art, vehicle identity, real signs, light theme, rounded fonts, icons, celebration moments, live Home city, new icon). Owner-reported as the top problem; whether it now reads as premium and attractive is a human judgement and stays **unverified** until real players see it.
+- New invariants under test: vehicle identity for every level, no engine ids in player text, manifest/page theme colour agreement, axe clean on the light theme, frame-time and leak budgets on the heavier renderer.

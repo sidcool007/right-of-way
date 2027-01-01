@@ -1,11 +1,13 @@
-// One-off icon generator (needs Playwright). Draws an original icon: a junction with a gold priority star.
+// One-off icon generator (needs Playwright). Draws an original icon: a toy-city crossroads with a yellow priority-diamond sign, a red car and a blue bus.
 // usage: NODE_PATH=$(npm root -g) node tools/make-icons.cjs
 const { chromium } = require('playwright'); const path = require('path');
-const svg = (n) => `<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" viewBox="0 0 512 512"><rect width="512" height="512" fill="#14181f"/>
-<g stroke="#2c3441" stroke-width="96" stroke-linecap="butt"><path d="M256 40V472M40 256H472"/></g>
-<g stroke="#586275" stroke-width="6" stroke-dasharray="26 22"><path d="M256 40V472M40 256H472"/></g>
-<rect x="196" y="196" width="120" height="120" rx="14" fill="#3a4456" stroke="#7b879b" stroke-width="8"/>
-<polygon points="256,205 273,244 315,248 283,276 293,317 256,295 219,317 229,276 197,248 239,244" fill="#ffc83d" stroke="#14181f" stroke-width="6"/></svg>`;
+const svg = (n) => `<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" viewBox="0 0 512 512">
+<rect width="512" height="512" fill="#b7e58c"/><rect y="0" width="512" height="128" fill="#a9db7c" opacity=".45"/><rect y="256" width="512" height="128" fill="#a9db7c" opacity=".45"/>
+<g stroke-linecap="butt"><path d="M256 0V512M0 256H512" stroke="#d8ccb0" stroke-width="176"/><path d="M256 0V512M0 256H512" stroke="#efe6d0" stroke-width="166"/><path d="M256 0V512M0 256H512" stroke="#4d586d" stroke-width="128"/></g>
+<g stroke="#f7f1d6" stroke-width="8" stroke-dasharray="30 26"><path d="M256 0V196M256 316V512M0 256H196M316 256H512"/></g>
+<g><rect x="222" y="22" width="68" height="120" rx="26" fill="#ff5d5d" stroke="#a83a3a" stroke-width="6"/><rect x="232" y="72" width="48" height="34" rx="8" fill="#21395f"/><circle cx="256" cy="56" r="17" fill="#1d2a44" stroke="#fff" stroke-width="5"/></g>
+<g><rect x="14" y="222" width="132" height="68" rx="26" fill="#3d8bff" stroke="#2456a8" stroke-width="6"/><g fill="#21395f"><rect x="34" y="236" width="20" height="40" rx="5"/><rect x="62" y="236" width="20" height="40" rx="5"/><rect x="90" y="236" width="20" height="40" rx="5"/></g><circle cx="120" cy="256" r="17" fill="#1d2a44" stroke="#fff" stroke-width="5"/></g>
+<g transform="translate(256 256) rotate(-6) scale(.8)"><path d="M0 -118 118 0 0 118 -118 0z" fill="#1d2a44" opacity=".25" transform="translate(6 12)"/><path d="M0 -118 118 0 0 118 -118 0z" fill="#fff" stroke="#1d2a44" stroke-width="10" stroke-linejoin="round"/><path d="M0 -82 82 0 0 82 -82 0z" fill="#ffc42e"/></g></svg>`;
 (async () => {
   const b = await chromium.launch();
   for (const n of [192, 512]) {

@@ -23,14 +23,14 @@ const { chromium } = require('playwright'); let f = 0; const ok = (c, m) => { co
   await p.click('#run'); await p.click('#skip'); await p.waitForTimeout(300);
   const stored = await p.evaluate(([k]) => JSON.parse(localStorage.getItem(k)), [key]);
   ok(stored.v === 3 && stored.best.L001.stars === 3 && Array.isArray(stored.best.L001.ivs) && stored.best.L001.ivs.length >= 1, 'best solution stored with its interventions');
-  ok(/Personal best: ★★★/.test(await p.locator('#result').innerText()), 'result sheet shows personal best');
+  ok(/Personal best:[\s\S]*3 of 3 stars/.test(await p.locator('#result').innerText()), 'result sheet shows personal best');
   await p.keyboard.press('Escape'); await p.evaluate(() => { __row.loadLevel(0); }); // clear the plan
   await p.evaluate(() => { __row.state.ivs.length = 0; }); await p.click('#run'); await p.click('#skip'); await p.waitForTimeout(300);
   const lb = p.locator('#loadBest'); ok(await lb.count() === 1, 'worse run offers "Load my best solution"');
   ok(/did not beat it|Personal best/.test(await p.locator('#result').innerText()), 'worse run shows it did not beat the best');
   await lb.click(); await p.waitForTimeout(200);
   ok((await p.evaluate(() => __row.state.ivs.length)) >= 1, 'loading best restores the saved interventions');
-  await p.click('#run'); await p.click('#skip'); await p.waitForTimeout(300); ok(/★★★/.test(await p.locator('#result').innerText()), 'replaying the loaded best gives 3 stars again');
+  await p.click('#run'); await p.click('#skip'); await p.waitForTimeout(300); ok(/3 of 3 stars/.test(await p.locator('#result').innerText()), 'replaying the loaded best gives 3 stars again');
   // 4. storage full: setItem throws -> notice, no crash
   await p.keyboard.press('Escape'); await p.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('QuotaExceededError'); }; });
   await p.evaluate(() => { __row.loadLevel(1); __row.state.ivs.length = 0; for (const iv of __row.level.referenceSolution) __row.setIv(iv.type, iv.target, iv.params); }); await p.click('#run'); await p.click('#skip'); await p.waitForTimeout(300);

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.15.0 (branch quality/pre-playtest-9-plus) - full visual overhaul: "sunny toy city"
+Owner feedback: the dark, flat UI was "not at all appealing" and the moving arrows did not help. Everything the player sees was redesigned; the engine, levels and rules are unchanged.
+- **Board:** bright diorama (lawn, buildings, trees), curbed two-lane roads, zebra crossings, stop lines, real signs (yellow priority diamond + gold edge paint; blue one-way + red no-entry + painted arrows), traffic-light heads, stone gate pads.
+  **Vehicles** are chunky sprites with shadows, windows, head/brake lights (car, long bus, box truck, white ambulance with flashing bar), each with a **colour + roof number**; matching **destination flags**. Vehicles wait stacked at their gate before the run.
+  Smooth curved turns through junctions, spawn pop-in, arrival bursts, red pause badge on waiting vehicles. The old ▶/⚑/chevron symbols and "V3"-style codes are gone: captions and results say "Red bus 2 waits at A: its path crosses Blue car's".
+- **UI:** playful light theme, Fredoka + Nunito (OFL, embedded), chunky pressable buttons, SVG icon set, goal chips with vehicle silhouettes grouped by deadline, compact vehicle chips, priority-diamond option buttons, bottom sheets with grab handle.
+- **Moments of joy:** live animated city on Home (the real engine running level 1), animated star pop + confetti + "New best" badge on a win, friendlier failure screen.
+- **New app icon** in the same style; manifest theme colours aligned with the page (test now checks they match).
+- **Quality:** e2e 253 checks (new: vehicle identity for all 16 levels, no raw engine ids in player text), axe 0 serious/critical on 17 states (found and fixed: illegal aria-label on a span, label/visible-text mismatches), persistence and PWA checks pass, 228 unit tests.
+- **Performance (4x CPU throttle, six-junction board):** p95 frame 16.7 ms, draw 1.1 ms. Found by instrumenting slow frames: full-screen 2x confetti overlapping the next run. Fixed (1x, stopped on close, removed when idle). Blurred canvas shadows removed.
+- **Layout:** art scale adapts to crowded maps; short-phone compaction keeps every tap target >= 44 px and the rule panel >= 100 px at 320x568.
+- Docs: `docs/DESIGN_SYSTEM.md` rewritten, new `docs/ASSETS.md` (fonts' OFL licences), accessibility notes.
+
 ## 0.14.0 (branch quality/pre-playtest-9-plus) - player study + legibility
 - **Player study** (`docs/PLAYER_STUDY.md`, `tools/player-model.mjs`): scripted first-time-player walkthrough, guided/blind player model over all 16 levels, external research. Finding: L007-L009 and L013-L016 need 33-200 guided attempts, i.e. the wait list alone does not lead to the answer; flagged for human playtests.
 - **Map legibility:** the canvas is cropped to each city's own extent (no more dead space on the six-junction map), the 2x3 layout is compacted and inset so edge gates are no longer clipped; the rule panel gets the reclaimed room.

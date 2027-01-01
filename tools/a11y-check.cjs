@@ -11,6 +11,7 @@ let blocking = 0, total = 0;
   const b = await chromium.launch();
   const mk = async (opts = {}) => { const c = await b.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, ...opts }); const p = await c.newPage(); await p.addInitScript(() => { try { if (!localStorage.getItem('rowTutorial') && !window.__keepFresh) localStorage.setItem('rowTutorial', '"done"'); } catch (e) {} }); return p; };
   async function audit(p, name) {
+    await p.waitForTimeout(450); // sheets fade/slide in for 0.28s: audit the settled state the user actually sees, not a half-transparent frame
     await p.evaluate(axeSrc);
     const r = await p.evaluate(async (tags) => window.axe.run(document, { runOnly: { type: 'tag', values: tags } }), TAGS);
     total++;
