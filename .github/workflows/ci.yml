@@ -1,5 +1,5 @@
 # CI for Right of Way (execution plan Phase 10). Every job is reproducible locally with the command shown in its step name.
-# NOTE: written and syntax-checked offline; it has not yet been executed on GitHub. First run = first real validation.
+# NOTE: first executed on GitHub on 2027-01-01 (push to quality-gate); see INTERNAL_QUALITY_GATE_REPORT.md section 11 for the run ids.
 name: CI
 on:
   pull_request:

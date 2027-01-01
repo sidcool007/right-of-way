@@ -21,5 +21,10 @@ Run on 2027-01-01 (UTC) in the build container: Linux 6.18, node v22.24.0, Pytho
 ## Not run, and why
 - Device-only checks (procedure in `docs/DEVICE_VERIFICATION.md`), physical Android device, real screen readers, human playtests: no hardware or people in this environment.
 - Signed release build: no signing configuration supplied; keys must never be committed.
-- GitHub Actions: `.github/workflows/ci.yml` is valid YAML and each step was run locally, but it has not executed on GitHub.
+- Device-only CI checks: the `device-only` job reports them as NOT RUN - RUNNER CAPABILITY; its green tick in GitHub means "reported", not "passed".
 - Linting: no linter is configured in the repository.
+
+## GitHub Actions (second environment)
+Commit `bc2dd6a` (version 0.17.2): run 53158659714 (push to `quality-gate`) and run https://github.com/sidcool007/right-of-way/actions/runs/53158707444 (push to `main`): all four jobs concluded `success` on a hosted Ubuntu runner with Playwright 1.63.0 and axe-core 4.14.1 installed by the workflow. Steps that ran there: `npm test`, the canonical test report, level validation, regeneration of level data and the web bundle with `git diff --exit-code` (the committed files equal what the runner builds, so the bundle is reproduced in a second environment), two-build byte comparison, contrast check, level-record freshness, the browser e2e suite, PWA, persistence, engine performance, stability and axe checks, Android source guards and the debug APK build with its self-audit. Not covered by CI: lint (none configured), device-only checks, signed release.
+Earlier runs on `42a6991`, `5a9843a` and `4b62440` also concluded `success`; the run on `5737114` was cancelled by a newer push (the workflow cancels superseded runs). Query: `gh api repos/sidcool007/right-of-way/actions/runs`.
+

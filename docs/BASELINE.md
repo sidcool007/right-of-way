@@ -75,7 +75,7 @@ Duplicated rule constants found: signal period range lives in three places (`rul
 | Manual screen-reader review (TalkBack + desktop), font scaling, colour-blind simulation | **Open** | `docs/ACCESSIBILITY.md` |
 | R12 PWA orientation mismatch | **Fixed** (policy: `any`); icons no longer claim maskable | manifest + `tests/web_bundle.test.js` |
 | PWA offline / update / recovery | **Verified in Chromium** (scripted, real HTTP server) | `tools/pwa-check.cjs` |
-| CI pipeline | **Written, not yet executed on GitHub**; every command was run locally | `.github/workflows/ci.yml` |
+| CI pipeline | Written, every command run locally. (Superseded: it has since run on GitHub, see `docs/TEST_REPORT.md`.) | `.github/workflows/ci.yml` |
 | R08 Android production (AAB, release signing, real device, adaptive icon, final application id) | **Open** | blocked on name decision and a device |
 
 ## Status after Phase 4 (this branch)
