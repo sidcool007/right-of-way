@@ -1,0 +1,23 @@
+{
+  "_comment": "Single source of truth for the visual tokens. tests/design_tokens.test.js checks every contrast pair below and that web/template.html :root and web/art.js use these exact values.",
+  "color": {
+    "bg": "#0b1220", "surface1": "#111a2e", "surface2": "#1a2742", "line": "#2b3b5e", "lineStrong": "#6b80ad",
+    "text": "#eaf0fa", "text2": "#a9b8d4",
+    "accent": "#ffb020", "onAccent": "#1b1200",
+    "ok": "#4be0a0", "bad": "#ff7a7a",
+    "boardGround": "#0f1c30", "boardBlock": "#172944", "road": "#3a4a66", "roadEdge": "#6b80ad", "lanePaint": "#e6edf8", "stopLine": "#ffffff"
+  },
+  "vehicle": ["#ff6b6b", "#6d9cff", "#2dd4bf", "#a78bfa", "#f472b6", "#a3e635", "#7dd3fc", "#fb923c"],
+  "vehicleNames": ["Red", "Blue", "Teal", "Violet", "Pink", "Lime", "Sky", "Orange"],
+  "ambulance": { "body": "#ffffff", "cross": "#e5484d" },
+  "space": [4, 8, 12, 16, 24, 32, 48], "radius": [8, 12, 16], "touchMin": 44,
+  "font": { "family": "Inter", "weights": [500, 700], "scale": [12, 14, 16, 20, 28, 32], "numerals": "tabular" },
+  "pairs": [
+    ["text", "bg", 4.5], ["text", "surface1", 4.5], ["text", "surface2", 4.5],
+    ["text2", "bg", 4.5], ["text2", "surface1", 4.5], ["text2", "surface2", 4.5],
+    ["onAccent", "accent", 4.5], ["accent", "bg", 4.5], ["accent", "surface1", 4.5], ["accent", "surface2", 4.5],
+    ["ok", "surface1", 4.5], ["ok", "surface2", 4.5], ["bad", "surface1", 4.5], ["bad", "surface2", 4.5],
+    ["lineStrong", "surface1", 3.0], ["lineStrong", "bg", 3.0], ["accent", "road", 3.0], ["accent", "boardGround", 3.0],
+    ["lanePaint", "road", 3.0], ["stopLine", "road", 3.0], ["roadEdge", "boardGround", 3.0], ["road", "boardGround", 1.4]
+  ]
+}

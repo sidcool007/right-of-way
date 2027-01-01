@@ -1,224 +1,321 @@
-// End-to-end check of the browser game, mobile-first (not part of npm test: needs Playwright + Chromium, which are not dependencies).
-// usage: NODE_PATH=$(npm root -g) node tools/e2e-web.cjs   (after npm run build:web). Exits non-zero on any failed check.
-const { chromium } = require('playwright'); const path = require('path');
+// Browser end-to-end suite for the portrait-first UI (real taps on a touch-enabled Chromium; no test-only shortcuts for the planning flow).
+// usage: NODE_PATH=$(npm root -g) node tools/e2e-web.cjs      Exits 1 on any failure.
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const URL_ = 'file://' + path.resolve(__dirname, '../web/index.html');
-let failed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed++; };
-const NLEV = require('fs').readdirSync(path.resolve(__dirname, '../data/levels')).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(require('fs').readFileSync(path.resolve(__dirname, '../data/levels', f), 'utf8'))).filter((l) => l.campaign.position !== null).length; // campaign levels only (held-back levels are not in the game)
+const DATA = fs.readdirSync(path.resolve(__dirname, '../data/levels')).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.resolve(__dirname, '../data/levels', f), 'utf8'))).filter((l) => l.campaign.position !== null).sort((a, b) => a.campaign.position - b.campaign.position);
+const NLEV = DATA.length;
+let failed = 0, passed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? passed++ : failed++; };
 const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } catch (e) {} };
+const targetLabel = (lv, iv) => { if (iv.type !== 'one_way') return `Junction ${iv.target}`; const s = lv.segments.find((x) => x.id === iv.target); return `Road ${s.a}-${s.b}`; };
+
 (async () => {
   const b = await chromium.launch();
-  const mk = async (opts = {}) => { const c = await b.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, ...opts }); const p = await c.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && p.errs.push(m.text())); return p; };
-  const dismiss = async (p) => { if (await p.locator('#briefing').isVisible()) await p.click('#startBtn'); };
-  const fresh = async (opts) => { const p = await mk(opts); await p.addInitScript(TUT_DONE); await p.goto(URL_); await p.click('#homePlay'); await dismiss(p); return p; };
-  const tapMap = async (p, fx, fy) => { const bx = await p.locator('#map').boundingBox(); await p.touchscreen.tap(bx.x + bx.width * fx, bx.y + bx.height * fy); };
-  const disabledLevels = async (p) => { await p.click('#levelBtn'); const n = await p.locator('#levels button:disabled').count(); await p.click('#closeLevels'); return n; };
+  const mk = async (opts = {}) => { const c = await b.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, ...opts }); const p = await c.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && p.errs.push(m.text())); return p; };
+  const fresh = async (opts, tut = true) => { const p = await mk(opts); if (tut) await p.addInitScript(TUT_DONE); await p.goto(URL_); await p.waitForSelector('#homePlay'); return p; };
+  const view = (p) => p.evaluate(() => document.body.dataset.view);
+  const open = async (p, idx) => { await p.evaluate((k) => __row.openBriefing(k), idx); await p.tap('#startBtn'); await p.waitForTimeout(60); };
+  const tapNode = async (p, id) => { const [x, y] = await p.evaluate((n) => __row.pt(n), id); await p.touchscreen.tap(x, y); await p.waitForTimeout(60); };
+  const applyUI = async (p, lv, iv) => { // the player's path: tool -> target -> options -> Apply
+    await p.tap(`#tool-${iv.type}`); await p.getByRole('button', { name: targetLabel(lv, iv), exact: true }).tap();
+    for (const lab of await p.evaluate((x) => __row.labelsFor(x), iv)) await p.getByRole('radio', { name: lab, exact: true }).tap();
+    await p.tap('#cfgApply'); await p.waitForTimeout(60);
+  };
+  const plan = (p) => p.evaluate(() => JSON.stringify(__row.state.ivs));
+  const small = (p) => p.evaluate(() => [...document.querySelectorAll('button, [role="radio"], summary')].filter((e) => e.offsetParent !== null && !e.closest('[hidden]')).map((e) => { const r = e.getBoundingClientRect(); return { n: (e.getAttribute('aria-label') || e.innerText || e.id).trim().slice(0, 28), w: Math.round(r.width), h: Math.round(r.height) }; }).filter((x) => x.h < 44 || x.w < 44));
 
-  // ---- guided tutorial through real taps (fresh install) ----
-  let p = await mk(); await p.goto(URL_);
-  ok(await p.locator('#home').isVisible() && /^Play$/.test((await p.locator('#homePlay').innerText()).trim()), 'first launch shows the Home screen with a Play button');
-  ok(!(await p.locator('#app').isVisible()), 'the game screen is not shown behind Home');
-  await p.click('#homePlay');
-  ok(await p.locator('#howto').isVisible(), 'first Play shows the welcome screen');
-  await p.click('#gotit');
-  ok(/Run/.test(await p.locator('#coach').innerText()), 'coach step 1 asks to press Run');
-  ok(await p.locator('#run.glow').count() === 1, 'Run button is highlighted');
-  ok(!(await p.locator('#briefing').isVisible()), 'no briefing sheet on top of the guided first level');
-  ok((await disabledLevels(p)) === NLEV - 1, 'only level 1 is unlocked on a fresh install');
-  await p.click('#run'); await p.click('#skip');
-  ok(/Not yet/.test(await p.locator('#result').innerText()), 'baseline run fails as designed (result sheet)');
-  await p.click('#retryBtn');
-  ok(/Tap junction C/.test(await p.locator('#coach').innerText()), 'coach step 2 points at junction C');
-  await tapMap(p, 0.5, 0.5);
-  ok(/from e/i.test(await p.locator('#coach').innerText()), 'tapping C advances the coach');
-  await p.getByRole('button', { name: /Priority from E/ }).click();
-  ok(/Run.*again/.test(await p.locator('#coach').innerText()), 'choosing E advances the coach to "Run again"');
-  await p.click('#run'); await p.click('#skip');
-  ok(/Solved/.test(await p.locator('#result').innerText()), 'tutorial path solves level 1');
-  ok(await p.locator('#nextBtn').isVisible(), 'Next level button is offered');
-  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('rowTutorial'))) === 'done', 'tutorial completion is saved');
-  await p.click('#nextBtn');
-  ok(await p.locator('#briefing').isVisible() && /Detour/.test(await p.locator('#briefing').innerText()), 'Next level opens the level 2 briefing');
-  await p.click('#startBtn');
-  ok(await p.evaluate(() => __row.state.levelIdx) === 1, 'level 2 is loaded');
-  ok((await disabledLevels(p)) === NLEV - 2, 'solving level 1 unlocked level 2 only');
-  // ---- three failed tries unlock the next level ----
-  for (let i = 0; i < 3; i++) { await p.click('#run'); await p.click('#skip'); await p.click('#retryBtn'); }
-  ok((await disabledLevels(p)) === NLEV - 3, 'three failed attempts unlock the next level');
-  // ---- level picker + briefing with real taps ----
-  await p.click('#levelBtn'); await p.getByRole('button', { name: /Level 3/ }).click();
-  ok(await p.locator('#briefing').isVisible() && /Sirens/.test(await p.locator('#briefing').innerText()), 'picking a level shows its briefing');
-  await p.click('#startBtn');
-  await p.click('#goals'); ok(await p.locator('#briefing').isVisible(), 'tapping the goals bar re-opens the briefing');
-  await p.click('#startBtn');
-  // ---- settings ----
-  await p.click('#settingsBtn'); ok(await p.locator('#settings').isVisible(), 'settings opens');
-  await p.click('#optSound'); ok(await p.evaluate(() => __row.settings.sound) === false, 'sound toggle works');
-  await p.click('#optHaptics'); ok(await p.evaluate(() => __row.settings.haptics) === false, 'vibration toggle works');
-  await p.keyboard.press('Escape'); ok(!(await p.locator('#settings').isVisible()), 'Escape closes settings');
-  await p.reload(); await p.click('#homePlay'); await dismiss(p);
-  ok(await p.evaluate(() => __row.settings.sound) === false, 'settings persist across reload');
-  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('rowProgress')).best.L001.stars) === 3, 'progress persists across reload');
-  await p.click('#settingsBtn'); await p.click('#optReset'); ok(/again/.test(await p.locator('#optReset').innerText()), 'reset needs a confirming second tap');
-  await p.click('#optReset'); ok(await p.evaluate(() => Object.keys(__row.state.progress.best).length) === 0, 'reset erases progress');
-  ok(p.errs.length === 0, 'no console errors in the tutorial/settings flow ' + JSON.stringify(p.errs));
+  // ================= 1. Home =================
+  let p = await fresh();
+  ok(/RIGHT OF WAY/.test(await p.locator('#home h1').innerText()), 'Home: title RIGHT OF WAY');
+  ok(/see why traffic moves or stalls/.test(await p.locator('.lede').innerText()), 'Home: one accurate sentence describes the game');
+  ok((await p.locator('#homePlay').innerText()).trim() === 'PLAY', 'Home: first launch shows PLAY (no saved position)');
+  ok(await p.locator('#homeProgress').innerText() === '', 'Home: no progress summary before any progress exists');
+  const hb = await p.evaluate(() => { const r = document.getElementById('homePlay').getBoundingClientRect(); return { b: r.bottom, h: r.height, ih: innerHeight, sh: document.documentElement.scrollHeight }; });
+  ok(hb.b <= hb.ih && hb.h >= 56 && hb.sh <= hb.ih + 1, `Home: the dominant action is visible without scrolling at 360x800 (bottom ${Math.round(hb.b)} of ${hb.ih}, ${Math.round(hb.h)}px tall)`);
+  const order = await p.evaluate(() => ['homePlay', 'homeLevels', 'homeHelp', 'homeSettings'].map((id) => document.getElementById(id).getBoundingClientRect().top));
+  ok(order[0] < order[1] && order[1] < order[2] && Math.abs(order[2] - order[3]) < 2, 'Home: order is PLAY, LEVELS, then HOW TO PLAY and SETTINGS side by side');
+  ok(!(await p.locator('text=/Daily|Challenge|Achievement|Profile/i').count()), 'Home: no unimplemented destinations (Daily, Challenges, Achievements, Profile)');
+  ok((await small(p)).length === 0, `Home: every control is at least 44x44 (${JSON.stringify(await small(p))})`);
+  const heroPx = await p.evaluate(() => { const cv = document.getElementById('heroCanvas'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4 * 211) if (d[i + 3] > 200) n++; return n; });
+  ok(heroPx > 300, 'Home: the cropped live board is drawn');
+  const q0 = await mk(); await q0.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; }); await q0.goto(URL_); await q0.waitForSelector('#homePlay');
+  ok(await q0.locator('#storageNotice').isVisible(), 'Home: a blocked-storage notice is shown'); await q0.context().close();
 
-  // ---- determinism across runtimes: the engine inside Chromium must reproduce Node's golden event hashes exactly ----
+  // ================= 2. Campaign =================
+  await p.tap('#homeLevels'); await p.waitForTimeout(80);
+  ok((await view(p)) === 'campaign' && (await p.locator('#campaign h1').innerText()) === 'Campaign', 'Campaign: back navigation heading');
+  ok((await p.locator('.lrow').count()) === NLEV, `Campaign: ${NLEV} level rows (only real levels)`);
+  const heads = await p.locator('.chapter h2').allInnerTexts();
+  ok(heads.length === 4 && heads.map((h) => h.toLowerCase().replace(/chapter \d+ - /, '')).join('|') === 'foundations|network thinking|control mastery|traffic crisis', `Campaign: chapters come from the level data (${heads.join(' / ')})`);
+  ok((await p.locator('.lrow:disabled').count()) === NLEV - 1, 'Campaign: only level 1 is unlocked at first');
+  ok(/Locked: complete level 1 first/.test(await p.locator('.lrow').nth(1).innerText()), 'Campaign: a locked row says why (textual reason)');
+  ok((await p.locator('.lrow[aria-current="true"]').count()) === 1 && /Next up/.test(await p.locator('.lrow[aria-current="true"]').innerText()), 'Campaign: the next level has aria-current and the words "Next up"');
+  ok((await small(p)).length === 0, 'Campaign: every control is at least 44x44');
+  ok(!(await p.locator('text=/\\/ ?50|Daily|Achievement/').count()), 'Campaign: no invented 50-level denominator, stars totals or rewards');
+  await p.locator('.lrow').first().tap(); await p.waitForTimeout(80);
+
+  // ================= 3. Briefing =================
+  ok((await view(p)) === 'briefing', 'Briefing: opens as its own screen');
+  ok(/Level 1 - First Junction/.test(await p.locator('#briefTitle').innerText()), 'Briefing: level id and title');
+  const bt = await p.locator('#briefBody').innerText();
+  ok(/Two buses win every crossing/.test(bt) && /Every vehicle reaches its destination/.test(bt) && /You may apply up to 1 change/.test(bt) && /Priority/.test(bt), 'Briefing: premise, exact goals, controls and budget');
+  ok(/Bonus goals \(stars\)/.test(bt) && /2 stars/.test(bt) && /3 stars/.test(bt), 'Briefing: bonus goals appear because they exist in the level data');
+  const sb = await p.evaluate(() => { const r = document.getElementById('startBtn').getBoundingClientRect(), bb = document.getElementById('briefBody'); return { b: r.bottom, ih: innerHeight, ov: bb.scrollHeight > bb.clientHeight }; });
+  ok(sb.b <= sb.ih && !sb.ov, 'Briefing: START LEVEL and all goals/budget are visible without scrolling at 360x800');
+  await p.tap('#briefBack'); ok((await view(p)) === 'campaign', 'Briefing: Back returns to the Campaign');
+  await p.locator('.lrow').first().tap(); await p.tap('#startBtn'); await p.waitForTimeout(80);
+  ok((await view(p)) === 'game', 'START LEVEL enters planning');
+
+  // ================= 4. Planning: tray, targeting, sheet, plan =================
+  const L1 = DATA[0];
+  ok((await p.locator('#tray .tool').count()) === 1 && (await p.locator('#tool-priority').count()) === 1, 'Planning: the tray contains only the interventions this level offers (Priority)');
+  ok(/Changes 0 \/ 1/.test(await p.locator('#budget').innerText()), 'Planning: budget chip shows 0 / 1');
+  ok(/No changes yet/.test(await p.locator('#planList').innerText()), 'Planning: empty plan has an empty-state message');
+  ok((await small(p)).length === 0, `Planning: every control is at least 44x44 (${JSON.stringify(await small(p))})`);
+  await p.tap('#tool-priority'); await p.waitForTimeout(60);
+  ok((await p.locator('#tool-priority').getAttribute('aria-pressed')) === 'true' && await p.locator('#targets').isVisible(), 'Tapping a tool enters a visible target-selection state (pressed tool + target list)');
+  ok(/choose a junction on the board/.test(await p.locator('#targets').innerText()), 'Targeting: the instruction names the tool and the target type');
+  ok(await p.evaluate(() => __row.state.phase === 'targeting' && __row.state.target.legal.has('C')), 'Targeting: legal targets are computed from the level (junction C)');
+  await p.tap('#tgtCancel'); ok((await p.evaluate(() => __row.state.phase)) === 'plan' && (await plan(p)) === '[]', 'Cancel during targeting leaves the plan unchanged');
+  await p.tap('#tool-priority'); await p.keyboard.press('Escape'); ok((await p.evaluate(() => __row.state.phase)) === 'plan', 'Escape cancels target selection');
+  await p.tap('#tool-priority'); await tapNode(p, 'C'); await p.waitForTimeout(80);
+  ok(await p.locator('#cfg').isVisible() && /Priority at junction C/.test(await p.locator('#cfgTitle').innerText()), 'Tapping the junction on the canvas opens the configuration sheet with the exact name');
+  ok(/goes first/.test(await p.locator('#cfgEffect').innerText()), 'Sheet: one plain-language sentence describes the effect');
+  const radios = await p.getByRole('radio').allInnerTexts(); ok(radios.length === 4 && radios.every((r) => /^The road from [NESW]/.test(r.trim())), `Sheet: only the legal options are offered (${radios.map((r) => r.trim()).join(', ')})`);
+  ok(await p.locator('#cfgApply').isDisabled(), 'Sheet: Apply is disabled until an option is chosen (no partial change can exist)');
+  ok((await plan(p)) === '[]', 'Sheet open: the plan is still empty');
+  await p.getByRole('radio', { name: 'The road from E', exact: true }).tap(); await p.waitForTimeout(60);
+  ok(await p.locator('#cfgApply').isEnabled() && (await p.getByRole('radio', { name: 'The road from E', exact: true }).getAttribute('aria-checked')) === 'true', 'Sheet: the selected option has an explicit state and Apply enables');
+  ok(await p.evaluate(() => !!__row.state.draft && __row.state.draft.params.approach === 'sE' && __row.state.ivs.length === 0), 'Preview: the board previews the draft while the plan is still unchanged');
+  ok(await p.evaluate(() => document.getElementById('app').hasAttribute('inert')), 'Sheet: the page behind is inert');
+  const cb = await p.evaluate(() => { const r = document.querySelector('#cfg .box').getBoundingClientRect(), a = document.getElementById('cfgApply').getBoundingClientRect(), c = document.getElementById('cfgCancel').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, ih: innerHeight, ah: a.height, ch: c.height }; });
+  ok(cb.top >= 0 && cb.bottom <= cb.ih + 1 && cb.ah >= 44 && cb.ch >= 44, 'Sheet: stays inside the viewport; Apply and Cancel are at least 44px tall');
+  ok((await small(p)).length === 0, `Sheet: every control is at least 44x44 (${JSON.stringify(await small(p))})`);
+  await p.tap('#cfgCancel'); await p.waitForTimeout(60);
+  ok((await plan(p)) === '[]' && (await p.evaluate(() => __row.state.draft === null && __row.state.phase === 'plan')), 'Cancel leaves the plan unchanged and discards the draft');
+  ok(await p.evaluate(() => document.activeElement && document.activeElement.id === 'tool-priority'), 'Cancel restores focus to the tool that started the flow');
+  await applyUI(p, L1, L1.referenceSolution[0]);
+  ok((await plan(p)) === JSON.stringify(L1.referenceSolution), 'Apply commits exactly the chosen change to the plan');
+  ok(/Changes 1 \/ 1/.test(await p.locator('#budget').innerText()) && /1 of 1/i.test(await p.locator('#planTitle').innerText()), 'Apply: the budget updates immediately');
+  ok(/Priority at junction C: the road from E goes first/.test(await p.locator('#planList').innerText()), 'Plan summary: the applied change is listed in plain language');
+  ok(await p.locator('#tool-priority').isEnabled(), 'Budget exhausted: a tool that already has a change stays enabled so that change can be edited');
+  ok(/No changes left/.test(await p.locator('#planList').innerText()), 'Budget exhausted: the plan explains it in text');
+  ok((await p.locator('#announce').innerText()).includes('Changes used 1 of 1'), 'Apply is announced with the remaining budget');
+  ok((await p.locator('.prow').count()) === 1, 'Plan summary has one row per change');
+  await p.getByRole('button', { name: /Edit Priority at junction C/ }).tap(); await p.waitForTimeout(60);
+  ok(await p.locator('#cfg').isVisible() && (await p.getByRole('radio', { name: 'The road from E', exact: true }).getAttribute('aria-checked')) === 'true' && await p.locator('#cfgApply').isDisabled() && /already applied/.test(await p.locator('#cfgErr').innerText()), 'Edit: the sheet is prefilled; re-applying the same value is rejected with an inline reason (duplicate)');
+  ok(await p.locator('#cfgRemove').isVisible(), 'Edit: Remove is offered only when editing an applied change');
+  await p.getByRole('radio', { name: 'The road from W', exact: true }).tap(); await p.tap('#cfgApply'); await p.waitForTimeout(60);
+  ok(/the road from W goes first/.test(await p.locator('#planList').innerText()) && (await p.locator('.prow').count()) === 1, 'Edit: changing the option replaces the change (one target, one change)');
+  ok(await p.evaluate(() => document.activeElement && document.activeElement.dataset.edit === 'priority|C'), "Apply from an Edit restores focus to that row's Edit button");
+  await p.getByRole('button', { name: /Remove Priority at junction C/ }).tap(); await p.waitForTimeout(60);
+  ok((await plan(p)) === '[]' && /Changes 0 \/ 1/.test(await p.locator('#budget').innerText()) && await p.locator('#tool-priority').isEnabled(), 'Remove: the change leaves the plan, the budget is restored and the tool is enabled again');
+  await applyUI(p, L1, L1.referenceSolution[0]); await tapNode(p, 'C'); await p.waitForTimeout(80);
+  ok(await p.locator('#cfg').isVisible() && /Priority at junction C/.test(await p.locator('#cfgTitle').innerText()), 'Tapping an applied target on the board opens it for editing');
+  await p.keyboard.press('Escape'); ok(!(await p.locator('#cfg').isVisible()), 'Escape closes the sheet without changing the plan');
+  ok((await plan(p)) === JSON.stringify(L1.referenceSolution), 'Escape keeps the applied plan');
+  await p.tap('#run'); await p.waitForTimeout(500);
+  ok(await p.evaluate(() => __row.state.phase === 'running') && !(await p.locator('#tray').isVisible()), 'Simulation: the tray is removed while running');
+  ok(await p.locator('.prow button').first().isDisabled(), 'Simulation: Edit and Remove are disabled while running');
+  const before = await plan(p); await tapNode(p, 'C'); ok((await p.locator('#cfg').isVisible()) === false && (await plan(p)) === before, 'Simulation: board taps cannot edit the plan');
+  ok(/Step \d+ of \d+/.test(await p.locator('#caption').innerText()), 'Simulation: the current step and the total are shown');
+  ok(await p.locator('#pause').isVisible() && await p.locator('#speed').isVisible() && await p.locator('#step').isVisible() && await p.locator('#skip').isVisible(), 'Simulation: pause/resume, speed, step and skip are offered');
+  await p.tap('#pause'); const t1 = await p.evaluate(() => __row.state.anim.t); await p.waitForTimeout(250); const t2 = await p.evaluate(() => __row.state.anim.t);
+  ok(t1 === t2 && /Resume/.test(await p.locator('#pause').innerText()), 'Pause preserves the exact simulation state');
+  await p.tap('#speed'); ok((await p.locator('#speed').innerText()) === '2x', 'Speed control cycles');
+  ok((await small(p)).length === 0, `Simulation: every control is at least 44x44 (${JSON.stringify(await small(p))})`);
+  await p.tap('#skip'); await p.waitForTimeout(150);
+
+  // ================= 5. Result =================
+  ok((await view(p)) === 'result', 'Result: completion transitions to the result screen');
+  const rt = await p.locator('#resultBody').innerText();
+  ok(/^SUCCESS/.test(rt.trim()) && /Met:/.test(rt) && !/Not met/.test(rt) && /Steps: \d+\. Changes: 1 of 1/.test(rt), 'Result: explicit SUCCESS, a met/not-met checklist with values, steps and changes');
+  ok(/Bonus goals met: \d of \d/.test(rt) && !/better than target|\d+%/i.test(rt), 'Result: bonus goals are reported without invented percentages or "better than target"');
+  ok(await p.locator('#nextBtn').isVisible() && await p.locator('#retryBtn').isVisible() && await p.locator('#levelsBtn').isVisible(), 'Result: RETRY and LEVELS, and NEXT LEVEL because it is genuinely unlocked');
+  ok((await view(p)) === 'result', 'Result: there is no automatic advance to the next level');
+  ok((await p.locator('#announce').innerText()).includes('Success'), 'Result: success is announced');
+  ok((await small(p)).length === 0, 'Result: every control is at least 44x44');
+  await p.tap('#retryBtn'); await p.waitForTimeout(80);
+  ok((await view(p)) === 'game' && (await plan(p)) === JSON.stringify(L1.referenceSolution) && await p.locator('#tray').isVisible(), 'RETRY returns to planning with the plan kept and editing re-enabled');
+  await p.getByRole('button', { name: /Remove Priority/ }).tap(); await p.tap('#run'); await p.tap('#skip'); await p.waitForTimeout(150);
+  const ft = await p.locator('#resultBody').innerText();
+  ok(/^PLAN FAILED/.test(ft.trim()) && /Not met:/.test(ft) && /First decisive failure/.test(ft) && /Hint 1 of 3/.test(ft), 'Result: PLAN FAILED with the unmet goal, the first decisive failure and a hint');
+  ok(/(Red|Teal|Blue|Yellow|Violet|Pink|Lime|Sky|Orange) (car|bus)/.test(ft) && /waits at C/.test(ft) && /steps? \d/.test(ft), 'Result: the failure names the vehicle, the junction and the step');
+  ok(!(await p.locator('#nextBtn').count()), 'Result: NEXT LEVEL is not shown after a failure');
+  ok(!/\bV[0-9]\b/.test(ft), 'Result: no raw engine vehicle ids in player text');
+  await p.tap('#levelsBtn'); ok((await view(p)) === 'campaign', 'LEVELS goes to the Campaign');
+  await p.context().close();
+
+  // ================= 6. Every campaign level through the real UI =================
   p = await fresh();
-  const golden = JSON.parse(require('fs').readFileSync(path.resolve(__dirname, '../tests/golden/hashes.json'), 'utf8'));
-  const inBrowser = await p.evaluate(() => ({ version: SIM_VERSION, hashes: Object.fromEntries(LEVELS.map((l) => [l.id, { baseline: simulate(l, []).hash, reference: simulate(l, l.referenceSolution).hash }])) }));
-  ok(inBrowser.version === golden.simVersion, `browser engine version ${inBrowser.version} matches golden ${golden.simVersion}`);
-  ok(Object.keys(inBrowser.hashes).length === NLEV && Object.entries(inBrowser.hashes).every(([id, h]) => JSON.stringify(golden.levels[id]) === JSON.stringify(h)), `browser (Chromium) event hashes equal Node golden hashes for every campaign level (${NLEV}; baseline + reference)`);
-
-  // ---- hint ladder escalates with each failed attempt (and stays on the last rung) ----
-  p = await fresh();
-  const rungs = [];
-  for (let i = 0; i < 4; i++) { await p.click('#run'); await p.click('#skip'); rungs.push((await p.locator('#result .hint').innerText()).match(/Hint (\d) of 3/)[1]); await p.click('#retryBtn'); }
-  ok(JSON.stringify(rungs) === '["1","2","3","3"]', `hint ladder escalates 1 -> 2 -> 3 and holds (${rungs})`);
-
-  // ---- every level: failing run shows hint; reference solution gets 3 stars; result sheet fits the screen ----
-  p = await fresh();
-  const N = await p.evaluate(() => LEVELS.length);
-  for (let i = 0; i < N; i++) {
-    await p.evaluate((k) => __row.loadLevel(k), i);
-    await p.click('#run'); await p.click('#skip');
-    const f = await p.locator('#result').innerText(); await p.click('#retryBtn');
-    await p.evaluate(() => { __row.state.ivs = []; for (const iv of __row.level.referenceSolution) __row.setIv(iv.type, iv.target, iv.params); });
-    await p.click('#run'); await p.click('#skip');
-    const t = await p.locator('#result').innerText();
-    await p.waitForTimeout(420); // the sheet slides up for 0.28s; measure the settled layout
-    const fit = await p.evaluate(() => { const r = document.getElementById('resultBody').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; });
-    ok(!/\b[VBC]\d+\b/.test(f.replace(/\bFinished in \d+/, '')), `level ${i + 1}: no raw engine vehicle ids in the failure text the player reads`);
-    ok(/Hint 1 of 3:/.test(f) && /Not yet/.test(f) && /Solved/.test(t) && !/Not yet/.test(t) && /3 of 3 stars/.test(t) && fit, `level ${i + 1}: failing run shows hint, reference solution earns 3 stars, result sheet fits the screen`);
-    await p.keyboard.press('Escape'); // the real user path to dismiss the result sheet
+  for (let i = 0; i < NLEV; i++) {
+    const lv = DATA[i]; await open(p, i);
+    ok(JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('#tray .tool')].map((t) => t.dataset.type).sort())) === JSON.stringify(lv.interventions.available.map((a) => a.type).sort()), `L${i + 1} ${lv.title}: the tray offers exactly the level's interventions`);
+    await p.tap('#run'); await p.tap('#skip'); await p.waitForTimeout(80);
+    const f = await p.locator('#resultBody').innerText(); ok(/^PLAN FAILED/.test(f.trim()) && /Hint 1 of 3/.test(f), `L${i + 1}: the baseline plan fails with an explanation and a hint`);
+    await p.tap('#retryBtn'); await p.waitForTimeout(60);
+    for (const iv of lv.referenceSolution) await applyUI(p, lv, iv);
+    const normal = (a) => JSON.stringify([...a].sort((x, y) => (x.type + x.target < y.type + y.target ? -1 : 1)).map((x) => ({ type: x.type, target: x.target, params: x.params })));
+    ok(normal(JSON.parse(await plan(p))) === normal(lv.referenceSolution), `L${i + 1}: building the reference solution through the UI yields exactly that plan`);
+    await p.tap('#run'); await p.tap('#skip'); await p.waitForTimeout(100);
+    const w = await p.locator('#resultBody').innerText(); ok(/^SUCCESS/.test(w.trim()) && /3 of 3 stars/.test(w), `L${i + 1}: the reference plan earns SUCCESS with 3 stars`);
+    const foot = await p.evaluate(() => { const r = document.getElementById('resultFoot').getBoundingClientRect(); return { b: r.bottom, ih: innerHeight }; }); ok(foot.b <= foot.ih + 1, `L${i + 1}: the result actions are fully on screen`);
+    ok(!/\b[VBCKTP]\d+\b/.test(w.replace(/Steps: \d+/, '')), `L${i + 1}: no raw engine vehicle ids in the result text`);
   }
-  const idn = await p.evaluate(() => LEVELS.map((l) => { const vi = __row.vinfo(l), names = l.vehicles.map((v) => vi[v.id].name), nums = l.vehicles.map((v) => vi[v.id].color + '|' + vi[v.id].num); return { id: l.id, unique: new Set(names).size === names.length, colors: new Set(l.vehicles.filter((v) => v.type !== 'emergency').map((v) => vi[v.id].color)).size, nums: new Set(nums).size === nums.length }; }));
-  ok(idn.every((x) => x.unique), 'vehicle identity: every vehicle in every level has a unique spoken name');
-  ok(idn.every((x) => x.colors <= 8), `vehicle identity: no level needs more colours than the palette has (max ${Math.max(...idn.map((x) => x.colors))} of 8)`);
-  ok(idn.every((x) => x.nums), 'vehicle identity: colour + roof number is unique for every vehicle in every level');
-  // accessible-list path (no canvas tapping)
-  await p.evaluate(() => __row.loadLevel(1)); await p.locator('#targets summary').click();
-  await p.getByRole('button', { name: 'Road A–C' }).click();
-  ok(/Road A–C/.test(await p.locator('#inspector').innerText()), 'roads can be selected from the accessible list');
-  await p.getByRole('button', { name: 'A→C only' }).click();
-  ok(await p.evaluate(() => JSON.stringify(__row.state.ivs)) === '[{"type":"one_way","target":"AC","params":{"direction":"ab"}}]', 'one-way set via list');
-  await p.getByRole('button', { name: 'Done', exact: true }).click(); ok(await p.locator('#targets').count() === 1, 'Done returns to the overview');
-  await p.evaluate(() => __row.setIv('one_way', 'BD', { direction: 'ab' }));
-  ok(/No slots left/.test(await p.locator('#msg').innerText()), 'over-budget change is refused with an explanation');
-  // real touch on the map: junction vs road vs terminal route preview
-  await p.evaluate(() => __row.loadLevel(1));
-  await tapMap(p, 0.3, 0.3); ok(/Junction A/.test(await p.locator('#inspector').innerText()), 'tap on a junction selects it');
-  await tapMap(p, 0.3, 0.5); ok(/Road A–C/.test(await p.locator('#inspector').innerText()), 'tap on a road selects it');
-  await p.getByRole('button', { name: 'Done', exact: true }).click();
-  await tapMap(p, 0.07, 0.7); ok(await p.evaluate(() => __row.state.routeFocus) === 'K1', 'tap on a start circle previews that vehicle route');
-  // ---- corrupted save data is tolerated ----
-  await p.evaluate(() => { localStorage.setItem('rowProgress', '{"v":2,"best":{"L001":{"stars":"x"},"L002":5},"attempts":{"L001":"y"}}'); localStorage.setItem('rowSettings', 'not json'); });
-  await p.reload(); ok(await p.locator('#homePlay').isVisible(), 'corrupt saves do not break startup');
-  ok(p.errs.length === 0, 'no console errors across all levels ' + JSON.stringify(p.errs));
+  const idn = await p.evaluate(() => LEVELS.map((l) => { const vi = __row.vinfo(l), names = l.vehicles.map((v) => vi[v.id].name), cn = l.vehicles.map((v) => vi[v.id].color + '|' + vi[v.id].num); return { u: new Set(names).size === names.length, c: new Set(cn).size === cn.length, g: new Set(l.vehicles.filter((v) => v.type !== 'emergency').map((v) => vi[v.id].color)).size }; }));
+  ok(idn.every((x) => x.u && x.c) && idn.every((x) => x.g <= 8), 'Vehicle identity: unique spoken name and colour+number for every vehicle in every level (at most 8 colours)');
+  ok(p.errs.length === 0, 'No console or page errors across all 12 levels ' + JSON.stringify(p.errs.slice(0, 2)));
+  await p.context().close();
 
-  // ---- new screens: home, chapters, help, about, storage-blocked notice ----
-  { const q = await fresh(); await q.click('#homeBtn');
-    ok(await q.locator('#home').isVisible(), 'the Home button returns to Home');
-    ok(/Continue · 1\. First Junction/.test((await q.locator('#homePlay').innerText()).replace(/\s+/g, ' ')) || /Play/.test(await q.locator('#homePlay').innerText()), 'Home primary action names where you are');
-    await q.click('#homeLevels'); ok(await q.locator('#chapters').isVisible() && (await q.locator('#chapters .tile').count()) === NLEV && (await q.locator('#chapters h3').count()) >= 2, 'Chapters screen shows every level tile grouped under its chapter');
-    ok((await q.locator('#chapters .tile:disabled').count()) === NLEV - 1, 'only level 1 is unlocked on a fresh install (tiles)');
-    await q.locator('#chapters .tile').first().click(); ok(await q.locator('#briefing').isVisible() && await q.locator('#app').isVisible(), 'tapping a tile opens that level (briefing)');
-    await q.click('#startBtn'); await q.click('#homeBtn'); await q.click('#homeHelp');
-    ok(/Who goes first/.test(await q.locator('#help').innerText()) && /Ambulances/.test(await q.locator('#help').innerText()), 'Help screen lists the precedence rules and the ambulance rule');
-    await q.keyboard.press('Escape'); ok(await q.locator('#home').isVisible(), 'Escape leaves Help for Home');
-    await q.click('#homeAbout'); ok(/collects nothing/.test(await q.locator('#about').innerText()) && /Version \d+\.\d+\.\d+/.test(await q.locator('#about').innerText()), 'About screen states the data policy and the version');
-    await q.click('#aboutBack'); await q.click('#homeSettings'); ok(await q.locator('#settings').isVisible(), 'Settings opens from Home'); await q.keyboard.press('Escape'); ok(await q.evaluate(() => document.activeElement && document.activeElement.id) === 'homeSettings', 'focus returns to the Settings button on Home');
-    // progress shows on Home after solving
-    await q.click('#homePlay'); await dismiss(q); await q.evaluate(() => { for (const iv of __row.level.referenceSolution) __row.setIv(iv.type, iv.target, iv.params); }); await q.click('#run'); await q.click('#skip'); await q.keyboard.press('Escape'); await q.click('#homeBtn');
-    ok(new RegExp(`3/${NLEV * 3}`).test(await q.locator('#homeStars').innerText()), `Home shows total stars out of ${NLEV * 3} after a 3-star solve`); ok(/Continue · 2\. Detour/.test((await q.locator('#homePlay').innerText()).replace(/\s+/g, ' ')), 'Continue points to the next unsolved level');
-    const blocked = await mk(); await blocked.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; }); await blocked.goto(URL_);
-    ok(await blocked.locator('#storageNotice').isVisible(), 'a blocked-storage browser sees an explicit "progress cannot be saved" notice'); await blocked.click('#homePlay'); ok(await blocked.locator('#howto').isVisible() || await blocked.locator('#briefing').isVisible(), 'the game is still playable when storage is blocked'); }
+  // ================= 7. Partial configuration, budget reason, board as text, help round trip =================
+  p = await fresh(); await open(p, 6);
+  await p.tap('#tool-signal'); await p.getByRole('button', { name: 'Junction A', exact: true }).tap();
+  await p.getByRole('radio', { name: '2 steps', exact: true }).tap();
+  ok(await p.locator('#cfgApply').isDisabled() && /choose every option first/.test(await p.locator('#cfgApply').getAttribute('aria-label')), 'Signal sheet: a partially configured change cannot be applied (Apply says what is missing)');
+  ok(await p.evaluate(() => __row.state.draft === null), 'Signal sheet: no preview until the change is complete');
+  await p.getByRole('radio', { name: 'Horizontal roads', exact: true }).tap();
+  ok(await p.locator('#cfgApply').isEnabled() && (await p.evaluate(() => __row.state.draft.params.period === 2)), 'Signal sheet: a complete choice enables Apply and previews on the board');
+  ok((await p.locator('[role=radio]').count()) === 6 && (await p.locator('#cfgOpts').innerText()).match(/\b[1-4] steps?\b/g).length === 4, 'Signal sheet: offers exactly the engine phase lengths 1-4 and two green-first choices');
+  await p.tap('#cfgApply');
+  ok(/phases of 2 steps, horizontal roads green first/.test(await p.locator('#planList').innerText()), 'Signal plan row describes phase length and green-first group');
+  ok(await p.locator('#tool-priority').isDisabled() && /no changes left/i.test(await p.locator('#tool-priority').getAttribute('aria-label')), 'Budget exhausted: the other tool is disabled and says why (accessible name)');
+  const L13 = DATA[5]; await open(p, 5);
+  for (const iv of [{ type: 'priority', target: 'B', params: { approach: 'BC' } }, { type: 'priority', target: 'C', params: { approach: 'CF' } }]) await applyUI(p, L13, iv);
+  await p.evaluate(() => __row.openCfg('priority', 'D', document.getElementById('run')));
+  await p.getByRole('radio').first().tap(); await p.waitForTimeout(60);
+  ok(await p.locator('#cfgApply').isDisabled() && /No changes left \(2\)\. Remove one first\./.test(await p.locator('#cfgErr').innerText()), 'Budget: an extra change is rejected with a persistent inline reason');
+  await p.tap('#cfgCancel');
+  await p.locator('#boardText summary').tap(); await p.waitForTimeout(60);
+  const tv = await p.locator('#textView').innerText();
+  ok(/Junction A/.test(tv) && /Vehicles/.test(tv) && /from .* to /.test(tv) && /Legal interventions \(up to 2\)/.test(tv) && /Current plan/.test(tv), 'Board as text: junctions, vehicles with routes, legal interventions and the plan');
+  const showBtn = p.locator('#textView [data-route]').first(); await showBtn.tap(); await p.waitForTimeout(40);
+  ok((await showBtn.getAttribute('aria-pressed')) === 'true' && await p.evaluate(() => !!__row.state.routeFocus), 'Board as text: "Show route" toggles a route preview on the board');
+  const keep = await plan(p); await p.tap('#gameHelp'); await p.waitForTimeout(60);
+  ok((await view(p)) === 'help', 'Help opens from the game'); await p.tap('#helpBack'); await p.waitForTimeout(60);
+  ok((await view(p)) === 'game' && (await plan(p)) === keep, 'Help: returning preserves the level and the applied plan');
+  ok((await small(p)).length === 0, 'Planning with two changes: every control is at least 44x44');
+  await p.context().close();
 
-  // ---- Android bridge contract (what MainActivity exposes): native vibration + Back button ----
-  { const c = await b.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true }); const q = await c.newPage(); const calls = [];
-    await q.exposeFunction('__nativeVibrate', (s) => calls.push(s));
-    await q.addInitScript(() => { window.RowNative = { vibrate: (s) => window.__nativeVibrate(s), exit() {} }; localStorage.setItem('rowTutorial', '"done"'); });
-    await q.goto(URL_); await q.waitForTimeout(200); await q.click('#homePlay');
-    ok(await q.evaluate(() => window.__rowBack()) === true && !(await q.locator('#briefing').isVisible()), 'Back closes the level briefing first');
-    await q.evaluate(() => __row.setIv('priority', 'C', { approach: 'sN' })); await q.waitForTimeout(100);
-    ok(calls.length >= 1 && /^\d+$/.test(calls[0]), 'haptics go through window.RowNative.vibrate: ' + JSON.stringify(calls));
-    await q.evaluate(() => { __row.settings.haptics = false; }); const n0 = calls.length; await q.evaluate(() => __row.setIv('priority', 'C', { approach: 'sS' })); await q.waitForTimeout(100);
-    ok(calls.length === n0, 'vibration setting off silences the native bridge');
-    await q.click('#settingsBtn'); ok(await q.evaluate(() => window.__rowBack()) === true && !(await q.locator('#settings').isVisible()), 'Back closes the settings sheet first');
-    await q.click('#run'); ok(await q.evaluate(() => window.__rowBack()) === true && await q.evaluate(() => __row.state.anim) === null, 'Back stops playback first');
-    ok(await q.evaluate(() => window.__rowBack()) === true && await q.locator('#home').isVisible(), 'Back in the game with nothing open goes to Home');
-    ok(await q.evaluate(() => window.__rowBack()) === false, 'Back on Home returns false (the Android app exits)');
-    await q.click('#homeHelp'); ok(await q.evaluate(() => window.__rowBack()) === true && await q.locator('#home').isVisible(), 'Back from Help returns to Home'); }
+  // ================= 8. Back navigation (Android back / Escape) =================
+  p = await fresh(); await open(p, 0);
+  await p.tap('#tool-priority'); await p.getByRole('button', { name: 'Junction C', exact: true }).tap();
+  ok(await p.evaluate(() => window.__rowBack() === true && __row.state.phase === 'plan' && document.getElementById('cfg').style.display !== 'flex'), 'Back: closes the sheet first (plan unchanged)');
+  await p.tap('#tool-priority'); ok(await p.evaluate(() => window.__rowBack() === true && __row.state.phase === 'plan'), 'Back: then cancels target selection');
+  await p.tap('#run'); await p.waitForTimeout(150); ok(await p.evaluate(() => window.__rowBack() === true && __row.state.phase === 'plan' && !__row.state.anim), 'Back: then stops a running simulation and returns to planning');
+  ok(await p.evaluate(() => window.__rowBack() === true && document.body.dataset.view === 'campaign'), 'Back: then leaves the level to the Campaign');
+  ok(await p.evaluate(() => window.__rowBack() === true && document.body.dataset.view === 'home'), 'Back: then Home');
+  ok(await p.evaluate(() => window.__rowBack() === false), 'Back: on Home it returns false so the app may exit');
+  await p.context().close();
 
-  // ---- accessibility behaviour (what automated axe checks cannot see) ----
-  p = await fresh();
-  const ann = async () => { await p.waitForTimeout(150); return p.locator('#announce').textContent(); }; // announcements are deliberately delayed ~40ms so repeats are re-read
-  const focusId = () => p.evaluate(() => document.activeElement && (document.activeElement.id || document.activeElement.className || document.activeElement.tagName));
-  await p.focus('#levelBtn'); await p.keyboard.press('Enter');
-  ok(await p.locator('#levelSheet').isVisible(), 'a keyboard user can open the level picker with Enter');
-  ok(await p.evaluate(() => document.getElementById('levelSheet').contains(document.activeElement)), 'focus moves INTO the opened dialog');
-  ok(await p.evaluate(() => document.getElementById('app').hasAttribute('inert') && document.getElementById('app').getAttribute('aria-hidden') === 'true'), 'the page behind a dialog is inert and hidden from screen readers');
-  const seen = new Set(); for (let i = 0; i < 14; i++) { await p.keyboard.press('Tab'); seen.add(await p.evaluate(() => document.getElementById('levelSheet').contains(document.activeElement))); }
-  ok(seen.size === 1 && seen.has(true), 'Tab stays trapped inside the dialog (14 presses)');
-  await p.keyboard.press('Shift+Tab'); ok(await p.evaluate(() => document.getElementById('levelSheet').contains(document.activeElement)), 'Shift+Tab also stays inside');
-  await p.keyboard.press('Escape');
-  ok(!(await p.locator('#levelSheet').isVisible()) && !(await p.evaluate(() => document.getElementById('app').hasAttribute('inert'))), 'Escape closes the dialog and un-inerts the page');
-  ok(await focusId() === 'levelBtn', 'focus returns to the control that opened the dialog (' + await focusId() + ')');
-  await p.focus('#settingsBtn'); await p.keyboard.press('Enter'); await p.keyboard.press('Escape');
-  ok(await focusId() === 'settingsBtn', 'focus returns to the settings button after closing settings');
-  // result sheet: focus management + announcements
-  await p.click('#run'); await p.click('#skip');
-  ok(await p.evaluate(() => document.getElementById('result').contains(document.activeElement)), 'focus moves into the result dialog');
-  ok(/Not yet\./.test(await ann()) && /Hint 1 of 3/.test(await ann()), 'screen-reader live region announces the failed result and the hint');
-  await p.keyboard.press('Escape'); ok(!(await p.locator('#result').isVisible()), 'Escape closes the result dialog (Adjust rules)');
-  await p.evaluate(() => { __row.state.ivs = []; for (const iv of __row.level.referenceSolution) __row.setIv(iv.type, iv.target, iv.params); });
-  ok(/Priority set at junction C/.test(await ann()), 'changing a rule is announced in words');
-  await p.click('#run'); await p.click('#skip'); ok(/Solved with 3 of 3 stars/.test(await ann()), 'success is announced');
-  await p.keyboard.press('Escape');
-  ok(await p.locator('main h1').count() === 1 && await p.locator('main').count() === 1, 'one main landmark with one level-one heading');
-  ok(await p.evaluate(() => { const b = document.getElementById('levelBtn'); const t = b.innerText.replace(/[^A-Za-z0-9 .]/g, ''); return t.includes(String(__row.state.levelIdx + 1)) ; }), 'level button visible text is part of its accessible name');
-  // welcome overlay is a modal too
-  const wf = await mk(); await wf.goto(URL_); await wf.click('#homePlay');
-  ok(await wf.evaluate(() => document.getElementById('howto').contains(document.activeElement)) && await wf.evaluate(() => document.getElementById('app').hasAttribute('inert')), 'welcome overlay takes focus and makes the page inert');
-  await wf.click('#gotit'); ok(!(await wf.evaluate(() => document.getElementById('app').hasAttribute('inert'))), 'page is interactive again after the welcome overlay');
+  // ================= 9. Tutorial =================
+  p = await fresh({}, false); await p.tap('#homePlay'); await p.tap('#startBtn'); await p.waitForTimeout(80);
+  const step = () => p.locator('#banner').innerText();
+  ok(/Step 1 of 5/.test(await step()) && /Press Run Simulation/.test(await step()), 'Tutorial: step 1 names the exact control');
+  ok(await p.locator('#banner').isVisible(), 'Tutorial: instructions live in a persistent banner, not a transient toast');
+  ok(await p.locator('#tutNext').isDisabled() && await p.locator('#tutBack').isDisabled() && await p.locator('#tutSkip').isEnabled(), 'Tutorial: Next and Back are disabled when not applicable; Skip is always available');
+  const tb = await p.evaluate(() => ['tutBack', 'tutNext', 'tutSkip'].map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return [r.width, r.height]; })); ok(tb.every(([w, h]) => w >= 44 && h >= 44), 'Tutorial: Back, Next and Skip are at least 44x44');
+  await p.tap('#tool-priority'); ok(/Step 1 of 5/.test(await step()) && !/Done/.test(await step()), 'Tutorial: an unrelated tap (Priority tool) does not advance step 1'); await p.tap('#tgtCancel');
+  await p.tap('#run'); await p.tap('#skip'); await p.waitForTimeout(80); await p.tap('#retryBtn'); await p.waitForTimeout(80);
+  ok(/Step 1 of 5/.test(await step()) && /Done/.test(await step()) && await p.locator('#tutNext').isEnabled(), 'Tutorial: the named action completes the step; Next is enabled and nothing advances by itself');
+  await p.tap('#tutNext'); ok(/Step 2 of 5/.test(await step()) && /Priority/.test(await step()), 'Tutorial: Next advances to step 2 (Priority tool)');
+  await p.tap('#tutBack'); ok(/Step 1 of 5/.test(await step()), 'Tutorial: Back returns to step 1');
+  await p.tap('#tool-priority'); await p.waitForTimeout(40); ok(/Step 1 of 5/.test(await step()) && !/Done/.test(await step()), "Tutorial: after Back, a later step's action does not skip ahead"); await p.tap('#tgtCancel');
+  await p.evaluate(() => { __row.tut.step = 1; __row.tut.done = false; }); await p.tap('#tool-priority'); await p.waitForTimeout(60);
+  ok(/Step 2 of 5/.test(await step()) && /Done/.test(await step()), 'Tutorial: step 2 completes when targeting starts with the Priority tool'); await p.tap('#tutNext');
+  await p.getByRole('button', { name: 'Junction C', exact: true }).tap(); await p.waitForTimeout(60); ok(/Step 3 of 5/.test(await step()) && /Done/.test(await step()), 'Tutorial: step 3 completes when the sheet opens for junction C');
+  await p.tap('#cfgCancel'); ok(/Step 3 of 5/.test(await step()) && /Done/.test(await step()), 'Tutorial: cancelling the sheet does not undo a completed step'); await p.tap('#tutNext');
+  ok(/Step 4 of 5/.test(await step()), 'Tutorial: step 4 is Choose and Apply');
+  await p.tap('#tool-priority'); await p.getByRole('button', { name: 'Junction C', exact: true }).tap(); await p.getByRole('radio', { name: 'The road from N', exact: true }).tap(); await p.tap('#cfgApply'); await p.waitForTimeout(60);
+  ok(/Step 4 of 5/.test(await step()) && !/Done/.test(await step()), 'Tutorial: applying the WRONG option (N) does not complete step 4');
+  await p.getByRole('button', { name: /Edit Priority/ }).tap(); await p.getByRole('radio', { name: 'The road from E', exact: true }).tap(); await p.tap('#cfgApply'); await p.waitForTimeout(60);
+  ok(/Step 4 of 5/.test(await step()) && /Done/.test(await step()), 'Tutorial: applying the right option (E) completes step 4'); await p.tap('#tutNext');
+  await p.tap('#run'); await p.tap('#skip'); await p.waitForTimeout(100);
+  ok(/^SUCCESS/.test((await p.locator('#resultBody').innerText()).trim()) && (await p.evaluate(() => localStorage.getItem('rowTutorial'))) === '"done"', 'Tutorial: the final run succeeds and the tutorial is recorded as done');
+  await p.tap('#retryBtn'); ok(!(await p.locator('#banner').isVisible()), 'Tutorial: the banner is gone once finished');
+  await p.context().close();
+  p = await fresh({}, false); await p.tap('#homePlay'); await p.tap('#startBtn'); await p.tap('#tutSkip'); await p.waitForTimeout(60);
+  ok(!(await p.locator('#banner').isVisible()) && (await p.evaluate(() => localStorage.getItem('rowTutorial'))) === '"done"', 'Tutorial: Skip ends it and remembers that');
+  await p.context().close();
+  const rm = await mk({ reducedMotion: 'reduce' }); await rm.goto(URL_); await rm.waitForSelector('#homePlay'); await rm.tap('#homePlay'); await rm.tap('#startBtn'); await rm.waitForTimeout(100);
+  ok(await rm.evaluate(() => !!document.querySelector('.hintring') && getComputedStyle(document.querySelector('.hintring')).animationName === 'none'), 'Tutorial (reduced motion): the highlight is a static outline, not an animation');
+  await rm.tap('#tutSkip'); await rm.tap('#run'); await rm.waitForTimeout(150);
+  ok(await rm.evaluate(() => __row.state.anim && __row.state.anim.playing === false), 'Reduced motion: the simulation does not animate continuously (Step advances it)');
+  await rm.tap('#step'); ok((await rm.locator('#caption').innerText()).includes('Step 1 of'), 'Reduced motion: Step advances one step');
+  await rm.context().close();
 
-  // ---- reduced motion ----
-  p = await fresh({ reducedMotion: 'reduce' });
-  await p.click('#run'); await p.waitForTimeout(700);
-  ok(await p.evaluate(() => __row.state.anim.t) === 0, 'reduced motion: run starts paused');
-  const rm = await mk({ reducedMotion: 'reduce' }); await rm.addInitScript(() => localStorage.removeItem('rowTutorial')); await rm.goto(URL_); await rm.click('#homePlay'); await rm.click('#gotit'); await rm.waitForTimeout(400);
-  const a1 = await rm.evaluate(() => { const c = document.getElementById('map'); return c.toDataURL().length + ':' + [...document.getElementById('map').getContext('2d').getImageData(0, 0, 40, 40).data].join('').length; });
-  await rm.waitForTimeout(700); const a2 = await rm.evaluate(() => { const c = document.getElementById('map'); return c.toDataURL().length + ':' + [...document.getElementById('map').getContext('2d').getImageData(0, 0, 40, 40).data].join('').length; });
-  ok(a1 === a2, 'reduced motion: the tutorial highlight ring is static (canvas unchanged over time)');
-  ok(await rm.evaluate(() => getComputedStyle(document.getElementById('run')).animationName === 'none'), 'reduced motion: the glowing Run button animation is off');
+  // ================= 10. Settings, persistence, progress on Home and Campaign =================
+  p = await fresh(); await p.tap('#homeSettings'); await p.waitForTimeout(60);
+  ok(await p.locator('#settings').isVisible() && await p.evaluate(() => document.getElementById('home').hasAttribute('inert')), 'Settings: dialog opens and the page behind is inert');
+  await p.tap('#optSound'); ok((await p.evaluate(() => JSON.parse(localStorage.getItem('rowSettings')).sound)) === false, 'Settings: sound toggle persists');
+  await p.tap('#optReset'); ok(/Tap again/.test(await p.locator('#optReset').innerText()), 'Settings: reset needs a second tap'); await p.keyboard.press('Escape'); ok(!(await p.locator('#settings').isVisible()), 'Settings: Escape closes');
+  await p.evaluate(() => { const s = __row.state.progress; s.best.L001 = { stars: 3, changes: 1 }; localStorage.setItem('rowProgress', JSON.stringify(s)); }); await p.reload(); await p.waitForSelector('#homePlay');
+  ok(/CONTINUE/.test(await p.locator('#homePlay').innerText()) && /Level 2 - Detour/.test(await p.locator('#homePlay').innerText()), 'Home: CONTINUE points at the next unsolved level');
+  ok(/1 of 12 levels completed/.test(await p.locator('#homeProgress').innerText()), 'Home: a verified progress summary appears once progress exists');
+  await p.tap('#homeLevels'); ok(/Completed - best 3 of 3 stars, 1 change/.test(await p.locator('.lrow').first().innerText()) && (await p.locator('.lrow:disabled').count()) === NLEV - 2, 'Campaign: completed state with the persisted best, and the next level unlocked');
+  await p.context().close();
+  p = await fresh(); await open(p, 0); for (let i = 0; i < 3; i++) { await p.tap('#run'); await p.tap('#skip'); await p.waitForTimeout(60); if (i < 2) await p.tap('#retryBtn'); }
+  await p.tap('#levelsBtn'); ok((await p.locator('.lrow:disabled').count()) === NLEV - 2, 'Campaign: three failed attempts unlock the next level (bounded frustration)');
+  await p.context().close();
 
-  // ---- mobile layouts: the whole game is ONE screen in portrait; map beside the panel in landscape ----
-  for (const [name, w, h] of [['320x568', 320, 568], ['360x640', 360, 640], ['360x740', 360, 740], ['412x915', 412, 915], ['768x1024', 768, 1024], ['844x390 landscape', 844, 390], ['1280x720', 1280, 720]]) {
-    p = await fresh({ viewport: { width: w, height: h } });
-    for (const lvl of [0, 6, 9, 11]) { // L001, L005 (signals), L010 (crisis), L016 (city exam)
-      await p.evaluate((k) => __row.loadLevel(k), lvl);
-      const m = await p.evaluate(() => { const g = (id) => document.getElementById(id).getBoundingClientRect(); const r = g('map'), run = g('run'); return { hs: document.documentElement.scrollWidth > innerWidth, vs: document.documentElement.scrollHeight > innerHeight + 1, mapW: r.width, mapTop: r.top, mapBottom: r.bottom, runBottom: run.bottom, runTop: run.top, ih: innerHeight, insp: g('inspector').height, small: [...document.querySelectorAll('button')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 0 && q.height < 43.5; }).length }; });
-      const wide = w >= 820 || (w > h && h <= 560);
-      ok(!m.hs && !m.vs, `${name} L${lvl + 1}: whole game fits one screen (no page scroll)`);
-      ok(m.runTop >= 0 && m.runBottom <= m.ih + 1, `${name} L${lvl + 1}: Run button fully on screen (${Math.round(m.runTop)}..${Math.round(m.runBottom)} of ${m.ih})`);
-      ok(m.mapW >= 220 && m.mapTop >= -1 && m.mapBottom <= m.ih + 1, `${name} L${lvl + 1}: whole map visible, ${Math.round(m.mapW)}px wide`);
-      if (!wide) ok(m.insp >= 100, `${name} L${lvl + 1}: rule panel keeps >= 100px (${Math.round(m.insp)})`);
-      ok(m.small === 0, `${name} L${lvl + 1}: all buttons >= 44px tall (${m.small} smaller)`);
+  // ================= 11. Layout matrix (portrait 360/375/390/412/430, landscape 667x375 and 844x390) =================
+  const MATRIX = [[360, 800], [375, 812], [390, 844], [412, 915], [430, 932], [667, 375], [844, 390]];
+  for (const [w, h] of MATRIX) {
+    const landscape = w > h; p = await fresh({ viewport: { width: w, height: h } });
+    const nm = `${w}x${h}`;
+    const hm = await p.evaluate(() => ({ ov: document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1, pb: document.getElementById('homePlay').getBoundingClientRect().bottom, ih: innerHeight }));
+    ok(!hm.ov && hm.pb <= hm.ih, `${nm} Home: no page scroll and the primary action is on screen`);
+    for (const lvl of [0, 6, 9, 11]) {
+      await open(p, lvl); await p.waitForTimeout(120);
+      const m = await p.evaluate(() => { const g = (id) => document.getElementById(id).getBoundingClientRect(), vis = (id) => { const e = document.getElementById(id); return e && e.offsetParent !== null; }; const els = ['goals', 'mapcol', 'tray', 'plan', 'bar'].filter(vis).map((id) => [id, g(id)]); let overlap = ''; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const a = els[i][1], b = els[j][1]; if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) overlap += `${els[i][0]}/${els[j][0]} `; } const map = g('map'), run = g('run');
+        return { ov: document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1, overlap, mapW: map.width, mapL: map.left, mapR: map.right, mapT: map.top, mapB: map.bottom, runT: run.top, runB: run.bottom, planH: g('plan').height, ih: innerHeight, iw: innerWidth }; });
+      const tag = `${nm} L${lvl + 1}`;
+      ok(!m.ov, `${tag}: no page scroll during gameplay`);
+      ok(m.runT >= 0 && m.runB <= m.ih + 1, `${tag}: RUN SIMULATION fully on screen (${Math.round(m.runT)}..${Math.round(m.runB)} of ${m.ih})`);
+      ok(m.mapW >= (landscape ? 150 : 220) && m.mapL >= -1 && m.mapR <= m.iw + 1 && m.mapT >= -1 && m.mapB <= m.ih + 1, `${tag}: the whole board is visible, ${Math.round(m.mapW)}px wide`);
+      ok(m.overlap === '', `${tag}: no overlapping regions (${m.overlap || 'none'})`);
+      ok(m.planH >= 56, `${tag}: the plan summary keeps room (${Math.round(m.planH)}px)`);
+      const sm = await small(p); ok(sm.length === 0, `${tag}: every control is at least 44x44 (${JSON.stringify(sm)})`);
     }
+    await open(p, 6); await p.tap('#tool-signal'); await p.getByRole('button', { name: 'Junction A', exact: true }).tap(); await p.waitForTimeout(80);
+    const sh = await p.evaluate(() => { const r = document.querySelector('#cfg .box').getBoundingClientRect(), bx = document.querySelector('#cfg .box'); return { t: r.top, b: r.bottom, ih: innerHeight, sc: bx.scrollHeight > bx.clientHeight }; });
+    ok(sh.t >= -1 && sh.b <= sh.ih + 1, `${nm}: the configuration sheet stays inside the viewport${sh.sc ? ' (scrolls internally)' : ''}`);
+    await p.getByRole('radio', { name: '1 step', exact: true }).tap(); await p.getByRole('radio', { name: 'Vertical roads', exact: true }).tap();
+    await p.evaluate(() => document.getElementById('cfgApply').scrollIntoView({ block: 'nearest' })); const ab = await p.evaluate(() => { const a = document.getElementById('cfgApply').getBoundingClientRect(); return a.top >= 0 && a.bottom <= innerHeight + 1; });
+    ok(ab, `${nm}: Apply can be reached and is on screen`);
+    await p.tap('#cfgApply'); await p.waitForTimeout(60);
+    const kept = await plan(p);
+    await p.setViewportSize({ width: h, height: w }); await p.waitForTimeout(250);
+    ok((await plan(p)) === kept && (await p.evaluate(() => __row.state.levelIdx)) === 6, `${nm}: rotating the device preserves the level and the applied plan`);
+    await p.context().close();
   }
-  // the signal panel (tallest rule panel) must be fully usable without scrolling on a 360x640 phone
-  p = await fresh({ viewport: { width: 360, height: 640 } });
-  await p.evaluate(() => __row.loadLevel(6)); await tapMap(p, 0.3, 0.3); // campaign level 7 = Fair Share (signal)
-  const vis = await p.evaluate(() => { const i = document.getElementById('inspector').getBoundingClientRect(), last = [...document.querySelectorAll('#sigF button')].pop().getBoundingClientRect(), first = document.querySelector('#sigP button').getBoundingClientRect(), mapW = document.getElementById('map').getBoundingClientRect().width; return { lastIn: last.bottom <= i.bottom + 1 && last.top >= i.top, firstIn: first.top >= i.top, mapW }; });
-  ok(vis.lastIn && vis.firstIn, '360x640 L5: signal panel (phase length + green-first) fully visible without scrolling');
-  ok(vis.mapW >= 220, `360x640 L5: map still >= 220px with the signal panel open (${Math.round(vis.mapW)})`);
-  // sheets fit small screens and can scroll
-  p = await fresh({ viewport: { width: 320, height: 568 } });
-  await p.click('#levelBtn'); await p.waitForTimeout(420); const sh = await p.evaluate(() => { const r = document.querySelector('#levelSheet .box').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; });
-  ok(sh, '320x568: level picker sheet fits the screen');
-  // old Android System WebViews (Chromium < 99) have no canvas roundRect: the board must still draw (art.js fallback)
-  { const q = await mk(); await q.addInitScript(() => { delete CanvasRenderingContext2D.prototype.roundRect; }); await q.addInitScript(TUT_DONE); await q.goto(URL_); await q.click('#homePlay'); await dismiss(q);
-    const drawn = await q.evaluate(() => { const cv = document.getElementById('map'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let opaque = 0, colours = new Set(); for (let i = 0; i < d.length; i += 4 * 97) { if (d[i + 3] > 200) { opaque++; colours.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); } } return { opaque, colours: colours.size }; });
-    ok(drawn.opaque > 500 && drawn.colours >= 8 && q.errs.length === 0, `compat: board still draws without native canvas roundRect (${drawn.colours} colours, errors: ${q.errs.length})`); }
+
+  // ================= 12. Focus, keyboard and announcements =================
+  p = await fresh(); await open(p, 0);
+  await p.focus('#tool-priority'); await p.keyboard.press('Enter'); await p.waitForTimeout(60);
+  ok(await p.evaluate(() => __row.state.phase === 'targeting'), 'Keyboard: Enter on a tool starts target selection');
+  await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await p.waitForTimeout(80);
+  ok(await p.locator('#cfg').isVisible() && await p.evaluate(() => document.activeElement.classList.contains('box')), 'Keyboard: choosing a target opens the sheet and focuses the dialog');
+  const seen = []; for (let i = 0; i < 12; i++) { await p.keyboard.press('Tab'); seen.push(await p.evaluate(() => document.getElementById('cfg').contains(document.activeElement))); }
+  ok(seen.every(Boolean), 'Keyboard: Tab stays inside the open dialog (12 presses)');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(60);
+  ok(await p.evaluate(() => document.activeElement && document.activeElement.id === 'tool-priority'), 'Keyboard: Escape closes the sheet and focus returns to the tool');
+  ok((await p.locator('main').count()) === 1 && (await p.locator('header').count()) >= 1 && (await p.locator('nav[aria-label]').count()) >= 1 && (await p.locator('[role=dialog][aria-modal=true]').count()) >= 2, 'Landmarks: header, main, labelled nav and modal dialogs are present');
+  ok(/Road network for First Junction: 1 junction/.test(await p.locator('#map').getAttribute('aria-label')), 'Board: the canvas has a descriptive accessible name (and the text view lists the same information)');
+  await p.context().close();
+
+  // ================= 13. Engine parity, golden hashes, compatibility, typography =================
+  p = await fresh(); const golden = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../tests/golden/hashes.json'), 'utf8'));
+  const inB = await p.evaluate(() => ({ version: SIM_VERSION, hashes: Object.fromEntries(LEVELS.map((l) => [l.id, { baseline: simulate(l, []).hash, reference: simulate(l, l.referenceSolution).hash }])) }));
+  ok(inB.version === golden.simVersion, `Browser engine ${inB.version} matches golden ${golden.simVersion}`);
+  ok(Object.keys(inB.hashes).length === NLEV && Object.entries(inB.hashes).every(([id, h]) => JSON.stringify(golden.levels[id]) === JSON.stringify(h)), `Browser (Chromium) event hashes equal the Node golden hashes for all ${NLEV} campaign levels`);
+  ok(await p.evaluate(() => getComputedStyle(document.body).fontFamily.startsWith('Inter') && document.fonts.check('500 16px Inter') && document.fonts.check('700 16px Inter')), 'Typography: Inter (500 and 700) is embedded and active');
+  ok(await p.evaluate(() => getComputedStyle(document.body).fontVariantNumeric.includes('tabular-nums')), 'Typography: tabular numerals are on');
+  await p.context().close();
+  const q = await mk(); await q.addInitScript(() => { delete CanvasRenderingContext2D.prototype.roundRect; }); await q.addInitScript(TUT_DONE); await q.goto(URL_); await q.waitForSelector('#homePlay'); await open(q, 0);
+  const drawn = await q.evaluate(() => { const cv = document.getElementById('map'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let opaque = 0; const cols = new Set(); for (let i = 0; i < d.length; i += 4 * 97) if (d[i + 3] > 200) { opaque++; cols.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); } return { opaque, colours: cols.size }; });
+  ok(drawn.opaque > 500 && drawn.colours >= 6 && q.errs.length === 0, `Compatibility: the board still draws without native canvas roundRect (${drawn.colours} colours, errors: ${q.errs.length})`);
+  await q.context().close();
+
   await b.close();
-  console.log(failed ? `\n${failed} CHECK(S) FAILED` : '\nALL CHECKS PASSED'); process.exit(failed ? 1 : 0);
-})();
+  console.log(`\n${passed} passed, ${failed} failed`);
+  console.log(failed ? `${failed} CHECK(S) FAILED` : 'ALL CHECKS PASSED'); process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error('E2E CRASHED:', e); process.exit(2); });

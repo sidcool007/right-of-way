@@ -39,7 +39,7 @@ const server = http.createServer((req, res) => {
   await ctx.setOffline(true); await p.reload();
   ok((await p.title()) === 'RIGHT OF WAY' && await p.locator('#homePlay').isVisible(), 'offline repeat launch renders the app');
   await p.click('#homePlay'); await p.click('#startBtn').catch(() => {}); await p.click('#run'); await p.click('#skip');
-  ok(/Not yet|Solved/.test(await p.locator('#result').innerText()), 'a level runs fully offline');
+  ok(/PLAN FAILED|SUCCESS/.test(await p.locator('#resultBody').innerText()), 'a level runs fully offline');
   const nav = await ctx.newPage(); await nav.goto(base + 'index.html').catch(() => {}); ok((await nav.title()) === 'RIGHT OF WAY', 'a brand-new tab opened offline also launches from cache'); await nav.close();
 
   // 3. deploy a new build: new cache, old cache deleted, one coherent version

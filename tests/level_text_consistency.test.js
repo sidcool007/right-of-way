@@ -52,8 +52,8 @@ test('L001 First Junction: premise, objectives, reference solution, tutorial tar
   const carApproach = new Set(cars.map((c) => `s${c.origin}`)); assert.ok(carApproach.has(ref.params.approach), `priority goes to ${ref.params.approach}, a commuter approach (${[...carApproach]})`);
   assert.equal(evaluateObjectives(l, simulate(l, l.referenceSolution)).valid, true);
   // tutorial: the hard-coded accepted approaches must be exactly the commuter approaches
-  const app = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8'), m = /data\.params\.approach === '(\w+)' \|\| data\.params\.approach === '(\w+)'/.exec(app);
+  const app = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8'), m = /\['(\w+)', '(\w+)'\]\.includes\(d\.params\.approach\)/.exec(app);
   assert.ok(m, 'tutorial acceptance rule found in web/app.js'); assert.deepEqual([m[1], m[2]].sort(), [...carApproach].sort(), 'tutorial accepts exactly the commuter approaches');
-  assert.match(app, /commuter cars were late: the buses win/i, 'tutorial text states the same premise');
+  assert.match(app, /Buses win crossings by default, so priority for the commuter road helps/i, 'tutorial text states the same premise');
   assert.match(l.scenario, /commuter/i); assert.match(l.scenario, /buses/i);
 });

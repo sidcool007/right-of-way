@@ -11,7 +11,7 @@ const pkg = JSON.parse(read('package.json'));
 export const coreBundle = `${core}\nconst LEVELS = ${JSON.stringify(levels)};\nconst APP_VERSION = ${JSON.stringify(pkg.version)};`;
 const bundle = `${coreBundle}\n// ---- art.js\n${read('web/art.js')}\n// ---- app.js\n${read('web/app.js')}`;
 // Fonts (SIL OFL 1.1, see web/fonts/OFL-*.txt) are embedded as base64 so the game needs no network and no external requests.
-const FONTS = [['Fredoka', 600, 'Fredoka-600'], ['Fredoka', 700, 'Fredoka-700'], ['Nunito', 600, 'Nunito-600'], ['Nunito', 800, 'Nunito-800']];
+const FONTS = [['Inter', 500, 'Inter-500'], ['Inter', 700, 'Inter-700']];
 const fontCss = FONTS.map(([fam, w, f]) => `@font-face{font-family:'${fam}';font-weight:${w};font-style:normal;font-display:swap;src:url(data:font/woff2;base64,${readFileSync(new URL(`web/fonts/${f}.woff2`, root)).toString('base64')}) format('woff2')}`).join('\n');
 if (/<\/script>/i.test(bundle)) throw new Error('bundle contains </script>');
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {

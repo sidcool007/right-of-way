@@ -16,12 +16,12 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m);
   ok(startup <= BUDGET.startupMs, `startup ${startup} ms <= ${BUDGET.startupMs} ms`);
   await p.click('#homePlay'); await p.click('#startBtn');
   // frame times while animating the busiest board (L016 with its solution), x3 runs
-  await p.evaluate(() => __row.loadLevel(11)); await p.evaluate(() => { for (const iv of __row.level.referenceSolution) __row.setIv(iv.type, iv.target, iv.params); });
+  await p.evaluate(() => { __row.loadLevel(11); __row.state.ivs = JSON.parse(JSON.stringify(__row.level.referenceSolution)); __row.showView('game'); });
   const frames = [];
   for (let run = -1; run < 3; run++) { // run -1 is an unmeasured warm-up (JIT, font and layer caches), as in any frame-time benchmark
     await p.evaluate(() => { window.__ft = []; let last = performance.now(); const f = (t) => { window.__ft.push(t - last); last = t; if (window.__ftOn) requestAnimationFrame(f); }; window.__ftOn = true; requestAnimationFrame(f); });
-    await p.click('#run'); await p.waitForFunction(() => !__row.state.anim || __row.state.anim.finished || (document.getElementById('result').style.display === 'flex'), null, { timeout: 60000, polling: 100 }); // not per-frame polling: the observer must not add work to the frames being measured
-    const got = await p.evaluate(() => { window.__ftOn = false; return window.__ft.slice(2); }); if (run >= 0) frames.push(...got); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    await p.click('#run'); await p.waitForFunction(() => !__row.state.anim || __row.state.anim.finished || (document.body.dataset.view === 'result'), null, { timeout: 60000, polling: 100 }); // not per-frame polling: the observer must not add work to the frames being measured
+    const got = await p.evaluate(() => { window.__ftOn = false; return window.__ft.slice(2); }); if (run >= 0) frames.push(...got); await p.click('#retryBtn'); await p.waitForTimeout(100);
   }
   const sorted = frames.slice().sort((x, y) => x - y), p50 = sorted[Math.floor(sorted.length * 0.5)], p95 = sorted[Math.floor(sorted.length * 0.95)], mx = sorted[sorted.length - 1];
   console.log(`  animation frame time at 4x throttle over ${frames.length} frames: p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, max ${mx.toFixed(1)} ms`);
@@ -33,13 +33,13 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m);
   const drawMs = await p.evaluate(() => { const t = performance.now(); for (let i = 0; i < 200; i++) __row.draw(); return (performance.now() - t) / 200; });
   console.log(`  draw() cost on the six-junction board at 4x throttle: ${drawMs.toFixed(2)} ms per frame`);
   ok(drawMs <= 8, `draw() ${drawMs.toFixed(2)} ms <= 8 ms (half a 60 fps frame, leaving headroom for compositing)`);
-  await p.click('#skip'); await p.keyboard.press('Escape');
+  await p.click('#skip'); await p.click('#retryBtn');
   // long session: many level restarts and full runs, heap must stay flat
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   const heap = async () => { await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage'); return p.evaluate(() => performance.memory.usedJSHeapSize / 1048576); };
-  for (let i = 0; i < 10; i++) { await p.evaluate((k) => __row.loadLevel(k % 12), i); await p.click('#run'); await p.click('#skip'); await p.keyboard.press('Escape'); }
+  for (let i = 0; i < 10; i++) { await p.evaluate((k) => __row.loadLevel(k % 12), i); await p.click('#run'); await p.click('#skip'); await p.click('#retryBtn'); }
   const h0 = await heap();
-  for (let i = 0; i < BUDGET.restarts; i++) { await p.evaluate((k) => __row.loadLevel(k % 12), i); await p.click('#run'); await p.click('#skip'); await p.keyboard.press('Escape'); }
+  for (let i = 0; i < BUDGET.restarts; i++) { await p.evaluate((k) => __row.loadLevel(k % 12), i); await p.click('#run'); await p.click('#skip'); await p.click('#retryBtn'); }
   const h1 = await heap();
   console.log(`  JS heap after ${BUDGET.restarts} restart+run cycles: ${h0.toFixed(1)} MB -> ${h1.toFixed(1)} MB (growth ${(h1 - h0).toFixed(1)} MB)`);
   ok(h1 - h0 <= BUDGET.heapGrowthMB, `heap growth ${(h1 - h0).toFixed(1)} MB <= ${BUDGET.heapGrowthMB} MB across ${BUDGET.restarts} cycles`);
