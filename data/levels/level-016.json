@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "L016",
-  "chapter": "C2",
+  "chapter": "C4",
   "title": "City Exam",
   "scenario": "Rush hour across the whole city with an ambulance in the middle of it. Every lever is available and three changes are allowed - the best answers use two.",
   "learningOutcome": "Chapter exam: choose a reroute, then the right second lever (road, priority or signal) for what it leaves behind.",
@@ -1530,6 +1530,18 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "C4",
+    "chapterName": "Traffic crisis",
+    "position": 12,
+    "introduces": [],
+    "prerequisites": [
+      "L014",
+      "L015"
+    ],
+    "objective": "Get the ambulance home by step 10 and everyone home by step 13, using up to three changes.",
+    "commonFailure": "Re-routing traffic without checking what the new routes leave behind: the conflict reappears at another junction."
+  },
   "hints": [
     "The ambulance and several others queue on the narrow road A-B.",
     "Re-route the vehicles that use it, then check what the re-route leaves behind: a second lever tidies the rest.",

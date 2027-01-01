@@ -16,7 +16,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m);
   ok(startup <= BUDGET.startupMs, `startup ${startup} ms <= ${BUDGET.startupMs} ms`);
   await p.click('#homePlay'); await p.click('#startBtn');
   // frame times while animating the busiest board (L016 with its solution), x3 runs
-  await p.evaluate(() => __row.loadLevel(15)); await p.evaluate(() => { for (const iv of __row.level.referenceSolution) __row.setIv(iv.type, iv.target, iv.params); });
+  await p.evaluate(() => __row.loadLevel(11)); await p.evaluate(() => { for (const iv of __row.level.referenceSolution) __row.setIv(iv.type, iv.target, iv.params); });
   const frames = [];
   for (let run = -1; run < 3; run++) { // run -1 is an unmeasured warm-up (JIT, font and layer caches), as in any frame-time benchmark
     await p.evaluate(() => { window.__ft = []; let last = performance.now(); const f = (t) => { window.__ft.push(t - last); last = t; if (window.__ftOn) requestAnimationFrame(f); }; window.__ftOn = true; requestAnimationFrame(f); });
@@ -37,9 +37,9 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m);
   // long session: many level restarts and full runs, heap must stay flat
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   const heap = async () => { await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage'); return p.evaluate(() => performance.memory.usedJSHeapSize / 1048576); };
-  for (let i = 0; i < 10; i++) { await p.evaluate((k) => __row.loadLevel(k % 16), i); await p.click('#run'); await p.click('#skip'); await p.keyboard.press('Escape'); }
+  for (let i = 0; i < 10; i++) { await p.evaluate((k) => __row.loadLevel(k % 12), i); await p.click('#run'); await p.click('#skip'); await p.keyboard.press('Escape'); }
   const h0 = await heap();
-  for (let i = 0; i < BUDGET.restarts; i++) { await p.evaluate((k) => __row.loadLevel(k % 16), i); await p.click('#run'); await p.click('#skip'); await p.keyboard.press('Escape'); }
+  for (let i = 0; i < BUDGET.restarts; i++) { await p.evaluate((k) => __row.loadLevel(k % 12), i); await p.click('#run'); await p.click('#skip'); await p.keyboard.press('Escape'); }
   const h1 = await heap();
   console.log(`  JS heap after ${BUDGET.restarts} restart+run cycles: ${h0.toFixed(1)} MB -> ${h1.toFixed(1)} MB (growth ${(h1 - h0).toFixed(1)} MB)`);
   ok(h1 - h0 <= BUDGET.heapGrowthMB, `heap growth ${(h1 - h0).toFixed(1)} MB <= ${BUDGET.heapGrowthMB} MB across ${BUDGET.restarts} cycles`);

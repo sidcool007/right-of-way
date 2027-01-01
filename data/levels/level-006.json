@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "L006",
-  "chapter": "C1",
+  "chapter": "C3",
   "title": "Long Green",
   "scenario": "Two streams share the southern crossing. Switching the signal every step or two keeps cutting both streams short - a longer green lets each platoon clear in one go.",
   "learningOutcome": "Phase length matters: a long green lets a platoon clear; short phases fragment it.",
@@ -1048,6 +1048,19 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "C3",
+    "chapterName": "Control mastery",
+    "position": 8,
+    "introduces": [
+      "signal_timing"
+    ],
+    "prerequisites": [
+      "L005"
+    ],
+    "objective": "Get everyone home by step 8 by choosing how long each signal phase lasts.",
+    "commonFailure": "A signal that switches too often: each stream is a platoon that needs several steps to clear."
+  },
   "hints": [
     "A signal can make things worse if it switches too often.",
     "Look at the southern crossing: each stream is a platoon that needs several steps to clear.",

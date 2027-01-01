@@ -3,7 +3,7 @@
 const { chromium } = require('playwright'); const path = require('path');
 const URL_ = 'file://' + path.resolve(__dirname, '../web/index.html');
 let failed = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed++; };
-const NLEV = require('fs').readdirSync(path.resolve(__dirname, '../data/levels')).filter((f) => f.endsWith('.json')).length;
+const NLEV = require('fs').readdirSync(path.resolve(__dirname, '../data/levels')).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(require('fs').readFileSync(path.resolve(__dirname, '../data/levels', f), 'utf8'))).filter((l) => l.campaign.position !== null).length; // campaign levels only (held-back levels are not in the game)
 const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } catch (e) {} };
 (async () => {
   const b = await chromium.launch();
@@ -46,7 +46,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   ok((await disabledLevels(p)) === NLEV - 3, 'three failed attempts unlock the next level');
   // ---- level picker + briefing with real taps ----
   await p.click('#levelBtn'); await p.getByRole('button', { name: /Level 3/ }).click();
-  ok(await p.locator('#briefing').isVisible() && /Crossroads/.test(await p.locator('#briefing').innerText()), 'picking a level shows its briefing');
+  ok(await p.locator('#briefing').isVisible() && /Sirens/.test(await p.locator('#briefing').innerText()), 'picking a level shows its briefing');
   await p.click('#startBtn');
   await p.click('#goals'); ok(await p.locator('#briefing').isVisible(), 'tapping the goals bar re-opens the briefing');
   await p.click('#startBtn');
@@ -67,7 +67,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   const golden = JSON.parse(require('fs').readFileSync(path.resolve(__dirname, '../tests/golden/hashes.json'), 'utf8'));
   const inBrowser = await p.evaluate(() => ({ version: SIM_VERSION, hashes: Object.fromEntries(LEVELS.map((l) => [l.id, { baseline: simulate(l, []).hash, reference: simulate(l, l.referenceSolution).hash }])) }));
   ok(inBrowser.version === golden.simVersion, `browser engine version ${inBrowser.version} matches golden ${golden.simVersion}`);
-  ok(JSON.stringify(inBrowser.hashes) === JSON.stringify(golden.levels), 'browser (Chromium) event hashes equal Node golden hashes for every level (baseline + reference)');
+  ok(Object.keys(inBrowser.hashes).length === NLEV && Object.entries(inBrowser.hashes).every(([id, h]) => JSON.stringify(golden.levels[id]) === JSON.stringify(h)), `browser (Chromium) event hashes equal Node golden hashes for every campaign level (${NLEV}; baseline + reference)`);
 
   // ---- hint ladder escalates with each failed attempt (and stays on the last rung) ----
   p = await fresh();
@@ -194,7 +194,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   // ---- mobile layouts: the whole game is ONE screen in portrait; map beside the panel in landscape ----
   for (const [name, w, h] of [['320x568', 320, 568], ['360x640', 360, 640], ['360x740', 360, 740], ['412x915', 412, 915], ['768x1024', 768, 1024], ['844x390 landscape', 844, 390], ['1280x720', 1280, 720]]) {
     p = await fresh({ viewport: { width: w, height: h } });
-    for (const lvl of [0, 4, 9, 15]) {
+    for (const lvl of [0, 6, 9, 11]) { // L001, L005 (signals), L010 (crisis), L016 (city exam)
       await p.evaluate((k) => __row.loadLevel(k), lvl);
       const m = await p.evaluate(() => { const g = (id) => document.getElementById(id).getBoundingClientRect(); const r = g('map'), run = g('run'); return { hs: document.documentElement.scrollWidth > innerWidth, vs: document.documentElement.scrollHeight > innerHeight + 1, mapW: r.width, mapTop: r.top, mapBottom: r.bottom, runBottom: run.bottom, runTop: run.top, ih: innerHeight, insp: g('inspector').height, small: [...document.querySelectorAll('button')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 0 && q.height < 43.5; }).length }; });
       const wide = w >= 820 || (w > h && h <= 560);
@@ -207,7 +207,7 @@ const TUT_DONE = () => { try { localStorage.setItem('rowTutorial', '"done"'); } 
   }
   // the signal panel (tallest rule panel) must be fully usable without scrolling on a 360x640 phone
   p = await fresh({ viewport: { width: 360, height: 640 } });
-  await p.evaluate(() => __row.loadLevel(4)); await tapMap(p, 0.3, 0.3); // level 5 = Fair Share (signal)
+  await p.evaluate(() => __row.loadLevel(6)); await tapMap(p, 0.3, 0.3); // campaign level 7 = Fair Share (signal)
   const vis = await p.evaluate(() => { const i = document.getElementById('inspector').getBoundingClientRect(), last = [...document.querySelectorAll('#sigF button')].pop().getBoundingClientRect(), first = document.querySelector('#sigP button').getBoundingClientRect(), mapW = document.getElementById('map').getBoundingClientRect().width; return { lastIn: last.bottom <= i.bottom + 1 && last.top >= i.top, firstIn: first.top >= i.top, mapW }; });
   ok(vis.lastIn && vis.firstIn, '360x640 L5: signal panel (phase length + green-first) fully visible without scrolling');
   ok(vis.mapW >= 220, `360x640 L5: map still >= 220px with the signal panel open (${Math.round(vis.mapW)})`);

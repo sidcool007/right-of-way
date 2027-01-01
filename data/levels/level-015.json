@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "L015",
-  "chapter": "C2",
+  "chapter": "C4",
   "title": "Cross-Town Run",
   "scenario": "An ambulance crosses the city from the west to the north while buses and cars jam the middle. It will win every junction - but only if you clear a road for it.",
   "learningOutcome": "Combine the ambulance rule with network thinking: close the roads that put its route behind a queue.",
@@ -1514,6 +1514,18 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "C4",
+    "chapterName": "Traffic crisis",
+    "position": 11,
+    "introduces": [],
+    "prerequisites": [
+      "L010",
+      "L011"
+    ],
+    "objective": "Get the ambulance home by step 8 and everyone home by step 13 by clearing the road it queues on.",
+    "commonFailure": "Closing roads in the wrong direction, so the ambulance route still passes the crowded road."
+  },
   "hints": [
     "Read the wait reasons: the ambulance is held up by a full road, not by another vehicle.",
     "Several vehicles share the narrow road A-B; close roads so some of them - including the ambulance - plan another way.",

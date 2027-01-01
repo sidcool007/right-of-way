@@ -1492,6 +1492,19 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "C2",
+    "chapterName": "Network thinking",
+    "position": 6,
+    "introduces": [
+      "multi_change"
+    ],
+    "prerequisites": [
+      "L011"
+    ],
+    "objective": "Get all six vehicles home by step 9 with two coordinated priority changes.",
+    "commonFailure": "Fixing only the first junction: the conflict simply moves to the next one downstream."
+  },
   "hints": [
     "More than one junction is costing steps - the wait list names them.",
     "Fix one fight, run again, and see which fight remains: each change can move a conflict to the next junction.",

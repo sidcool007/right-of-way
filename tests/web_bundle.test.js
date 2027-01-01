@@ -6,12 +6,15 @@ import { coreBundle } from '../tools/build-web.mjs';
 import { simulate } from '../src/core/simulation.js';
 
 const dir = new URL('../data/levels/', import.meta.url);
-const levels = readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(new URL(f, dir))));
+const allLevels = readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(new URL(f, dir))));
+// the game ships only the 12-level campaign, in campaign order; held-back levels stay in data/levels
+const levels = allLevels.filter((l) => l.campaign.position !== null).sort((a, b) => a.campaign.position - b.campaign.position);
 
-test('browser bundle runs the same engine: identical event hashes on every level, with and without interventions', () => {
+test('browser bundle runs the same engine: identical event hashes on every campaign level, with and without interventions', () => {
   const ctx = vm.createContext({});
   vm.runInContext(`${coreBundle}\nthis.simulate = simulate; this.LEVELS = LEVELS;`, ctx);
-  assert.equal(ctx.LEVELS.length, levels.length);
+  assert.equal(JSON.stringify(ctx.LEVELS.map((l) => l.id)), JSON.stringify(levels.map((l) => l.id)), 'the bundle contains exactly the campaign levels, in campaign order (held-back levels are excluded)');
+  assert.equal(ctx.LEVELS.length, 12);
   for (const l of levels) {
     assert.equal(ctx.simulate(l, []).hash, simulate(l, []).hash, `${l.id} baseline`);
     assert.equal(ctx.simulate(l, l.referenceSolution).hash, simulate(l, l.referenceSolution).hash, `${l.id} reference`);

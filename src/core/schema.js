@@ -7,6 +7,9 @@ import { OBJECTIVE_TYPES } from './objectives.js';
 
 export const SCHEMA_VERSION = 1;
 export const INTERVENTION_TYPES = ['one_way', 'priority', 'signal'];
+/** Teachable mechanics a level may introduce (at most one) or rely on. Order is documentation only. */
+export const MECHANICS = ['priority', 'one_way', 'emergency', 'big_map', 'multi_change', 'signal', 'signal_timing', 'signal_coordination'];
+export const CHAPTER_IDS = ['C1', 'C2', 'C3', 'C4', 'X'];
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const isInt = Number.isInteger;
@@ -15,7 +18,7 @@ const isId = (x) => typeof x === 'string' && /^[A-Za-z0-9_.:-]{1,48}$/.test(x);
 const isMoveId = (x) => typeof x === 'string' && /^[A-Za-z0-9_.:>-]{1,64}$/.test(x); // movement ids look like "C:N>E"
 
 const KEYS = {
-  level: ['schemaVersion', 'id', 'chapter', 'title', 'scenario', 'learningOutcome', 'difficulty', 'hints', 'nodes', 'segments', 'intersections', 'layout', 'vehicles', 'interventions', 'objectives', 'maxSteps', 'referenceSolution', 'requiresIntervention', 'starvationLimit'],
+  level: ['schemaVersion', 'id', 'chapter', 'campaign', 'title', 'scenario', 'learningOutcome', 'difficulty', 'hints', 'nodes', 'segments', 'intersections', 'layout', 'vehicles', 'interventions', 'objectives', 'maxSteps', 'referenceSolution', 'requiresIntervention', 'starvationLimit'],
   node: ['id', 'kind'],
   segment: ['id', 'a', 'b', 'capacity', 'duration', 'allowed'],
   intersection: ['id', 'movements', 'conflicts', 'signalGroups'],
@@ -41,6 +44,19 @@ export function schemaIssues(level) {
   if (level.schemaVersion !== SCHEMA_VERSION) bad('/schemaVersion', level.schemaVersion, `Unsupported or missing schemaVersion; this build reads version ${SCHEMA_VERSION}.`);
   if (!isId(level.id)) bad('/id', level.id, 'Level id must be a short identifier (letters, digits, _ . : -).');
   for (const f of ['title', 'scenario', 'learningOutcome', 'chapter']) if (!isStr(level[f])) bad(`/${f}`, level[f], `"${f}" must be a non-empty string.`);
+  if (!isObj(level.campaign)) bad('/campaign', level.campaign, 'campaign must be an object { chapterId, chapterName, position, introduces, prerequisites, objective, commonFailure }.');
+  else {
+    const c = level.campaign; unknownKeys(c, ['chapterId', 'chapterName', 'position', 'introduces', 'prerequisites', 'objective', 'commonFailure'], '/campaign');
+    if (!CHAPTER_IDS.includes(c.chapterId)) bad('/campaign/chapterId', c.chapterId, `chapterId must be one of ${CHAPTER_IDS.join(', ')} (X = held back from the campaign).`);
+    else if (c.chapterId !== level.chapter) bad('/campaign/chapterId', c.chapterId, 'chapterId must equal the level chapter.');
+    if (!isStr(c.chapterName)) bad('/campaign/chapterName', c.chapterName, '"chapterName" must be a non-empty string.');
+    if (c.position !== null && (!isInt(c.position) || c.position < 1 || c.position > 12)) bad('/campaign/position', c.position, 'position must be an integer 1-12, or null for a held-back level.');
+    else if ((c.position === null) !== (c.chapterId === 'X')) bad('/campaign/position', c.position, 'position must be null exactly when the chapter is X (held back).');
+    if (!Array.isArray(c.introduces) || c.introduces.length > 1 || !c.introduces.every((m) => MECHANICS.includes(m))) bad('/campaign/introduces', c.introduces, `introduces must be an array of at most ONE mechanic from: ${MECHANICS.join(', ')}.`);
+    if (!Array.isArray(c.prerequisites) || !c.prerequisites.every(isId)) bad('/campaign/prerequisites', c.prerequisites, 'prerequisites must be an array of level ids.');
+    for (const f of ['objective', 'commonFailure']) if (!isStr(c[f])) bad(`/campaign/${f}`, c[f], `"${f}" must be a non-empty string.`);
+    if (isStr(c.objective) && (/[.!?]\s+[A-Z]/.test(c.objective) || c.objective.length > 160)) bad('/campaign/objective', c.objective, 'objective must be ONE sentence of at most 160 characters.');
+  }
   if (!Array.isArray(level.hints) || level.hints.length !== 3 || !level.hints.every(isStr)) bad('/hints', level.hints, 'hints must be a ladder of exactly three non-empty strings (general principle, where to look, near-explicit approach).');
   if (!isInt(level.difficulty) || level.difficulty < 1 || level.difficulty > 10) bad('/difficulty', level.difficulty, 'difficulty must be an integer 1-10.');
   if (!isInt(level.maxSteps) || level.maxSteps < 1 || level.maxSteps > 10000) bad('/maxSteps', level.maxSteps, 'maxSteps must be an integer 1-10000 (every level needs a defined terminal outcome).');

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "L009",
-  "chapter": "C1",
+  "chapter": "X",
   "title": "Rush Hour",
   "scenario": "Two bottleneck roads clog at rush hour. Re-route some traffic, then settle the junction fight that creates.",
   "learningOutcome": "Combine a reroute with a priority change: fixing one problem can create another.",
@@ -1054,6 +1054,15 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "X",
+    "chapterName": "Held back",
+    "position": null,
+    "introduces": [],
+    "prerequisites": [],
+    "objective": "Get all six vehicles home by step 11 using up to two changes.",
+    "commonFailure": "Re-routing one stream without settling the junction fight that the re-route creates."
+  },
   "hints": [
     "Fixing a jam can create a new fight further on.",
     "Use the vehicle chips to compare routes before and after a change.",

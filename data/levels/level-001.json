@@ -361,6 +361,17 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "C1",
+    "chapterName": "Foundations",
+    "position": 1,
+    "introduces": [
+      "priority"
+    ],
+    "prerequisites": [],
+    "objective": "Get all four vehicles home, with the two commuter cars arriving by step 5 and the two buses by step 6.",
+    "commonFailure": "Leaving the defaults: buses win the crossing, so the commuter cars wait a step and arrive late."
+  },
   "hints": [
     "When two vehicles want to cross each other's path, only one goes.",
     "Buses beat cars by default - so which vehicles are being held back?",

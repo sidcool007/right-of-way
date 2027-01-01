@@ -15,7 +15,7 @@ const HINTS = {
   L015: ["Read the wait reasons: the ambulance is held up by a full road, not by another vehicle.", "Several vehicles share the narrow road A-B; close roads so some of them - including the ambulance - plan another way.", "Close B-C so it runs only C to B and A-D so it runs only A to D: the queue never forms and nobody waits."],
   L016: ["The ambulance and several others queue on the narrow road A-B.", "Re-route the vehicles that use it, then check what the re-route leaves behind: a second lever tidies the rest.", "Close A-D so it runs only D to A; then B-E running only B to E is the cleanest second change (3 stars). A priority or a 2-step signal at B also works."],
   L001: ['When two vehicles want to cross each other\'s path, only one goes.', 'Buses beat cars by default - so which vehicles are being held back?', 'Give priority to the road the late commuter cars come from (east or west).'],
-  L002: ['Vehicles always take the quickest road.', 'Closing a road in one direction forces everyone who used it to find another way - and the vans share one narrow road with the taxis.', 'Two roads work: A-C toward C (sends the vans round the back) or A-B toward A.'],
+  L002: ['Vehicles always take the quickest road.', 'Closing a road in one direction forces everyone who used it to find another way - and the four cars from gate CW share one narrow road with the three cars from gate AW.', 'Two roads work: A-C toward C (sends the four CW cars round the back) or A-B toward A.'],
   L003: ['Look at the "why traffic waited" list: the junction where your car waited is the one to change.', 'Your car keeps losing at junction B. Which road does it arrive on, and who beats it?', 'At junction B, try giving priority to the road from A or the road from D.'],
   L008: ['Ambulances always win junctions - read the wait reasons: what is actually holding the ambulance up?', 'It is queuing behind other traffic on a narrow road, and ambulances cannot overtake. Look for an emptier way round.', 'Its route runs D to B to A. Close one road on it in the direction it needs (B to A on road A-B, or D to B on road B-D) so it plans round the west side.'],
   L007: ['Priority only decides who waits - it never makes the waiting fair.', 'Think about taking turns: a signal alternates the two streams.', 'Put a signal at junction A with a short phase (1 or 2 steps).'],
@@ -27,9 +27,32 @@ const HINTS = {
 };
 // Working ids (used while authoring) are mapped to the final teaching order: new mechanics first, finale last.
 const FINAL = { L001: ['L001', 'C1', 1], L002: ['L002', 'C1', 2], L003: ['L003', 'C1', 2], L008: ['L004', 'C1', 3], L007: ['L005', 'C1', 3], L010: ['L006', 'C1', 4], L009: ['L007', 'C1', 4], L004: ['L008', 'C1', 5], L005: ['L009', 'C1', 5], L006: ['L010', 'C1', 6], L011: ['L011', 'C2', 4], L012: ['L012', 'C2', 5], L013: ['L013', 'C2', 5], L014: ['L014', 'C2', 6], L015: ['L015', 'C2', 7], L016: ['L016', 'C2', 8] };
+// The 12-level representative campaign (execution brief section 8): 4 chapters x 3 levels. Each level introduces at most one new mechanic and uses only
+// mechanics introduced by itself or its prerequisites. Levels not listed here (L003, L007, L008, L009) stay in data/levels as HELD-BACK practice levels:
+// they pass every check but are not part of the campaign until the internal gate passes (decision record: docs/DECISIONS.md).
+const CHAPTER_NAMES = { C1: 'Foundations', C2: 'Network thinking', C3: 'Control mastery', C4: 'Traffic crisis', X: 'Held back' };
+const CAMPAIGN = {
+  L001: [1, 'C1', ['priority'], [], 'Get all four vehicles home, with the two commuter cars arriving by step 5 and the two buses by step 6.', 'Leaving the defaults: buses win the crossing, so the commuter cars wait a step and arrive late.'],
+  L002: [2, 'C1', ['one_way'], [], 'Get all seven cars home by step 16 by closing one road so some of them take another way.', 'Closing a road in the wrong direction, or one nobody was using, so the queue on the narrow road stays exactly the same.'],
+  L004: [3, 'C1', ['emergency'], ['L002'], 'Get the ambulance home by step 9 and every other vehicle home too.', 'Trying to give the ambulance priority: ambulances already win junctions, and what delays it is a queue on its own road.'],
+  L011: [4, 'C2', ['big_map'], ['L001'], 'Get all six vehicles home by step 9 by giving priority at the one junction that is holding the buses back.', 'Changing a quiet junction: most junctions on a big map have no conflict, so nothing improves.'],
+  L012: [5, 'C2', [], ['L002', 'L011'], 'Get all seven vehicles home by step 7 by closing the road whose detour is empty.', 'Closing a road whose detour is also crowded, which moves the queue instead of removing it.'],
+  L013: [6, 'C2', ['multi_change'], ['L011'], 'Get all six vehicles home by step 9 with two coordinated priority changes.', 'Fixing only the first junction: the conflict simply moves to the next one downstream.'],
+  L005: [7, 'C3', ['signal'], ['L001'], 'Get all twelve vehicles home without anyone waiting more than 7 steps in a row, by making the two streams take turns.', 'Giving priority to one road: the other stream then waits far too long, so the streams need to take turns.'],
+  L006: [8, 'C3', ['signal_timing'], ['L005'], 'Get everyone home by step 8 by choosing how long each signal phase lasts.', 'A signal that switches too often: each stream is a platoon that needs several steps to clear.'],
+  L014: [9, 'C3', ['signal_coordination'], ['L006', 'L011', 'L013'], 'Get all eight vehicles home by step 10 by timing two signals against each other.', 'Timing only one signal: the clump of vehicles simply reforms at the next crossing.'],
+  L010: [10, 'C4', [], ['L004', 'L013'], 'Get the ambulance home by step 7 and everyone home by step 10, using up to three changes.', 'Giving the ambulance priority does nothing: it is stuck in a queue, so clear or avoid the road it queues on.'],
+  L015: [11, 'C4', [], ['L010', 'L011'], 'Get the ambulance home by step 8 and everyone home by step 13 by clearing the road it queues on.', 'Closing roads in the wrong direction, so the ambulance route still passes the crowded road.'],
+  L016: [12, 'C4', [], ['L014', 'L015'], 'Get the ambulance home by step 10 and everyone home by step 13, using up to three changes.', 'Re-routing traffic without checking what the new routes leave behind: the conflict reappears at another junction.'],
+  L003: [null, 'X', [], [], 'Get all four vehicles home, with the first vehicle arriving by step 7.', 'Giving priority to the wrong approach, so the late vehicle still waits.'],
+  L007: [null, 'X', [], [], 'Get all five vehicles home by step 8 with two coordinated priority changes.', 'Fixing only one junction, so the wait reappears at the next.'],
+  L008: [null, 'X', [], [], 'Get every vehicle home while keeping the two marked vehicles on time.', 'A single change that only shifts the conflict to the next junction.'],
+  L009: [null, 'X', [], [], 'Get all six vehicles home by step 11 using up to two changes.', 'Re-routing one stream without settling the junction fight that the re-route creates.'],
+};
 const write = (_name, level) => {
-  const [id, chapter, difficulty] = FINAL[level.id];
-  writeFileSync(new URL(`level-${id.slice(1)}.json`, outDir), JSON.stringify({ schemaVersion: 1, ...level, id, chapter, difficulty, hints: HINTS[level.id] }, null, 2) + '\n');
+  const [id, , difficulty] = FINAL[level.id], [position, chapter, introduces, prerequisites, objective, commonFailure] = CAMPAIGN[id];
+  const campaign = { chapterId: chapter, chapterName: CHAPTER_NAMES[chapter], position, introduces, prerequisites, objective, commonFailure };
+  writeFileSync(new URL(`level-${id.slice(1)}.json`, outDir), JSON.stringify({ schemaVersion: 1, ...level, id, chapter, difficulty, campaign, hints: HINTS[level.id] }, null, 2) + '\n');
 };
 const v = (id, type, origin, destination, spawnStep = 1) => ({ id, type, origin, destination, ...(spawnStep !== 1 ? { spawnStep } : {}) });
 const ALL_INTERNAL = ['AB', 'CD', 'AC', 'BD'];
@@ -66,7 +89,7 @@ const base = (id, chapter, title, scenario, learningOutcome, difficulty, extra) 
 };
 
 // ---- L002 Detour: one_way --------------------------------------------------------------------
-write('level-002.json', base('L002', 'C1', 'Detour', 'Four vans and three cabs all want the same narrow road. Close a road so some traffic takes the long way round.',
+write('level-002.json', base('L002', 'C1', 'Detour', 'Seven cars squeeze onto one narrow road: four start at gate CW, three at gate AW. Close a road so some of them take the long way round.',
   'One-way closes a road in one direction; traffic that used it re-routes, freeing capacity for others.', 2, {
     grid: { capacities: { AB: 1 } },
     body: {
@@ -113,7 +136,7 @@ write('level-005.json', base('L005', 'C3', 'Rush Hour', 'Two bottleneck roads cl
   }));
 
 // ---- L006 Crisis: emergency + deadline, three slots ---------------------------------------------
-write('level-006.json', base('L006', 'C8', 'Crisis', 'An ambulance must cross town while the network is jammed. Ambulances always go first and ignore signals, but still queue behind traffic on a road. You have three changes - the best answers use two.',
+write('level-006.json', base('L006', 'C8', 'Crisis', 'An ambulance must cross town while the network is jammed. Ambulances always go first, but still queue behind traffic on a road. You have three changes - the best answers use two.',
   'Multiple objectives under a limited intervention budget; mastery is solving it with fewer changes.', 5, {
     grid: { capacities: { AB: 1 } },
     body: {
@@ -138,7 +161,7 @@ write('level-007.json', base('L007', 'C4', 'Fair Share', 'Buses and commuters st
 // ---- Sirens: emergency rule (new) --------------------------------------------------------------
 // Taught: an ambulance wins every junction conflict, but it still queues behind traffic on a road. The fix is to clear the road it needs.
 write('level-008.json', base('L008', 'C1', 'Sirens', 'An ambulance must reach the north terminal, but a bus queue is holding it up on a narrow road. Ambulances always win at junctions - they just cannot overtake. Send it round another way.',
-  'Emergency vehicles go first at junctions and ignore signals, but still wait in a queue. Close a road so their route avoids the queue.', 3, {
+  'Emergency vehicles go first at junctions, but still wait in a queue. Close a road so their route avoids the queue.', 3, {
     grid: { capacities: { AB: 1 } },
     body: {
       vehicles: [v('V1', 'emergency', 'DS', 'AN', 3), v('V2', 'car', 'DE', 'AN'), v('V3', 'car', 'AW', 'CW', 3), v('V4', 'bus', 'BE', 'CW', 4), v('V5', 'bus', 'AN', 'CW', 3)],

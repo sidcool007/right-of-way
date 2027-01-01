@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "L007",
-  "chapter": "C1",
+  "chapter": "X",
   "title": "Two Steps",
   "scenario": "Buses and cars fight over two junctions on the east side. One change is not enough: fix the first fight, then deal with the one it leaves behind.",
   "learningOutcome": "A single change can move a conflict downstream. Plan two changes together.",
@@ -1036,6 +1036,15 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "X",
+    "chapterName": "Held back",
+    "position": null,
+    "introduces": [],
+    "prerequisites": [],
+    "objective": "Get all five vehicles home by step 8 with two coordinated priority changes.",
+    "commonFailure": "Fixing only one junction, so the wait reappears at the next."
+  },
   "hints": [
     "A single change can shift a conflict to the next junction.",
     "Fix the first junction where a vehicle waits, run again, and look for the new wait.",

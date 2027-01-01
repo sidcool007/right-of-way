@@ -4,7 +4,7 @@
   "chapter": "C1",
   "title": "Sirens",
   "scenario": "An ambulance must reach the north terminal, but a bus queue is holding it up on a narrow road. Ambulances always win at junctions - they just cannot overtake. Send it round another way.",
-  "learningOutcome": "Emergency vehicles go first at junctions and ignore signals, but still wait in a queue. Close a road so their route avoids the queue.",
+  "learningOutcome": "Emergency vehicles go first at junctions, but still wait in a queue. Close a road so their route avoids the queue.",
   "difficulty": 3,
   "nodes": [
     {
@@ -1034,6 +1034,19 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "C1",
+    "chapterName": "Foundations",
+    "position": 3,
+    "introduces": [
+      "emergency"
+    ],
+    "prerequisites": [
+      "L002"
+    ],
+    "objective": "Get the ambulance home by step 9 and every other vehicle home too.",
+    "commonFailure": "Trying to give the ambulance priority: ambulances already win junctions, and what delays it is a queue on its own road."
+  },
   "hints": [
     "Ambulances always win junctions - read the wait reasons: what is actually holding the ambulance up?",
     "It is queuing behind other traffic on a narrow road, and ambulances cannot overtake. Look for an emptier way round.",

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "L014",
-  "chapter": "C2",
+  "chapter": "C3",
   "title": "Green Wave",
   "scenario": "Cars and buses cross the east side in waves. One signal is not enough: two crossings must be timed against each other.",
   "learningOutcome": "Signals at neighbouring junctions interact: a long phase at one and a short phase at the next can clear a platoon.",
@@ -1503,6 +1503,21 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "C3",
+    "chapterName": "Control mastery",
+    "position": 9,
+    "introduces": [
+      "signal_coordination"
+    ],
+    "prerequisites": [
+      "L006",
+      "L011",
+      "L013"
+    ],
+    "objective": "Get all eight vehicles home by step 10 by timing two signals against each other.",
+    "commonFailure": "Timing only one signal: the clump of vehicles simply reforms at the next crossing."
+  },
   "hints": [
     "The wait list shows full roads at B and F: queues form because vehicles arrive in a clump.",
     "A signal turns a clump into turns. Try a long phase at one junction and a short one at the next.",

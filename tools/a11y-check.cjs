@@ -27,7 +27,7 @@ let blocking = 0, total = 0;
   await p.click('#homePlay'); await audit(p, 'level briefing sheet'); await p.click('#startBtn'); await audit(p, 'level screen (idle)');
   await p.click('#levelBtn'); await audit(p, 'level picker sheet'); await p.click('#closeLevels');
   await p.click('#settingsBtn'); await audit(p, 'settings sheet'); await p.click('#closeSettings');
-  await p.evaluate(() => __row.loadLevel(4)); const bx = await p.locator('#map').boundingBox();
+  await p.evaluate(() => __row.loadLevel(6)); const bx = await p.locator('#map').boundingBox();
   await p.touchscreen.tap(bx.x + bx.width * 0.3, bx.y + bx.height * 0.3); await audit(p, 'signal + priority rule panel');
   await p.evaluate(() => __row.loadLevel(1)); await p.locator('#targets summary').click(); await audit(p, 'level 2 with list expanded');
   await p.click('#run'); await audit(p, 'simulation running (playback bar)'); await p.click('#skip'); await p.waitForTimeout(300); await audit(p, 'result sheet (failure + hint)');

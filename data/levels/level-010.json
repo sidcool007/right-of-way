@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "L010",
-  "chapter": "C1",
+  "chapter": "C4",
   "title": "Crisis",
-  "scenario": "An ambulance must cross town while the network is jammed. Ambulances always go first and ignore signals, but still queue behind traffic on a road. You have three changes - the best answers use two.",
+  "scenario": "An ambulance must cross town while the network is jammed. Ambulances always go first, but still queue behind traffic on a road. You have three changes - the best answers use two.",
   "learningOutcome": "Multiple objectives under a limited intervention budget; mastery is solving it with fewer changes.",
   "difficulty": 6,
   "nodes": [
@@ -1065,6 +1065,18 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "C4",
+    "chapterName": "Traffic crisis",
+    "position": 10,
+    "introduces": [],
+    "prerequisites": [
+      "L004",
+      "L013"
+    ],
+    "objective": "Get the ambulance home by step 7 and everyone home by step 10, using up to three changes.",
+    "commonFailure": "Giving the ambulance priority does nothing: it is stuck in a queue, so clear or avoid the road it queues on."
+  },
   "hints": [
     "Ambulances always go first but still queue behind traffic.",
     "Several answers work; fewer changes earn more stars.",

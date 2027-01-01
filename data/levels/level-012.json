@@ -1490,6 +1490,18 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "C2",
+    "chapterName": "Network thinking",
+    "position": 5,
+    "introduces": [],
+    "prerequisites": [
+      "L002",
+      "L011"
+    ],
+    "objective": "Get all seven vehicles home by step 7 by closing the road whose detour is empty.",
+    "commonFailure": "Closing a road whose detour is also crowded, which moves the queue instead of removing it."
+  },
   "hints": [
     "The wait list shows who loses at junction B - and everyone takes their quickest road, so crowded roads stay crowded.",
     "Close a road so one of the vehicles that loses at B plans a different route (you can see routes with the start-circle preview).",

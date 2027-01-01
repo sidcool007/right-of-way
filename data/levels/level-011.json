@@ -1486,6 +1486,19 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "C2",
+    "chapterName": "Network thinking",
+    "position": 4,
+    "introduces": [
+      "big_map"
+    ],
+    "prerequisites": [
+      "L001"
+    ],
+    "objective": "Get all six vehicles home by step 9 by giving priority at the one junction that is holding the buses back.",
+    "commonFailure": "Changing a quiet junction: most junctions on a big map have no conflict, so nothing improves."
+  },
   "hints": [
     "Most junctions on a big map are quiet - the \"why traffic waited\" list names the few fights that matter.",
     "The last vehicle to arrive is the one being held up: follow its route and see which junction it loses at.",

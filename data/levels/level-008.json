@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "L008",
-  "chapter": "C1",
+  "chapter": "X",
   "title": "Commuters and Buses",
   "scenario": "A bus convoy runs down the avenue and always wins right-of-way. Two commuters must still get through on time.",
   "learningOutcome": "Explicit priority overrides vehicle class; a change at one junction changes timing downstream.",
@@ -1045,6 +1045,15 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "X",
+    "chapterName": "Held back",
+    "position": null,
+    "introduces": [],
+    "prerequisites": [],
+    "objective": "Get every vehicle home while keeping the two marked vehicles on time.",
+    "commonFailure": "A single change that only shifts the conflict to the next junction."
+  },
   "hints": [
     "A change at one junction shifts when vehicles reach the next one.",
     "Fix the first delay and re-run: the second wait may appear somewhere new.",

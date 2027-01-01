@@ -10,10 +10,7 @@ import { junction } from '../tools/lib.mjs';
 const dir = new URL('../data/levels/', import.meta.url);
 const levels = readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(new URL(f, dir))));
 
-test('campaign: Chapter 1 (Foundations) has 10 levels and Chapter 2 (Network thinking) has 6, in order', () => {
-  assert.deepEqual(levels.map((l) => l.chapter), [...Array(10).fill('C1'), ...Array(6).fill('C2')]);
-  assert.deepEqual(levels.map((l) => l.id), levels.map((_, i) => `L${String(i + 1).padStart(3, '0')}`));
-});
+// campaign structure (chapters, order, prerequisites, taught-before-used) is tested in tests/campaign.test.js
 
 for (const level of levels) {
   test(`${level.id} ${level.title}: valid, needs an intervention, reference solution works, has alternatives`, () => {

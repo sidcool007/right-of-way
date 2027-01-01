@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "L005",
-  "chapter": "C1",
+  "chapter": "C3",
   "title": "Fair Share",
   "scenario": "Buses and commuters stream through the same crossing. Buses win by default, so commuters pile up - and giving commuters priority just starves the buses. Nobody should wait more than 7 steps in a row.",
   "learningOutcome": "A signal makes flows take turns; no one waits too long.",
@@ -1076,6 +1076,19 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "C3",
+    "chapterName": "Control mastery",
+    "position": 7,
+    "introduces": [
+      "signal"
+    ],
+    "prerequisites": [
+      "L001"
+    ],
+    "objective": "Get all twelve vehicles home without anyone waiting more than 7 steps in a row, by making the two streams take turns.",
+    "commonFailure": "Giving priority to one road: the other stream then waits far too long, so the streams need to take turns."
+  },
   "hints": [
     "Priority only decides who waits - it never makes the waiting fair.",
     "Think about taking turns: a signal alternates the two streams.",

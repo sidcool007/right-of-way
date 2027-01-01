@@ -641,7 +641,7 @@ function renderHome() {
   $('homeStars').innerHTML = `${starsHTML(1, 1)}<span class="fr">${total}/${max}</span>`; $('homeStarsSr').textContent = `${total} of ${max} stars earned`;
   $('storageNotice').hidden = storageOk && !saveFailed; $('aboutVersion').textContent = `Version ${APP_VERSION} · simulation ruleset ${SIM_VERSION} · ${LEVELS.length} levels`;
 }
-const CHAPTERS = { C1: ['Foundations', 'priority, one-way roads, ambulances, signals and combinations'], C2: ['Network thinking', 'a six-junction city: downstream effects, reroutes, coordinated signals, the ambulance across town'] };
+const CHAPTERS = { C1: ['Foundations', 'priority, one-way roads and the ambulance rule'], C2: ['Network thinking', 'a six-junction city: find the junction that matters, reroutes, downstream effects'], C3: ['Control mastery', 'signals: taking turns, phase length, coordination'], C4: ['Traffic crisis', 'ambulances and every control combined, across town'] };
 function renderChapters() {
   const total = starsTotal(), max = 3 * LEVELS.length, box = $('chapterBody'), cur = continueIndex(); box.innerHTML = '';
   const sum = document.createElement('div'); sum.className = 'tag'; sum.style.margin = '0 0 10px'; sum.innerHTML = `<span class="starrow inl">${starsHTML(1, 1)}</span> <b>${total}/${max}</b> stars · ${LEVELS.length} levels`; box.appendChild(sum);

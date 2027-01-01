@@ -3,7 +3,7 @@
   "id": "L002",
   "chapter": "C1",
   "title": "Detour",
-  "scenario": "Four vans and three cabs all want the same narrow road. Close a road so some traffic takes the long way round.",
+  "scenario": "Seven cars squeeze onto one narrow road: four start at gate CW, three at gate AW. Close a road so some of them take the long way round.",
   "learningOutcome": "One-way closes a road in one direction; traffic that used it re-routes, freeing capacity for others.",
   "difficulty": 2,
   "nodes": [
@@ -1041,9 +1041,20 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "C1",
+    "chapterName": "Foundations",
+    "position": 2,
+    "introduces": [
+      "one_way"
+    ],
+    "prerequisites": [],
+    "objective": "Get all seven cars home by step 16 by closing one road so some of them take another way.",
+    "commonFailure": "Closing a road in the wrong direction, or one nobody was using, so the queue on the narrow road stays exactly the same."
+  },
   "hints": [
     "Vehicles always take the quickest road.",
-    "Closing a road in one direction forces everyone who used it to find another way - and the vans share one narrow road with the taxis.",
-    "Two roads work: A-C toward C (sends the vans round the back) or A-B toward A."
+    "Closing a road in one direction forces everyone who used it to find another way - and the four cars from gate CW share one narrow road with the three cars from gate AW.",
+    "Two roads work: A-C toward C (sends the four CW cars round the back) or A-B toward A."
   ]
 }

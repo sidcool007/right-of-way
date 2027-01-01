@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "L003",
-  "chapter": "C1",
+  "chapter": "X",
   "title": "Crossroads",
   "scenario": "Your commuter car meets two buses at the same junction. One change gives it the way through.",
   "learningOutcome": "Priority at a single junction on a larger map: find which junction matters.",
@@ -1026,6 +1026,15 @@
       }
     }
   ],
+  "campaign": {
+    "chapterId": "X",
+    "chapterName": "Held back",
+    "position": null,
+    "introduces": [],
+    "prerequisites": [],
+    "objective": "Get all four vehicles home, with the first vehicle arriving by step 7.",
+    "commonFailure": "Giving priority to the wrong approach, so the late vehicle still waits."
+  },
   "hints": [
     "Look at the \"why traffic waited\" list: the junction where your car waited is the one to change.",
     "Your car keeps losing at junction B. Which road does it arrive on, and who beats it?",
